@@ -95,8 +95,6 @@ def close_db(e: BaseException | None = None) -> None:
             if pool is not None:
                 with suppress(Exception):
                     pool.putconn(db, close=bool(db.closed))
-                with suppress(Exception):
-                    pool.putconn(db, close=True)
             else:
                 with suppress(Exception):
                     db.close()

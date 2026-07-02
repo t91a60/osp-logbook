@@ -73,6 +73,19 @@ class TestCloseDb:
 
         mock_pool.putconn.assert_called_once_with(mock_conn, close=False)
 
+    @patch.object(db_module, '_db_pool', new=None)
+    def test_close_db_with_closed_conn_passes_close_true(self, app):
+        mock_conn = MagicMock()
+        mock_conn.closed = True
+        mock_pool = MagicMock()
+        with patch('backend.db._db_pool', mock_pool), app.test_request_context():
+            from flask import g
+
+            g.db = mock_conn
+            db_module.close_db(None)
+
+        mock_pool.putconn.assert_called_once_with(mock_conn, close=True)
+
 
 class TestGetDbRetries:
     """get_db() retries up to 3 times on OperationalError then raises."""
