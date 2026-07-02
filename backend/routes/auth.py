@@ -5,6 +5,7 @@ from flask import flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
 from backend.db import get_cursor, get_db
+from backend.services.audit_service import AuditService
 
 
 def register_routes(app):
@@ -38,6 +39,10 @@ def register_routes(app):
             if user and check_password_hash(user['password'], password):
                 is_admin = bool(user['is_admin'])
 
+                # Zabezpieczenie przed przypadkowym odebraniem uprawnień
+                # kontu bootstrapowemu 'admin' (np. ręczna edycja bazy).
+                # Przy każdym logowaniu przywracamy is_admin = TRUE, jeśli
+                # użytkownik nazywa się 'admin' a flaga jest fałszywa.
                 if user['username'] == 'admin' and not is_admin:
                     cur = get_cursor(conn)
                     try:
@@ -51,6 +56,13 @@ def register_routes(app):
                         is_admin = bool(row['is_admin']) if row else True
                     finally:
                         cur.close()
+                    AuditService.log(
+                        'Autonaprawa',
+                        'Admin',
+                        'Automatyczne przywrócenie is_admin=TRUE dla konta admin.',
+                        user_id=user['id'],
+                        username=user['username'],
+                    )
 
                 session.clear()
                 session['user_id'] = user['id']

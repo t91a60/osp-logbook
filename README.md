@@ -37,6 +37,14 @@ pip install -r requirements-dev.txt  # jeśli nie zainstalowano wcześniej
 pytest tests/ --no-header -q
 ```
 
+## Konto administratora
+
+Przy każdym logowaniu użytkownika o nazwie `admin`, system automatycznie
+przywraca mu flagę `is_admin = TRUE`, jeśli została przypadkowo zmieniona
+(np. ręczną edycją bazy). Operacja jest rejestrowana w dzienniku audytu.
+Jest to zabezpieczenie konta bootstrapowego — nie należy na nim polegać
+jako mechanizmie nadawania uprawnień innym użytkownikom.
+
 ## Migracje bazy
 
 Alembic + startowe `schema.sql`. Więcej w `alembic.ini` i `backend/db.py`.

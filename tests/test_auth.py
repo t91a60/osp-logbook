@@ -101,10 +101,11 @@ class TestLoginRoute:
 
         assert response.status_code == 200
 
+    @patch('backend.routes.auth.AuditService.log')
     @patch('backend.routes.auth.get_cursor')
     @patch('backend.routes.auth.get_db')
-    def test_admin_auto_repair_flag(self, mock_get_db, mock_get_cursor, client):
-        """User named 'admin' without is_admin flag gets auto-repaired."""
+    def test_admin_auto_repair_flag(self, mock_get_db, mock_get_cursor, mock_audit_log, client):
+        """User named 'admin' without is_admin flag gets auto-repaired and logged."""
         with client.session_transaction() as sess:
             sess['_csrf_token'] = 'token123'
 
@@ -135,6 +136,14 @@ class TestLoginRoute:
         assert response.status_code == 302
         with client.session_transaction() as sess:
             assert sess['is_admin'] is True
+
+        mock_audit_log.assert_called_once_with(
+            'Autonaprawa',
+            'Admin',
+            'Automatyczne przywrócenie is_admin=TRUE dla konta admin.',
+            user_id=1,
+            username='admin',
+        )
 
 
 class TestLogoutRoute:
