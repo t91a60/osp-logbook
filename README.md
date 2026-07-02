@@ -20,6 +20,7 @@ Przykładowe zmienne środowiskowe są w [.env.example](.env.example). Minimalny
 ## Uruchomienie (dev)
 
 ```bash
+pip install -r requirements.txt -r requirements-dev.txt
 python run.py
 ```
 
@@ -32,6 +33,7 @@ gunicorn app:app
 ## Testy
 
 ```bash
+pip install -r requirements-dev.txt  # jeśli nie zainstalowano wcześniej
 pytest tests/ --no-header -q
 ```
 
