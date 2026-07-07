@@ -48,7 +48,7 @@
         <span>{{ session.display_name }}</span>
         <form method="POST" action="{{ url_for('logout') }}" class="form-inline">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="topbar-logout">Wyloguj</button>
+          <button type="submit" class="topbar-logout" aria-label="Wyloguj {{ session.display_name }}">Wyloguj</button>
         </form>
       </div>
       {% endif %}

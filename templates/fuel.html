@@ -89,7 +89,7 @@
 
   <!-- Date Filter Chips -->
   <div class="mb-4">
-    <div class="filter-chips">
+    <div class="filter-chips" role="group" aria-label="Filtry okresu">
       <a href="{{ url_for('fuel', vehicle_id=selected_vehicle, okres='ten') }}"
          class="chip {% if okres == 'ten' %}active{% endif %}" id="chip-ten">Ten miesiąc</a>
       <a href="{{ url_for('fuel', vehicle_id=selected_vehicle, okres='poprzedni') }}"
@@ -134,15 +134,16 @@
     <span class="skeleton skeleton-h92"></span>
   </div>
 
-  <section class="history-content">
-    <div class="section-title">
+  <section class="history-content" aria-label="Historia tankowań">
+    <h2 class="section-title">
       Historia tankowań
       {% if total is defined %}<span class="title-count">({{ total }})</span>{% endif %}
-    </div>
+    </h2>
 
     {% if entries %}
+    <div role="list" aria-label="Lista wpisów tankowań">
     {% for f in entries %}
-    <div class="entry">
+    <div class="entry" role="listitem">
       <div class="entry-header">
         <span class="entry-vehicle">{{ f.vname }}</span>
         <span class="entry-date">{{ f.date }}</span>
@@ -164,22 +165,23 @@
       {% endif %}
     </div>
     {% endfor %}
+    </div>
 
     <!-- Pagination -->
     {% if total_pages > 1 %}
-    <div class="pagination no-print">
+    <nav class="pagination no-print" aria-label="Stronicowanie wyników">
       {% if page > 1 %}
-      <a href="{{ url_for('fuel', vehicle_id=selected_vehicle, okres=okres, od=od, do=do_, page=page-1) }}" id="fuel-prev">← Wcześniejsze</a>
+      <a href="{{ url_for('fuel', vehicle_id=selected_vehicle, okres=okres, od=od, do=do_, page=page-1) }}" id="fuel-prev" aria-label="Poprzednia strona">← Wcześniejsze</a>
       {% else %}
-      <span>← Wcześniejsze</span>
+      <span aria-disabled="true">← Wcześniejsze</span>
       {% endif %}
-      <span>{{ page }} / {{ total_pages }}</span>
+      <span aria-current="true">Strona {{ page }} z {{ total_pages }}</span>
       {% if page < total_pages %}
-      <a href="{{ url_for('fuel', vehicle_id=selected_vehicle, okres=okres, od=od, do=do_, page=page+1) }}" id="fuel-next">Następne →</a>
+      <a href="{{ url_for('fuel', vehicle_id=selected_vehicle, okres=okres, od=od, do=do_, page=page+1) }}" id="fuel-next" aria-label="Następna strona">Następne →</a>
       {% else %}
-      <span>Następne →</span>
+      <span aria-disabled="true">Następne →</span>
       {% endif %}
-    </div>
+    </nav>
     {% endif %}
 
     {% else %}

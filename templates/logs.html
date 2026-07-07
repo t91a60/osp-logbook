@@ -6,7 +6,7 @@
 
   {% if logs %}
   <div class="table-wrap mb-24">
-    <table class="data-table">
+    <table class="data-table" role="table" aria-label="Logi zdarzeń">
       <thead>
         <tr>
           <th>Data i godzina</th>
@@ -31,19 +31,19 @@
   </div>
 
   {% if total_pages is defined and total_pages > 1 %}
-  <div class="pagination">
+  <nav class="pagination" aria-label="Stronicowanie logów">
     {% if page > 1 %}
-    <a href="{{ url_for('logs.logs_list', page=page-1) }}">← Wczesniejsze</a>
+    <a href="{{ url_for('logs.logs_list', page=page-1) }}" aria-label="Poprzednia strona">← Wczesniejsze</a>
     {% else %}
-    <span>← Wczesniejsze</span>
+    <span aria-disabled="true">← Wczesniejsze</span>
     {% endif %}
-    <span>{{ page }} / {{ total_pages }}</span>
+    <span aria-current="true">Strona {{ page }} z {{ total_pages }}</span>
     {% if page < total_pages %}
-    <a href="{{ url_for('logs.logs_list', page=page+1) }}">Nastepne →</a>
+    <a href="{{ url_for('logs.logs_list', page=page+1) }}" aria-label="Nastepna strona">Nastepne →</a>
     {% else %}
-    <span>Nastepne →</span>
+    <span aria-disabled="true">Nastepne →</span>
     {% endif %}
-  </div>
+  </nav>
   {% endif %}
   {% else %}
   <div class="empty-state">

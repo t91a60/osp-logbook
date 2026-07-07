@@ -60,9 +60,10 @@
 
   <!-- Vehicle Cards -->
   {% if vehicle_cards %}
-  <div class="section-title">Pojazdy</div>
+  <h2 class="section-title">Pojazdy</h2>
+  <div role="list" aria-label="Lista pojazdów">
   {% for vc in vehicle_cards %}
-  <div class="vehicle-card">
+  <div class="vehicle-card" role="listitem">
     <a href="{{ url_for('trips', vehicle_id=vc.id) }}" class="block-link">
       <div class="vehicle-card-name">
         {% if vc.type %}<span class="vehicle-type">{{ vc.type }} </span>{% endif %}{{ vc.name }}
@@ -108,6 +109,7 @@
     </div>
   </div>
   {% endfor %}
+  </div>
   {% endif %}
 
   <!-- Recent Trips -->
@@ -131,19 +133,19 @@
   {% endfor %}
 
   {% if trips_total_pages and trips_total_pages > 1 %}
-  <div class="pagination no-print">
+  <nav class="pagination no-print" aria-label="Stronicowanie wyjazdów">
     {% if trips_page > 1 %}
-    <a href="{{ url_for('dashboard', trips_page=trips_page-1, fuel_page=fuel_page) }}">← Wcześniejsze wyjazdy</a>
+    <a href="{{ url_for('dashboard', trips_page=trips_page-1, fuel_page=fuel_page) }}" aria-label="Poprzednia strona wyjazdów">← Wcześniejsze wyjazdy</a>
     {% else %}
-    <span>← Wcześniejsze wyjazdy</span>
+    <span aria-disabled="true">← Wcześniejsze wyjazdy</span>
     {% endif %}
-    <span>{{ trips_page }} / {{ trips_total_pages }}</span>
+    <span aria-current="true">Strona {{ trips_page }} z {{ trips_total_pages }}</span>
     {% if trips_page < trips_total_pages %}
-    <a href="{{ url_for('dashboard', trips_page=trips_page+1, fuel_page=fuel_page) }}">Następne wyjazdy →</a>
+    <a href="{{ url_for('dashboard', trips_page=trips_page+1, fuel_page=fuel_page) }}" aria-label="Następna strona wyjazdów">Następne wyjazdy →</a>
     {% else %}
-    <span>Następne wyjazdy →</span>
+    <span aria-disabled="true">Następne wyjazdy →</span>
     {% endif %}
-  </div>
+  </nav>
   {% endif %}
   {% endif %}
 
@@ -166,19 +168,19 @@
   {% endfor %}
 
   {% if fuel_total_pages and fuel_total_pages > 1 %}
-  <div class="pagination no-print">
+  <nav class="pagination no-print" aria-label="Stronicowanie tankowań">
     {% if fuel_page > 1 %}
-    <a href="{{ url_for('dashboard', trips_page=trips_page, fuel_page=fuel_page-1) }}">← Wcześniejsze tankowania</a>
+    <a href="{{ url_for('dashboard', trips_page=trips_page, fuel_page=fuel_page-1) }}" aria-label="Poprzednia strona tankowań">← Wcześniejsze tankowania</a>
     {% else %}
-    <span>← Wcześniejsze tankowania</span>
+    <span aria-disabled="true">← Wcześniejsze tankowania</span>
     {% endif %}
-    <span>{{ fuel_page }} / {{ fuel_total_pages }}</span>
+    <span aria-current="true">Strona {{ fuel_page }} z {{ fuel_total_pages }}</span>
     {% if fuel_page < fuel_total_pages %}
-    <a href="{{ url_for('dashboard', trips_page=trips_page, fuel_page=fuel_page+1) }}">Następne tankowania →</a>
+    <a href="{{ url_for('dashboard', trips_page=trips_page, fuel_page=fuel_page+1) }}" aria-label="Następna strona tankowań">Następne tankowania →</a>
     {% else %}
-    <span>Następne tankowania →</span>
+    <span aria-disabled="true">Następne tankowania →</span>
     {% endif %}
-  </div>
+  </nav>
   {% endif %}
   {% endif %}
 

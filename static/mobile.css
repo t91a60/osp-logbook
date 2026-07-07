@@ -816,6 +816,7 @@ a.list-row:link, a.list-row:visited {
 .report-print-title { font-size: 1.4rem; font-weight: 700; margin-bottom: 4px; }
 .report-plate { font-size: .8rem; font-family: var(--mono); }
 .btn-print-form { min-height: 48px; width: auto; margin-top: 0; }
+.report-summary { font-size: 0.88rem; }
 
 /* ── Motion fallback ──────────────────────────────────────────────── */
 

@@ -12,7 +12,7 @@
   <!-- Controls (no-print) -->
   <div class="form-section no-print">
     <div class="form-section-title">Raport miesięczny</div>
-    <form method="GET" action="{{ url_for('report') }}" class="filter-bar">
+    <form method="GET" action="{{ url_for('report') }}" class="filter-bar" role="search" aria-label="Filtry raportu">
       <div class="filter-field" style="min-width:160px;">
         <label class="form-label" for="report_month">Miesiac</label>
         <input type="month" name="month" id="report_month" class="form-input"
@@ -101,7 +101,7 @@
       </div>
     </div>
 
-    <table class="road-card-table">
+    <table class="road-card-table" role="table" aria-label="Karta drogowa pojazdu">
       <thead>
         <tr>
           <th style="width:5%">Kolejny numer wpisu</th>
@@ -157,7 +157,7 @@
   {% if trip_summary %}
   <div class="section-title no-print">Podsumowanie pojazdow</div>
   <div class="no-print table-wrap">
-    <table id="summaryTable" class="data-table" style="font-size:0.88rem;">
+    <table id="summaryTable" class="data-table report-summary" aria-label="Podsumowanie pojazdów">
       <thead>
         <tr>
           <th>Pojazd</th>
@@ -200,7 +200,7 @@
   {% if trip_entries %}
   <div class="section-title no-print">Lista wyjazdow</div>
   <div class="no-print" style="overflow-x:auto;margin-bottom:24px;">
-    <table id="tripListTable" class="data-table">
+    <table id="tripListTable" class="data-table" aria-label="Lista wyjazdów">
       <thead>
         <tr>
           <th style="white-space:nowrap;">Data</th>
