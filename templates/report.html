@@ -16,11 +16,11 @@
       <div class="filter-field" style="min-width:160px;">
         <label class="form-label" for="report_month">Miesiac</label>
         <input type="month" name="month" id="report_month" class="form-input"
-               value="{{ month_str }}" onchange="this.form.submit()">
+               value="{{ month_str }}">
       </div>
       <div class="filter-field" style="min-width:180px;">
         <label class="form-label" for="report_vehicle">Pojazd</label>
-        <select name="vehicle_id" id="report_vehicle" class="form-select" onchange="this.form.submit()">
+        <select name="vehicle_id" id="report_vehicle" class="form-select">
           <option value="">Wszystkie pojazdy</option>
           {% for v in vehicles %}
           <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>{{ v.name }}</option>
@@ -33,7 +33,7 @@
   <!-- Vehicle print form (OSP paper format) -->
   <div class="form-section no-print">
     <div class="form-section-title">Drukuj formularz pojazdu</div>
-    <form id="printVehicleForm" onsubmit="return openVehiclePrintForm()" class="filter-bar">
+    <form id="printVehicleForm" class="filter-bar">
       <div class="filter-field" style="min-width:180px;">
         <label class="form-label" for="print_vehicle">Pojazd</label>
         <select id="print_vehicle" class="form-select" required>
@@ -46,7 +46,7 @@
 
       <div class="form-field" style="min-width:150px;">
         <label class="form-label" for="print_period_mode">Tryb okresu</label>
-        <select id="print_period_mode" class="form-select" onchange="togglePrintPeriodFields()">
+        <select id="print_period_mode" class="form-select">
           <option value="month" selected>Miesiąc</option>
           <option value="quarter">Kwartał</option>
         </select>
@@ -75,14 +75,14 @@
         </div>
       </div>
 
-      <button type="submit" class="btn btn-secondary" style="min-height:48px; width:auto; margin-top:0;">Drukuj formularz pojazdu</button>
+      <button type="submit" class="btn btn-secondary btn-print-form">Drukuj formularz pojazdu</button>
     </form>
     <div class="form-hint">Obsługiwane okresy: YYYY-MM (miesiąc) oraz YYYY-Q1..Q4 (kwartał).</div>
   </div>
 
   {% if report_vehicle and trip_entries %}
-  <div class="no-print" style="margin-bottom:16px;">
-    <button type="button" class="btn btn-secondary" onclick="window.print()">
+  <div class="no-print mb-16">
+    <button type="button" class="btn btn-secondary" id="printRoadCardBtn">
       Drukuj kartę drogową
     </button>
   </div>
@@ -149,14 +149,14 @@
 
   <!-- Print header (print only) -->
   <div style="display:none;" class="print-only">
-    <h1 style="font-size:1.4rem; font-weight:700; margin-bottom:4px;">OSP Logbook – Raport miesięczny</h1>
-    <p style="color:#555; margin-bottom:20px;">Okres: {{ first_day }} – {{ last_day }}</p>
+    <h1 class="report-print-title">OSP Logbook – Raport miesięczny</h1>
+    <p class="report-period">Okres: {{ first_day }} – {{ last_day }}</p>
   </div>
 
   <!-- Summary Table -->
   {% if trip_summary %}
   <div class="section-title no-print">Podsumowanie pojazdow</div>
-  <div class="no-print" style="overflow-x:auto;margin-bottom:20px;">
+  <div class="no-print table-wrap">
     <table id="summaryTable" class="data-table" style="font-size:0.88rem;">
       <thead>
         <tr>
@@ -174,7 +174,7 @@
         <tr>
           <td style="font-weight:600;padding:10px 8px;">
             {{ row.name }}
-            {% if row.plate %}<span class="text-mute" style="font-size:.8rem;font-family:var(--mono);"> {{ row.plate }}</span>{% endif %}
+            {% if row.plate %}        <span class="text-mute report-plate"> {{ row.plate }}</span>{% endif %}
           </td>
           <td class="mono right">{{ row.trip_count }}</td>
           <td class="mono right">{{ row.total_km or 0 }}</td>
@@ -219,7 +219,7 @@
           <td class="mono right">
             {% if t.odo_start and t.odo_end %}{{ t.odo_end - t.odo_start }}{% else %}–{% endif %}
           </td>
-          <td style="color:var(--text-dim);">{{ t.purpose }}</td>
+          <td class="text-dim">{{ t.purpose }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -229,8 +229,8 @@
 
   <!-- Print button -->
   {% if trip_summary or trip_entries %}
-  <div class="no-print" style="margin-bottom:16px;">
-    <button type="button" class="btn btn-secondary" id="printBtn" style="margin-top:0;">
+  <div class="no-print mb-16">
+    <button type="button" class="btn btn-secondary mt-0" id="printBtn">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
       Drukuj / Zapisz PDF
     </button>
@@ -286,14 +286,32 @@ function openVehiclePrintForm() {
   return false;
 }
 
-document.addEventListener('DOMContentLoaded', togglePrintPeriodFields);
 document.addEventListener('DOMContentLoaded', function() {
-  const btn = document.getElementById('printBtn');
-  if (btn) {
-    btn.addEventListener('click', function() {
-      window.print();
-    });
-  }
+  togglePrintPeriodFields();
+
+  document.getElementById('printBtn')?.addEventListener('click', function() {
+    window.print();
+  });
+
+  document.getElementById('printRoadCardBtn')?.addEventListener('click', function() {
+    window.print();
+  });
+
+  document.getElementById('report_month')?.addEventListener('change', function() {
+    this.form.submit();
+  });
+
+  document.getElementById('report_vehicle')?.addEventListener('change', function() {
+    this.form.submit();
+  });
+
+  document.getElementById('print_period_mode')?.addEventListener('change', function() {
+    togglePrintPeriodFields();
+  });
+
+  document.getElementById('printVehicleForm')?.addEventListener('submit', function(e) {
+    if (!openVehiclePrintForm()) e.preventDefault();
+  });
 });
 </script>
 

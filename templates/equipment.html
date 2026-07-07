@@ -54,8 +54,7 @@
   {% for v in vehicles %}{% if v.id|string == selected_vehicle|string %}
   <form method="POST" action="{{ url_for('equipment.equipment_preload', eid=v.id) }}">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-secondary"
-      onclick="return confirm('Zaladowac domyslny inwentarz Ducato? Istniejace pozycje nie zostana zduplikowane.')">
+    <button type="submit" class="btn btn-secondary" id="preloadInventoryBtn">
       Zaladuj inwentarz Fiat Ducato
     </button>
   </form>
@@ -89,7 +88,7 @@
           <a href="{{ url_for('equipment.equipment_edit', eid=item.id) }}"
              class="btn btn-sm btn-secondary">Edytuj</a>
           <form method="POST" action="{{ url_for('equipment.equipment_delete', eid=item.id) }}"
-                onsubmit="return confirm('Usunac ten sprzet?')">
+                class="equipment-delete-form">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-sm btn-danger">Usun</button>
           </form>
@@ -110,4 +109,18 @@
   </div>
   {% endif %}
 </div>
+{% endblock %}
+{% block extra_js %}
+<script nonce="{{ csp_nonce() }}">
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('preloadInventoryBtn')?.addEventListener('click', function(e) {
+    if (!confirm('Zaladowac domyslny inwentarz Ducato? Istniejace pozycje nie zostana zduplikowane.')) e.preventDefault();
+  });
+  document.querySelectorAll('.equipment-delete-form').forEach(function(f) {
+    f.addEventListener('submit', function(e) {
+      if (!confirm('Usunac ten sprzet?')) e.preventDefault();
+    });
+  });
+});
+</script>
 {% endblock %}

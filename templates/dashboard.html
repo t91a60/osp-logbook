@@ -10,11 +10,11 @@
 </script>
 
   <div class="dashboard-skeleton" aria-hidden="true">
-    <span class="skeleton" style="height:18px; width:42%;"></span>
-    <span class="skeleton" style="height:86px;"></span>
-    <span class="skeleton" style="height:18px; width:34%; margin-top:14px;"></span>
-    <span class="skeleton" style="height:92px;"></span>
-    <span class="skeleton" style="height:92px;"></span>
+    <span class="skeleton skeleton-line-w42"></span>
+    <span class="skeleton skeleton-h86"></span>
+    <span class="skeleton skeleton-line-w34"></span>
+    <span class="skeleton skeleton-h92"></span>
+    <span class="skeleton skeleton-h92"></span>
   </div>
 
   <div class="dashboard-content">
@@ -40,7 +40,7 @@
   </div>
 
   <!-- Quick Stats -->
-  <div class="card" style="margin-top: 16px;">
+  <div class="card mt-16">
     <div class="card-title">{{ today }}</div>
     <div class="stats-grid">
       <div class="stat-card">
@@ -62,16 +62,16 @@
   {% if vehicle_cards %}
   <div class="section-title">Pojazdy</div>
   {% for vc in vehicle_cards %}
-  <div class="vehicle-card" style="cursor:default;">
-    <a href="{{ url_for('trips', vehicle_id=vc.id) }}" style="text-decoration:none; color:inherit; display:block; margin-bottom: 2px;">
+  <div class="vehicle-card">
+    <a href="{{ url_for('trips', vehicle_id=vc.id) }}" class="block-link">
       <div class="vehicle-card-name">
-        {% if vc.type %}<span style="color:var(--text-dim);font-weight:400;font-size:.85rem;">{{ vc.type }} </span>{% endif %}{{ vc.name }}
+        {% if vc.type %}<span class="vehicle-type">{{ vc.type }} </span>{% endif %}{{ vc.name }}
       </div>
       <div class="vehicle-card-plate">{{ vc.plate or '—' }}</div>
       <div class="vehicle-card-stats">
         <span>
           {% if vc.last_km %}
-            <strong style="color:var(--text);">{{ "{:,}".format(vc.last_km).replace(",", " ") }} km</strong>
+            <strong class="text-strong">{{ "{:,}".format(vc.last_km).replace(",", " ") }} km</strong>
           {% else %}
             Brak danych km
           {% endif %}
@@ -97,11 +97,11 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Szybki Wyjazd
       </button>
-      <div style="display:flex;gap:8px;">
-        <a href="{{ url_for('trips', vehicle_id=vc.id, add=1) }}" class="vehicle-card-btn" style="flex:1">
+      <div class="flex-row">
+        <a href="{{ url_for('trips', vehicle_id=vc.id, add=1) }}" class="vehicle-card-btn flex-1">
           Pełny formularz
         </a>
-        <a href="{{ url_for('fuel', vehicle_id=vc.id, add=1) }}" class="vehicle-card-btn" id="btn-fuel-{{ vc.id }}" style="flex:1">
+        <a href="{{ url_for('fuel', vehicle_id=vc.id, add=1) }}" class="vehicle-card-btn flex-1" id="btn-fuel-{{ vc.id }}">
           ⛽ Paliwo
         </a>
       </div>
@@ -183,10 +183,10 @@
   {% endif %}
 
   {% if not recent_trips and not recent_fuel and not vehicle_cards %}
-  <div class="empty-state" style="margin-top:32px;">
+  <div class="empty-state mt-32">
     <div class="empty-state-icon">📋</div>
     <p>Brak wpisów. Zacznij od dodania pojazdu.</p>
-    <div style="margin-top:16px;">
+    <div class="mt-16">
       <a href="{{ url_for('vehicles') }}" class="btn btn-primary">Dodaj pojazd</a>
     </div>
   </div>
@@ -213,7 +213,7 @@
       <button id="quickTripCloseBtn" class="btn-close-sheet" aria-label="Zamknij" type="button">&times;</button>
     </div>
     <div class="bottom-sheet-body">
-      <div class="form-field" style="margin-top:8px;">
+      <div class="form-field mt-8">
         <label class="form-label" for="quickVehicleSelect">Pojazd</label>
         <select id="quickVehicleSelect" class="form-select xl" aria-label="Pojazd do szybkiego wyjazdu">
           {% for vc in vehicle_cards %}
@@ -222,7 +222,7 @@
         </select>
       </div>
 
-      <div class="form-field" style="margin-top:12px;">
+      <div class="form-field mt-12">
         <label class="form-label" for="quickDriverSelect">Kierowca (wybierz)</label>
         <select id="quickDriverSelect" class="form-select xl" aria-label="Wybierz kierowcę">
           <option value="{{ session.display_name }}" selected>{{ session.display_name }}</option>
@@ -230,17 +230,17 @@
         </select>
       </div>
 
-      <div class="form-field" style="margin-top:12px;">
+      <div class="form-field mt-12">
         <label class="form-label" for="quickDriver">Kierowca</label>
         <input type="text" id="quickDriver" class="form-input xl" value="{{ session.display_name }}" autocomplete="name" placeholder="Imię i nazwisko">
       </div>
 
-      <div class="form-field" style="margin-top:12px;">
+      <div class="form-field mt-12">
         <label class="form-label" for="quickTimeStart">Czas startu (opcjonalnie)</label>
         <input type="time" id="quickTimeStart" class="form-input xl" aria-label="Czas startu wyjazdu">
       </div>
 
-      <div class="form-field" style="margin-top:12px;">
+      <div class="form-field mt-12">
         <label class="form-label" for="quickPurposeInput">Cel wyjazdu *</label>
         <input type="text" id="quickPurposeInput" class="form-input xl" placeholder="Np. Akcja ratownicza" required aria-required="true">
       </div>
@@ -260,10 +260,9 @@
   {% block extra_js %}
     <script nonce="{{ csp_nonce() }}">
       document.addEventListener('DOMContentLoaded', function () {
-        const SKELETON_DISPLAY_DURATION_MS = 120;
         setTimeout(function () {
           document.body.removeAttribute('data-dashboard-loading');
-        }, SKELETON_DISPLAY_DURATION_MS);
+        }, window.SKELETON_DISPLAY_DURATION_MS);
       });
     </script>
     <script nonce="{{ csp_nonce() }}">

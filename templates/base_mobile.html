@@ -28,6 +28,7 @@
 
     <link rel="stylesheet" href="{{ asset_url('mobile.css') }}" />
     <script nonce="{{ csp_nonce() }}">
+      window.SKELETON_DISPLAY_DURATION_MS = 120;
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", function () {
           navigator.serviceWorker
@@ -45,9 +46,9 @@
       {% if session.user_id %}
       <div class="topbar-user">
         <span>{{ session.display_name }}</span>
-        <form method="POST" action="{{ url_for('logout') }}" style="display:inline;">
+        <form method="POST" action="{{ url_for('logout') }}" class="form-inline">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="topbar-logout" style="border:none;cursor:pointer;">Wyloguj</button>
+          <button type="submit" class="topbar-logout">Wyloguj</button>
         </form>
       </div>
       {% endif %}

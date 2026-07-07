@@ -5,7 +5,7 @@
   </div>
 
   {% if logs %}
-  <div style="overflow-x:auto;margin-bottom:24px">
+  <div class="table-wrap mb-24">
     <table class="data-table">
       <thead>
         <tr>
@@ -22,8 +22,8 @@
           <td class="mono">{{ (log.created_at|string)[:16] }}</td>
           <td class="accent">{{ log.username or 'Nieznany' }}</td>
           <td>{{ log.action }}</td>
-          <td style="color:var(--text-dim)">{{ log.object }}</td>
-          <td style="color:var(--text-dimmer)">{{ log.details }}</td>
+          <td class="text-dim">{{ log.object }}</td>
+          <td class="text-dimmer">{{ log.details }}</td>
         </tr>
         {% endfor %}
       </tbody>

@@ -773,6 +773,50 @@ a.list-row:link, a.list-row:visited {
   }
 }
 
+/* --- Utility classes (migrated from inline styles) --- */
+.skeleton-h92 { height: 92px; }
+.skeleton-h86 { height: 86px; }
+.skeleton-line-w44 { height: 18px; width: 44%; margin-bottom: 10px; }
+.skeleton-line-w42 { height: 18px; width: 42%; }
+.skeleton-line-w34 { height: 18px; width: 34%; margin-top: 14px; }
+.skeleton-h14 { display: block; height: 14px; margin-bottom: 8px; }
+.title-count { color: var(--text-dimmer); font-weight: 400; }
+.form-inline { display: inline; }
+.form-inline-auto { display: inline; margin-left: auto; }
+.mt-0 { margin-top: 0; }
+.mt-8 { margin-top: 8px; }
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }
+.mt-32 { margin-top: 32px; }
+.mb-4 { margin-bottom: 4px; }
+.mb-8 { margin-bottom: 8px; }
+.mb-10 { margin-bottom: 10px; }
+.mb-12 { margin-bottom: 12px; }
+.mb-16 { margin-bottom: 16px; }
+.error-border { color: var(--error); border-color: var(--error); }
+.block-link { text-decoration: none; color: inherit; display: block; margin-bottom: 2px; }
+.vehicle-type { color: var(--text-dim); font-weight: 400; font-size: .85rem; }
+.text-strong { color: var(--text); }
+.flex-row { display: flex; gap: 8px; }
+.flex-1 { flex: 1; }
+.equipment-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: nowrap; }
+.hint-muted { font-size: 0.82rem; color: var(--text-dimmer); display: none; }
+.entry-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.my-24 { margin-top: 24px; margin-bottom: 24px; }
+.table-wrap { overflow-x: auto; margin-bottom: 24px; }
+.text-dim { color: var(--text-dim); }
+.text-dimmer { color: var(--text-dimmer); }
+.mb-24 { margin-bottom: 24px; }
+.mt-10 { margin-top: 10px; }
+.user-details { outline: none; flex-grow: 1; }
+.user-summary { list-style: none; cursor: pointer; display: inline-block; }
+.user-pw-wrap { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.uppercase { text-transform: uppercase; }
+.report-period { color: var(--text-dim); margin-bottom: 20px; }
+.report-print-title { font-size: 1.4rem; font-weight: 700; margin-bottom: 4px; }
+.report-plate { font-size: .8rem; font-family: var(--mono); }
+.btn-print-form { min-height: 48px; width: auto; margin-top: 0; }
+
 /* ── Motion fallback ──────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {

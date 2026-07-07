@@ -41,11 +41,11 @@
         <div class="entry-username">@{{ u.username }}</div>
       </div>
       <div class="entry-actions">
-        <details style="outline:none;flex-grow:1;">
-          <summary style="list-style:none;cursor:pointer;display:inline-block">
-            <button type="button" class="btn btn-secondary" style="margin-top:0;">Zmień haslo</button>
+        <details class="user-details">
+          <summary class="user-summary">
+            <button type="button" class="btn btn-secondary mt-0">Zmień haslo</button>
           </summary>
-          <div style="margin-top:12px;padding-top:12px;border-top:1px solid #333;">
+          <div class="user-pw-wrap">
             <form method="POST" action="{{ url_for('users') }}" autocomplete="off">
               <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
               <input type="hidden" name="action" value="change_pw" />
@@ -61,12 +61,11 @@
           </div>
         </details>
         <form method="POST" action="{{ url_for('users') }}"
-              onsubmit="return confirm('Czy na pewno chcesz usunac tego uzytkownika? Tej operacji nie mozna cofnac.');">
+              class="user-delete-form">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
           <input type="hidden" name="action" value="delete" />
           <input type="hidden" name="uid" value="{{ u.id }}" />
-          <button type="submit" class="btn btn-secondary"
-            style="color:var(--error);border-color:var(--error);margin-top:0;">Usun</button>
+          <button type="submit" class="btn btn-secondary error-border mt-0">Usun</button>
         </form>
       </div>
     </div>
@@ -85,4 +84,15 @@
     <div class="info-card-body">Hasla nie moga byc odzyskane — tylko zmienione. Zapamietaj hasla lub zapisz je w bezpiecznym miejscu.</div>
   </div>
 </div>
+{% endblock %}
+{% block extra_js %}
+<script nonce="{{ csp_nonce() }}">
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.user-delete-form').forEach(function(f) {
+    f.addEventListener('submit', function(e) {
+      if (!confirm('Czy na pewno chcesz usunac tego uzytkownika? Tej operacji nie mozna cofnac.')) e.preventDefault();
+    });
+  });
+});
+</script>
 {% endblock %}

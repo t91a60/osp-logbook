@@ -6,7 +6,7 @@
   <script nonce="{{ csp_nonce() }}">document.body.setAttribute('data-history-loading', 'true');</script>
 
   <!-- Entry Form -->
-  <form id="tripForm" style="margin-top:16px;" method="POST">
+  <form id="tripForm" class="mt-16" method="POST">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="form-section">
       <div id="activeTripRestoreBanner" class="active-trip-restore-banner hidden">
@@ -114,17 +114,16 @@
       </div>
 
       <!-- Użycie sprzętu -->
-      <div id="equipmentSection" class="hidden" style="margin-top:16px;">
-        <div class="form-section-title" style="margin-bottom:10px;">Użycie sprzętu</div>
-        <button type="button" class="btn btn-secondary hidden" id="equipmentAddBtn"
-                style="margin-top:0;margin-bottom:10px;">
+      <div id="equipmentSection" class="hidden mt-16">
+        <div class="form-section-title mb-10">Użycie sprzętu</div>
+        <button type="button" class="btn btn-secondary hidden mt-0 mb-10" id="equipmentAddBtn">
           + Dodaj pozycję
         </button>
-        <div id="equipmentList" style="margin-bottom:10px;"></div>
-        <p id="equipmentEmpty" style="font-size:0.82rem;color:var(--text-dimmer);display:none;">
+        <div id="equipmentList" class="mb-10"></div>
+        <p id="equipmentEmpty" class="hint-muted">
           Brak sprzętu przypisanego do tego pojazdu.
         </p>
-        <p id="equipmentHint" style="font-size:0.82rem;color:var(--text-dimmer);display:none;">
+        <p id="equipmentHint" class="hint-muted">
           Dodaj pozycję i wpisz czas użycia w minutach.
         </p>
       </div>
@@ -137,7 +136,7 @@
   </form>
 
   <!-- Date Filter -->
-  <div style="margin-bottom:4px;">
+  <div class="mb-4">
     {% set base_args = {'vehicle_id': selected_vehicle} %}
     <div class="filter-chips">
       <a href="{{ url_for('trips', vehicle_id=selected_vehicle, okres='ten') }}"
@@ -162,7 +161,7 @@
   </div>
 
   <!-- Vehicle filter -->
-  <div style="margin-bottom:12px;">
+  <div class="mb-12">
     <form method="GET" action="{{ url_for('trips') }}" class="vehicle-filter-form" id="vehicleFilterForm">
       <input type="hidden" name="okres" value="{{ okres }}">
       <input type="hidden" name="od" value="{{ od }}">
@@ -178,16 +177,16 @@
 
   <!-- History -->
   <div class="history-skeleton" aria-hidden="true">
-    <span class="skeleton skeleton-line" style="height:18px; width:44%; margin-bottom:10px;"></span>
-    <span class="skeleton" style="height:92px;"></span>
-    <span class="skeleton" style="height:92px;"></span>
-    <span class="skeleton" style="height:92px;"></span>
+    <span class="skeleton skeleton-line-w44"></span>
+    <span class="skeleton skeleton-h92"></span>
+    <span class="skeleton skeleton-h92"></span>
+    <span class="skeleton skeleton-h92"></span>
   </div>
 
   <section class="history-content">
     <div class="section-title">
       Historia wyjazdów
-      {% if total is defined %}<span style="color:var(--text-dimmer); font-weight:400;">({{ total }})</span>{% endif %}
+      {% if total is defined %}<span class="title-count">({{ total }})</span>{% endif %}
     </div>
 
     {% if entries %}
@@ -205,8 +204,7 @@
         <span class="badge">{{ t.odo_end - t.odo_start }} km</span>
         {% endif %}
         <form method="POST" action="{{ url_for('delete_entry', kind='wyjazd', eid=t.id) }}"
-              style="display:inline; margin-left:auto;"
-              class="delete-form no-print">
+              class="delete-form form-inline-auto no-print">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-danger btn-sm" aria-label="Usuń wyjazd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </form>
@@ -246,8 +244,7 @@
 
 <script nonce="{{ csp_nonce() }}">
 document.addEventListener('DOMContentLoaded', function() {
-  const SKELETON_DISPLAY_DURATION_MS = 120;
-  setTimeout(function() { document.body.removeAttribute('data-history-loading'); }, SKELETON_DISPLAY_DURATION_MS);
+  setTimeout(function() { document.body.removeAttribute('data-history-loading'); }, window.SKELETON_DISPLAY_DURATION_MS);
   setupAutoSave('tripForm');
   setupFormKeyboardShortcuts('tripForm');
   restoreVehicle('vehicle_id', 'trips');
@@ -332,7 +329,7 @@ function addEquipmentUsageRow(selectedId, minutes) {
 
   var row = document.createElement('div');
   row.setAttribute('data-equipment-row', '1');
-  row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:nowrap;';
+  row.className = 'equipment-row';
 
   var select = document.createElement('select');
   select.name = 'eq_id[]';
@@ -439,7 +436,7 @@ function loadEquipment(vehicleId) {
   }
 
   section.style.display = 'block';
-  list.innerHTML = '<span class="skeleton skeleton-line" style="display:block;height:14px;margin-bottom:8px;"></span>';
+  list.innerHTML = '<span class="skeleton skeleton-h14"></span>';
   empty.style.display = 'none';
   if (addBtn) addBtn.style.display = 'none';
   if (hint) hint.style.display = 'none';

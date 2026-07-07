@@ -6,7 +6,7 @@
   <script nonce="{{ csp_nonce() }}">document.body.setAttribute('data-history-loading', 'true');</script>
 
   <!-- Entry Form -->
-  <form id="maintenanceForm" style="margin-top:16px;" method="POST">
+  <form id="maintenanceForm" class="mt-16" method="POST">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="form-section">
       <div class="form-section-title">Nowy wpis serwisowy</div>
@@ -93,7 +93,7 @@
   </form>
 
   <!-- Status + Vehicle Filter -->
-  <div class="form-section" style="margin-bottom:8px;">
+  <div class="form-section mb-8">
     <div class="form-section-title">Filtry</div>
     <form method="GET" action="{{ url_for('maintenance') }}" id="maintFilterForm">
       <input type="hidden" name="okres" value="{{ okres }}">
@@ -147,16 +147,16 @@
 
   <!-- History -->
   <div class="history-skeleton" aria-hidden="true">
-    <span class="skeleton skeleton-line" style="height:18px; width:44%; margin-bottom:10px;"></span>
-    <span class="skeleton" style="height:92px;"></span>
-    <span class="skeleton" style="height:92px;"></span>
-    <span class="skeleton" style="height:92px;"></span>
+    <span class="skeleton skeleton-line-w44"></span>
+    <span class="skeleton skeleton-h92"></span>
+    <span class="skeleton skeleton-h92"></span>
+    <span class="skeleton skeleton-h92"></span>
   </div>
 
   <section class="history-content">
     <div class="section-title">
       Historia serwisów
-      {% if total is defined %}<span style="color:var(--text-dimmer); font-weight:400;">({{ total }})</span>{% endif %}
+      {% if total is defined %}<span class="title-count">({{ total }})</span>{% endif %}
     </div>
 
     {% if entries %}
@@ -183,7 +183,7 @@
       {% if m.notes %}
       <div class="text-mute entry-note">{{ m.notes }}</div>
       {% endif %}
-      <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;" class="no-print">
+      <div class="no-print entry-actions">
         {% if m.status != 'completed' %}
         <form method="POST" action="{{ url_for('complete_maintenance', eid=m.id) }}">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
@@ -232,7 +232,7 @@
 document.addEventListener('DOMContentLoaded', function() {
   setTimeout(function() {
     document.body.removeAttribute('data-history-loading');
-  }, 120);
+  }, window.SKELETON_DISPLAY_DURATION_MS);
   setupAutoSave('maintenanceForm');
   setupFormKeyboardShortcuts('maintenanceForm');
   restoreVehicle('maint_vehicle_id', 'maintenance');
