@@ -6,7 +6,7 @@
   <script nonce="{{ csp_nonce() }}">document.body.setAttribute('data-history-loading', 'true');</script>
 
   <!-- Entry Form -->
-  <form id="tripForm" onsubmit="return submitTrip()" style="margin-top:16px;" method="POST">
+  <form id="tripForm" style="margin-top:16px;" method="POST">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="form-section">
       <div id="activeTripRestoreBanner" class="active-trip-restore-banner hidden">
@@ -20,8 +20,7 @@
         <!-- Vehicle -->
         <div class="form-field">
           <label class="form-label" for="vehicle_id">Pojazd <span id="quickTagVehicle" class="badge hidden">z szybkiego wyjazdu</span></label>
-          <select name="vehicle_id" id="vehicle_id" class="form-select" required
-                  onchange="rememberVehicle(this.value,'trips'); loadLastKm(this.value,'lastKmHint'); loadEquipment(this.value);">
+          <select name="vehicle_id" id="vehicle_id" class="form-select" required>
             <option value="">– Wybierz pojazd –</option>
             {% for v in vehicles %}
             <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>
@@ -68,7 +67,7 @@
           <input type="number" name="odo_start" id="odo_start" class="form-input"
                  placeholder="np. 12 450"
                  inputmode="numeric" min="0"
-                 oninput="calculateKm()">
+      >
         </div>
 
         <!-- Odo end -->
@@ -77,7 +76,7 @@
           <input type="number" name="odo_end" id="odo_end" class="form-input"
                  placeholder="np. 12 520"
                  inputmode="numeric" min="0"
-                 oninput="calculateKm()">
+      >
           <div class="form-hint" id="kmHint"></div>
         </div>
 
@@ -85,7 +84,7 @@
         <div class="form-field full">
           <label class="form-label" for="purposeSelect">Cel wyjazdu <span id="quickTagPurpose" class="badge hidden">z szybkiego wyjazdu</span></label>
           <select name="purpose_select" id="purposeSelect" class="form-select"
-                  onchange="onPurposeChange(this)" required>
+                  required>
             <option value="">– Wybierz cel –</option>
             <option value="Akcja ratownicza – pożar">Akcja ratownicza – pożar</option>
             <option value="Akcja ratownicza – wypadek drogowy">Akcja ratownicza – wypadek drogowy</option>
@@ -168,7 +167,7 @@
       <input type="hidden" name="okres" value="{{ okres }}">
       <input type="hidden" name="od" value="{{ od }}">
       <input type="hidden" name="do" value="{{ do_ }}">
-      <select name="vehicle_id" class="form-select" onchange="this.form.submit()">
+      <select name="vehicle_id" class="form-select" id="vehicleFilterSelect">
         <option value="">Wszystkie pojazdy</option>
         {% for v in vehicles %}
         <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>{{ v.name }}</option>
@@ -207,7 +206,7 @@
         {% endif %}
         <form method="POST" action="{{ url_for('delete_entry', kind='wyjazd', eid=t.id) }}"
               style="display:inline; margin-left:auto;"
-              onsubmit="return confirm('Usunąć ten wpis?')" class="no-print">
+              class="delete-form no-print">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-danger btn-sm" aria-label="Usuń wyjazd">✕</button>
         </form>
@@ -273,6 +272,32 @@ document.addEventListener('DOMContentLoaded', function() {
   if (vs) { vs.value = '{{ selected_vehicle }}'; loadLastKm('{{ selected_vehicle }}', 'lastKmHint'); loadEquipment('{{ selected_vehicle }}'); }
   {% endif %}
   {% endif %}
+
+  // Event listeners (migrated from inline handlers)
+  document.getElementById('tripForm')?.addEventListener('submit', function(e) {
+    if (!submitTrip()) e.preventDefault();
+  });
+  var vehicleSelect = document.getElementById('vehicle_id');
+  if (vehicleSelect) {
+    vehicleSelect.addEventListener('change', function() {
+      rememberVehicle(this.value, 'trips');
+      loadLastKm(this.value, 'lastKmHint');
+      loadEquipment(this.value);
+    });
+  }
+  document.getElementById('odo_start')?.addEventListener('input', calculateKm);
+  document.getElementById('odo_end')?.addEventListener('input', calculateKm);
+  document.getElementById('purposeSelect')?.addEventListener('change', function() {
+    onPurposeChange(this);
+  });
+  document.getElementById('vehicleFilterSelect')?.addEventListener('change', function() {
+    this.form.submit();
+  });
+  document.querySelectorAll('.delete-form').forEach(function(f) {
+    f.addEventListener('submit', function(e) {
+      if (!confirm('Usunąć ten wpis?')) e.preventDefault();
+    });
+  });
 });
 
 function submitTrip() {

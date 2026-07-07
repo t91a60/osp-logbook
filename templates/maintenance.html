@@ -6,7 +6,7 @@
   <script nonce="{{ csp_nonce() }}">document.body.setAttribute('data-history-loading', 'true');</script>
 
   <!-- Entry Form -->
-  <form id="maintenanceForm" onsubmit="return submitMaintenance()" style="margin-top:16px;" method="POST">
+  <form id="maintenanceForm" style="margin-top:16px;" method="POST">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="form-section">
       <div class="form-section-title">Nowy wpis serwisowy</div>
@@ -16,8 +16,7 @@
         <!-- Vehicle -->
         <div class="form-field">
           <label class="form-label" for="maint_vehicle_id">Pojazd</label>
-          <select name="vehicle_id" id="maint_vehicle_id" class="form-select" required
-                  onchange="rememberVehicle(this.value,'maintenance')">
+          <select name="vehicle_id" id="maint_vehicle_id" class="form-select" required>
             <option value="">– Wybierz pojazd –</option>
             {% for v in vehicles %}
             <option value="{{ v.id }}">{{ v.name }}{% if v.plate %} ({{ v.plate }}){% endif %}</option>
@@ -103,7 +102,7 @@
       <div class="form-grid">
         <div class="form-field">
           <label class="form-label" for="maint_filt_status">Status</label>
-          <select name="status" id="maint_filt_status" class="form-select" onchange="this.form.submit()">
+          <select name="status" id="maint_filt_status" class="form-select">
             <option value="all" {% if selected_status == 'all' %}selected{% endif %}>Wszystkie</option>
             <option value="pending"   {% if selected_status == 'pending' %}selected{% endif %}>Oczekuje</option>
             <option value="completed" {% if selected_status == 'completed' %}selected{% endif %}>Wykonane</option>
@@ -112,7 +111,7 @@
         </div>
         <div class="form-field">
           <label class="form-label" for="maint_filt_vehicle">Pojazd</label>
-          <select name="vehicle_id" id="maint_filt_vehicle" class="form-select" onchange="this.form.submit()">
+          <select name="vehicle_id" id="maint_filt_vehicle" class="form-select">
             <option value="all" {% if selected_vehicle == 'all' %}selected{% endif %}>Wszystkie pojazdy</option>
             {% for v in vehicles %}
             <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>{{ v.name }}</option>
@@ -196,7 +195,7 @@
           <button type="submit" class="btn btn-secondary btn-sm">+ Utwórz następny</button>
         </form>
         <form method="POST" action="{{ url_for('delete_entry', kind='serwis', eid=m.id) }}"
-              onsubmit="return confirm('Usunąć ten wpis?')">
+              class="delete-form">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-danger btn-sm">Usuń</button>
         </form>
@@ -242,6 +241,28 @@ document.addEventListener('DOMContentLoaded', function() {
   document.getElementById('maintenanceForm')?.scrollIntoView({ behavior: 'smooth' });
   document.getElementById('maint_vehicle_id')?.focus();
   {% endif %}
+
+  // Event listeners (migrated from inline handlers)
+  document.getElementById('maintenanceForm')?.addEventListener('submit', function(e) {
+    if (!submitMaintenance()) e.preventDefault();
+  });
+  var maintVehicle = document.getElementById('maint_vehicle_id');
+  if (maintVehicle) {
+    maintVehicle.addEventListener('change', function() {
+      rememberVehicle(this.value, 'maintenance');
+    });
+  }
+  document.getElementById('maint_filt_status')?.addEventListener('change', function() {
+    this.form.submit();
+  });
+  document.getElementById('maint_filt_vehicle')?.addEventListener('change', function() {
+    this.form.submit();
+  });
+  document.querySelectorAll('.delete-form').forEach(function(f) {
+    f.addEventListener('submit', function(e) {
+      if (!confirm('Usunąć ten wpis?')) e.preventDefault();
+    });
+  });
 });
 
 function submitMaintenance() {

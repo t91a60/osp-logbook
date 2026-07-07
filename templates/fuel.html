@@ -6,7 +6,7 @@
   <script nonce="{{ csp_nonce() }}">document.body.setAttribute('data-history-loading', 'true');</script>
 
   <!-- Entry Form -->
-  <form id="fuelForm" onsubmit="return submitFuel()" style="margin-top:16px;" method="POST">
+  <form id="fuelForm" style="margin-top:16px;" method="POST">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="form-section">
       <div class="form-section-title">Nowe tankowanie</div>
@@ -16,8 +16,7 @@
         <!-- Vehicle -->
         <div class="form-field">
           <label class="form-label" for="fuel_vehicle_id">Pojazd</label>
-          <select name="vehicle_id" id="fuel_vehicle_id" class="form-select" required
-                  onchange="rememberVehicle(this.value,'fuel'); loadLastKm(this.value,'fuelLastKmHint');">
+          <select name="vehicle_id" id="fuel_vehicle_id" class="form-select" required>
             <option value="">– Wybierz pojazd –</option>
             {% for v in vehicles %}
             <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>
@@ -60,7 +59,7 @@
           <input type="number" name="liters" id="fuel_liters" class="form-input"
                  placeholder="np. 45.5"
                  inputmode="decimal" step="0.1" min="0.1"
-                 oninput="calcFuel()" required>
+                 required>
         </div>
 
         <!-- Cost -->
@@ -69,7 +68,7 @@
           <input type="number" name="cost" id="fuel_cost" class="form-input"
                  placeholder="np. 270.00"
                  inputmode="decimal" step="0.01" min="0"
-                 oninput="calcFuel()">
+
           <div class="form-hint" id="fuelHint"></div>
         </div>
 
@@ -119,7 +118,7 @@
       <input type="hidden" name="okres" value="{{ okres }}">
       <input type="hidden" name="od" value="{{ od }}">
       <input type="hidden" name="do" value="{{ do_ }}">
-      <select name="vehicle_id" class="form-select" onchange="this.form.submit()">
+      <select name="vehicle_id" class="form-select" id="fuelFilterSelect">
         <option value="">Wszystkie pojazdy</option>
         {% for v in vehicles %}
         <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>{{ v.name }}</option>
@@ -157,7 +156,7 @@
         {% if f.odometer %}<span>{{ f.odometer }} km</span>{% endif %}
         <form method="POST" action="{{ url_for('delete_entry', kind='tankowanie', eid=f.id) }}"
               style="display:inline; margin-left:auto;"
-              onsubmit="return confirm('Usunąć ten wpis?')" class="no-print">
+              class="delete-form no-print">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-danger btn-sm" aria-label="Usuń tankowanie">✕</button>
         </form>
@@ -212,6 +211,28 @@ document.addEventListener('DOMContentLoaded', function() {
   if (vs) { vs.value = '{{ selected_vehicle }}'; loadLastKm('{{ selected_vehicle }}', 'fuelLastKmHint'); }
   document.getElementById('fuelForm')?.scrollIntoView({behavior: 'smooth'});
   {% endif %}
+
+  // Event listeners (migrated from inline handlers)
+  document.getElementById('fuelForm')?.addEventListener('submit', function(e) {
+    if (!submitFuel()) e.preventDefault();
+  });
+  var fuelVehicle = document.getElementById('fuel_vehicle_id');
+  if (fuelVehicle) {
+    fuelVehicle.addEventListener('change', function() {
+      rememberVehicle(this.value, 'fuel');
+      loadLastKm(this.value, 'fuelLastKmHint');
+    });
+  }
+  document.getElementById('fuel_liters')?.addEventListener('input', calcFuel);
+  document.getElementById('fuel_cost')?.addEventListener('input', calcFuel);
+  document.getElementById('fuelFilterSelect')?.addEventListener('change', function() {
+    this.form.submit();
+  });
+  document.querySelectorAll('.delete-form').forEach(function(f) {
+    f.addEventListener('submit', function(e) {
+      if (!confirm('Usunąć ten wpis?')) e.preventDefault();
+    });
+  });
 });
 
 function calcFuel() {
