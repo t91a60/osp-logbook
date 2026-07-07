@@ -81,7 +81,7 @@ textarea {
 .container {
   max-width: 100%;
   margin: 0 auto;
-  animation: pageSlideUp 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: pageSlideUp 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .page { padding: 0 16px calc(var(--bottom-nav-total-height) + 20px); }
@@ -178,7 +178,7 @@ textarea {
 }
 
 .nav-link svg { transition: color 0.2s ease, transform 0.2s ease; }
-.nav-link.active svg   { color: var(--accent); animation: iconBounce 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.nav-link.active svg   { color: var(--accent); animation: iconBounce 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .nav-link:not(.active) svg { color: var(--text-dimmer); }
 
 .nav-link span          { font-size: 10px; letter-spacing: 0.01em; }
@@ -196,7 +196,7 @@ textarea {
   width: 4px; height: 4px;
   border-radius: 50%;
   background: var(--accent);
-  animation: dotPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: dotPop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @keyframes iconBounce {
@@ -237,7 +237,8 @@ textarea {
   font-size: 0.93rem;
   font-weight: 500;
   transform-origin: bottom center;
-  animation: toastIn 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  transition: transform 0.2s ease-out, opacity 0.2s ease-out;
+  animation: toastIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   touch-action: pan-x;
 }
 
@@ -464,7 +465,7 @@ textarea {
   gap: 8px;
   transition: transform 160ms ease, border-color 160ms ease;
   position: relative;
-  will-change: transform;
+  /* will-change removed — GPU layer hint caused memory issues on long lists */
 }
 
 .entry.swiping { transition: none; }
@@ -485,15 +486,15 @@ textarea {
   padding: 16px;
   margin-bottom: 16px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  animation: cardPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: cardPop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-.card:nth-child(1) { animation-delay: 0.04s; }
-.card:nth-child(2) { animation-delay: 0.08s; }
-.card:nth-child(3) { animation-delay: 0.12s; }
-.card:nth-child(4) { animation-delay: 0.16s; }
-.card:nth-child(5) { animation-delay: 0.20s; }
-.card:nth-child(6) { animation-delay: 0.24s; }
+.card:nth-child(1) { animation-delay: 0.03s; }
+.card:nth-child(2) { animation-delay: 0.06s; }
+.card:nth-child(3) { animation-delay: 0.09s; }
+.card:nth-child(4) { animation-delay: 0.12s; }
+.card:nth-child(5) { animation-delay: 0.15s; }
+.card:nth-child(6) { animation-delay: 0.18s; }
 
 @keyframes cardPop {
   from { transform: translateY(8px) scale(0.97); opacity: 0; }
@@ -768,16 +769,24 @@ a.list-row:link, a.list-row:visited {
 /* ── Motion fallback ──────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  .pageSlideUp, .toastIn, .toastOut, .cardPop,
+  .iconBounce, .dotPop, .tripPulse, .shimmer,
+  .pulse, .spin, .drawCheck {
+    animation: none !important;
   }
-  .toast,
-  .entry,
-  .btn,
-  .badge {
-    transition: opacity 0.15s ease, color 0.15s ease;
+  .toast, .entry, .btn, .badge, .chip,
+  .vehicle-card, .fab, .pull-indicator,
+  .purpose-chip, .bottom-sheet {
+    transition: opacity 0.15s ease, color 0.15s ease,
+                background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .entry:active,
+  .btn:active,
+  .nav-link:active,
+  .vehicle-card:active,
+  .vehicle-card-btn:active,
+  .purpose-chip:active,
+  .fab:active {
+    transform: none !important;
   }
 }
