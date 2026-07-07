@@ -438,13 +438,12 @@
     window._ospQuickTripConfirm = handleQuickTripConfirm;
     migrateLegacyQueue();
 
-    var triggerButtons = document.querySelectorAll('[data-quick-trip-trigger="1"]');
-    Array.prototype.forEach.call(triggerButtons, function (btn) {
-      btn.addEventListener('click', function () {
-        if (typeof window.startQuickTrip === 'function') {
-          window.startQuickTrip(btn);
-        }
-      });
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-quick-trip-trigger="1"]');
+      if (!btn) return;
+      if (typeof window.startQuickTrip === 'function') {
+        window.startQuickTrip(btn);
+      }
     });
 
     var closeBtn = document.getElementById('quickTripCloseBtn');

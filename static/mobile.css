@@ -254,6 +254,11 @@ textarea {
   height: 2px;
   background: rgba(255, 255, 255, 0.35);
   transform-origin: left center;
+  transform: scaleX(1);
+  transition: transform var(--toast-duration, 2600ms) linear;
+}
+.toast-progress.running {
+  transform: scaleX(0);
 }
 
 .toast.dismiss { animation: toastOut 0.2s var(--ease-out) forwards; }
@@ -631,6 +636,8 @@ textarea {
 
 .pull-indicator.visible        { opacity: 1; transform: translateX(-50%) translateY(0); }
 .pull-indicator .spinner-arc   { color: var(--accent); }
+.pull-dragging { transition: none !important; }
+.pull-snap-back { transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important; }
 
 /* ── Status / priority helpers ────────────────────────────────────── */
 
@@ -779,6 +786,10 @@ a.list-row:link, a.list-row:visited {
   .purpose-chip, .bottom-sheet {
     transition: opacity 0.15s ease, color 0.15s ease,
                 background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .pull-dragging,
+  .pull-snap-back {
+    transition: none !important;
   }
   .entry:active,
   .btn:active,

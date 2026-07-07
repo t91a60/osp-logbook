@@ -44,19 +44,18 @@ function showToast(message, type, duration) {
 
   container.appendChild(toast);
 
-  var toasts = container.querySelectorAll(".toast");
-  if (toasts.length > 3) {
-    toasts[0].classList.add("dismiss");
+  if (container.children.length > 3) {
+    container.children[0].classList.add("dismiss");
     setTimeout(function () {
-      if (toasts[0] && toasts[0].parentElement) toasts[0].remove();
+      if (container.children[0] && container.children[0].parentElement) container.children[0].remove();
     }, 220);
   }
 
   var progress = toast.querySelector(".toast-progress");
   if (progress && duration) {
-    progress.style.transition = "transform " + duration + "ms linear";
+    progress.style.setProperty('--toast-duration', duration + 'ms');
     requestAnimationFrame(function () {
-      progress.style.transform = "scaleX(0)";
+      progress.classList.add("running");
     });
   }
 
@@ -207,6 +206,7 @@ function submitForm(formId, endpoint, onSuccess) {
       if (typeof onSuccess === "function") onSuccess();
     })
     .catch(function (err) {
+      clearTimeout(timeoutId);
       _hapticError();
       showToast(err.message || "Blad sieci", "error", 3800);
       _resetSubmitButton(btn, original);
@@ -478,7 +478,7 @@ function _setupPullToRefresh() {
       startY = e.touches[0].clientY;
       pull = 0;
       armed = false;
-      refreshTarget.style.transition = "none";
+      refreshTarget.classList.add("pull-dragging");
     }
   }, { passive: true });
 
@@ -494,7 +494,8 @@ function _setupPullToRefresh() {
 
   document.body.addEventListener("touchend", function () {
     if (!startY) return;
-    refreshTarget.style.transition = "transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)";
+    refreshTarget.classList.remove("pull-dragging");
+    refreshTarget.classList.add("pull-snap-back");
     refreshTarget.style.transform = "";
     
     if (armed) {
@@ -513,45 +514,44 @@ function _setupPullToRefresh() {
 }
 
 function _setupSwipeToDelete() {
-  var entries = document.querySelectorAll(".entry");
-  entries.forEach(function (entry) {
+  var activeEntry = null;
+  var startX = 0;
+  var deltaX = 0;
+
+  document.addEventListener("touchstart", function (e) {
+    var entry = e.target.closest(".entry");
+    if (!entry) return;
     var deleteBtn = entry.querySelector(".btn-danger");
     if (!deleteBtn) return;
+    activeEntry = entry;
+    startX = e.touches[0].clientX;
+    deltaX = 0;
+    entry.classList.add("swiping");
+  }, { passive: true });
 
-    var startX = 0;
-    var deltaX = 0;
-    var active = false;
+  document.addEventListener("touchmove", function (e) {
+    if (!activeEntry) return;
+    deltaX = e.touches[0].clientX - startX;
+    if (deltaX < 0) {
+      var x = Math.max(-88, deltaX);
+      activeEntry.style.transform = "translateX(" + x + "px)";
+    }
+  }, { passive: true });
 
-    entry.addEventListener("touchstart", function (e) {
-      startX = e.touches[0].clientX;
-      deltaX = 0;
-      active = true;
-      entry.classList.add("swiping");
-    }, { passive: true });
-
-    entry.addEventListener("touchmove", function (e) {
-      if (!active) return;
-      deltaX = e.touches[0].clientX - startX;
-      if (deltaX < 0) {
-        var x = Math.max(-88, deltaX);
-        entry.style.transform = "translateX(" + x + "px)";
-      }
-    }, { passive: true });
-
-    entry.addEventListener("touchend", function () {
-      if (!active) return;
-      entry.classList.remove("swiping");
-      if (deltaX < -80) {
-        entry.classList.add("swiped");
-        entry.style.transform = "translateX(-84px)";
-        _hapticError();
-      } else {
-        entry.classList.remove("swiped");
-        entry.style.transform = "";
-      }
-      active = false;
-    }, { passive: true });
-  });
+  document.addEventListener("touchend", function () {
+    if (!activeEntry) return;
+    activeEntry.classList.remove("swiping");
+    if (deltaX < -80) {
+      activeEntry.classList.add("swiped");
+      _hapticError();
+    } else {
+      activeEntry.classList.remove("swiped");
+    }
+    activeEntry.style.transform = "";
+    activeEntry = null;
+    startX = 0;
+    deltaX = 0;
+  }, { passive: true });
 }
 
 function _formatLocalTime(now) {
@@ -646,21 +646,24 @@ var ActiveTrip = window.ActiveTrip = {
   },
 
   _bindQuickTripChips: function () {
-    var chips = document.querySelectorAll(".purpose-chip");
-    chips.forEach(function (chip) {
-      chip.addEventListener("click", function () {
-        chips.forEach(function (item) { item.classList.remove("selected"); });
-        chip.classList.add("selected");
-        var wrap = document.getElementById("quickPurposeCustomWrap");
-        var input = document.getElementById("quickPurposeCustom");
-        if (chip.dataset.value === CUSTOM_PURPOSE_VALUE) {
-          if (wrap) wrap.classList.remove("hidden");
-          if (input) input.focus();
-        } else {
-          if (wrap) wrap.classList.add("hidden");
-          if (input) input.value = "";
-        }
+    var chipContainer = document.querySelector(".purpose-grid") || document.getElementById("quickTripSheet");
+    if (!chipContainer) return;
+    chipContainer.addEventListener("click", function (e) {
+      var chip = e.target.closest(".purpose-chip");
+      if (!chip) return;
+      chipContainer.querySelectorAll(".purpose-chip").forEach(function (item) {
+        item.classList.remove("selected");
       });
+      chip.classList.add("selected");
+      var wrap = document.getElementById("quickPurposeCustomWrap");
+      var input = document.getElementById("quickPurposeCustom");
+      if (chip.dataset.value === CUSTOM_PURPOSE_VALUE) {
+        if (wrap) wrap.classList.remove("hidden");
+        if (input) input.focus();
+      } else {
+        if (wrap) wrap.classList.add("hidden");
+        if (input) input.value = "";
+      }
     });
   }
 };
