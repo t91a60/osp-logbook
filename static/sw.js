@@ -102,17 +102,34 @@ async function flushQueue() {
       const items = getReq.result;
       if (!items || items.length === 0) return resolve();
       
+      // Request fresh CSRF token from client before flushing
+      var freshCsrfToken = '';
+      try {
+        const clients = await self.clients.matchAll();
+        if (clients.length > 0) {
+          const response = await new Promise((res) => {
+            const channel = new MessageChannel();
+            channel.port1.onmessage = (e) => res(e.data);
+            clients[0].postMessage({ type: 'REQUEST_CSRF_TOKEN' }, [channel.port2]);
+            setTimeout(() => res(''), 2000); // timeout fallback
+          });
+          if (response) freshCsrfToken = response;
+        }
+      } catch (_e) { /* use stored token as fallback */ }
+      
       let allSuccess = true;
       let sessionExpiredNotified = false;
       for (const item of items) {
         try {
-          const bodyData = new URLSearchParams(item.payload).toString();
+          // Use fresh token if available, fall back to stored token
+          var csrfToken = freshCsrfToken || item.csrfToken;
+          var bodyData = new URLSearchParams(item.payload).toString();
           const response = await fetch(item.endpoint, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/x-www-form-urlencoded',
               'Accept': 'application/json',
-              'X-CSRFToken': item.csrfToken
+              'X-CSRFToken': csrfToken
             },
             body: bodyData
           });

@@ -19,7 +19,7 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
         conn = get_db()
         cur = get_cursor(conn)
         try:
-            cur.execute('SELECT * FROM vehicles ORDER BY name')
+            cur.execute("SELECT * FROM vehicles ORDER BY name")
             return cur.fetchall()
         finally:
             cur.close()
@@ -49,15 +49,18 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
                         _vehicles_has_active_column = cur.fetchone() is not None
 
             if _vehicles_has_active_column:
-                cur.execute('''
+                cur.execute(
+                    """
                     SELECT *
                     FROM vehicles
                     WHERE id = %s
                       AND COALESCE(active::text, '1') IN ('1', 'true', 't')
                     LIMIT 1
-                ''', (vid,))
+                """,
+                    (vid,),
+                )
             else:
-                cur.execute('SELECT * FROM vehicles WHERE id = %s LIMIT 1', (vid,))
+                cur.execute("SELECT * FROM vehicles WHERE id = %s LIMIT 1", (vid,))
             return cur.fetchone()
         finally:
             cur.close()
@@ -67,7 +70,7 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
         conn = get_db()
         cur = get_cursor(conn)
         try:
-            cur.execute('SELECT * FROM vehicles WHERE id = %s LIMIT 1', (vid,))
+            cur.execute("SELECT * FROM vehicles WHERE id = %s LIMIT 1", (vid,))
             return cur.fetchone()
         finally:
             cur.close()
@@ -77,7 +80,8 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
         conn = get_db()
         cur = get_cursor(conn)
         try:
-            cur.execute('''
+            cur.execute(
+                """
                 SELECT km, dt
                 FROM (
                     SELECT odo_end AS km, date AS dt, created_at
@@ -90,13 +94,15 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
                 ) readings
                 ORDER BY dt DESC NULLS LAST, created_at DESC NULLS LAST
                 LIMIT 1
-            ''', (vid, vid))
+            """,
+                (vid, vid),
+            )
             row = cur.fetchone()
         finally:
             cur.close()
 
-        if row and row['km'] is not None:
-            return row['km'], normalize_iso_date(row['dt'])
+        if row and row["km"] is not None:
+            return row["km"], normalize_iso_date(row["dt"])
         return None, None
 
     def get_recent_drivers(self, days: int = 90) -> list[str]:
@@ -105,17 +111,20 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
         conn = get_db()
         cur = get_cursor(conn)
         try:
-            cur.execute('''
+            cur.execute(
+                """
                 SELECT DISTINCT driver FROM (
                     SELECT driver FROM trips WHERE date >= %s AND deleted_at IS NULL
                     UNION
                     SELECT driver FROM fuel WHERE date >= %s AND deleted_at IS NULL
                 ) ORDER BY driver ASC
-            ''', (cutoff, cutoff))
+            """,
+                (cutoff, cutoff),
+            )
             rows = cur.fetchall()
         finally:
             cur.close()
-        return [r['driver'] for r in rows]
+        return [r["driver"] for r in rows]
 
     def add(self, name: str, plate: str, type_: str) -> None:
         """Insert a new vehicle."""
@@ -123,7 +132,7 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
         try:
             with get_cursor(conn) as cur:
                 cur.execute(
-                    'INSERT INTO vehicles (name, plate, type) VALUES (%s, %s, %s)',
+                    "INSERT INTO vehicles (name, plate, type) VALUES (%s, %s, %s)",
                     (name, plate, type_),
                 )
             conn.commit()
@@ -137,7 +146,7 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
         try:
             with get_cursor(conn) as cur:
                 cur.execute(
-                    'UPDATE vehicles SET name=%s, plate=%s, type=%s WHERE id=%s',
+                    "UPDATE vehicles SET name=%s, plate=%s, type=%s WHERE id=%s",
                     (name, plate, type_, vid),
                 )
             conn.commit()
@@ -150,17 +159,17 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
         conn = get_db()
         cur = get_cursor(conn)
         try:
-            cur.execute('SELECT id FROM vehicles WHERE id = %s', (vid,))
+            cur.execute("SELECT id FROM vehicles WHERE id = %s", (vid,))
             if not cur.fetchone():
-                raise NotFoundError('Pojazd nie istnieje.')
+                raise NotFoundError("Pojazd nie istnieje.")
 
             if self.has_linked_rows(vid):
                 raise ForbiddenError(
-                    'Nie można usunąć pojazdu — posiada przypisane wpisy '
-                    '(wyjazdy/tankowania/serwis). Najpierw usuń powiązane wpisy.'
+                    "Nie można usunąć pojazdu — posiada przypisane wpisy "
+                    "(wyjazdy/tankowania/serwis). Najpierw usuń powiązane wpisy."
                 )
 
-            cur.execute('DELETE FROM vehicles WHERE id = %s', (vid,))
+            cur.execute("DELETE FROM vehicles WHERE id = %s", (vid,))
             conn.commit()
         except Exception:
             conn.rollback()
@@ -174,13 +183,13 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
         cur = get_cursor(conn)
         try:
             cur.execute(
-                'SELECT (SELECT COUNT(*) FROM trips WHERE vehicle_id = %s '
-                'AND deleted_at IS NULL) + '
-                '       (SELECT COUNT(*) FROM fuel WHERE vehicle_id = %s AND deleted_at IS NULL) + '
-                '       (SELECT COUNT(*) FROM maintenance WHERE vehicle_id = %s '
-                'AND deleted_at IS NULL) AS count',
+                "SELECT (SELECT COUNT(*) FROM trips WHERE vehicle_id = %s "
+                "AND deleted_at IS NULL) + "
+                "       (SELECT COUNT(*) FROM fuel WHERE vehicle_id = %s AND deleted_at IS NULL) + "
+                "       (SELECT COUNT(*) FROM maintenance WHERE vehicle_id = %s "
+                "AND deleted_at IS NULL) AS count",
                 (vid, vid, vid),
             )
-            return cur.fetchone()['count'] > 0
+            return cur.fetchone()["count"] > 0
         finally:
             cur.close()

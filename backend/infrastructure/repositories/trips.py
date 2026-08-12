@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from backend.db import get_cursor, get_db
 from backend.domain.exceptions import ForbiddenError, NotFoundError
 from backend.helpers import (
@@ -7,10 +9,11 @@ from backend.helpers import (
     paginate,
     parse_positive_int,
 )
-from backend.infrastructure.repositories import _to_int
-from backend.infrastructure.repositories.base import BaseRepository
+from backend.infrastructure.repositories.base import BaseRepository, _to_int
 from backend.infrastructure.repositories.protocols import TripRepositoryProtocol
 from backend.services.cache_service import invalidate_prefix
+
+logger = logging.getLogger(__name__)
 
 
 class TripRepository(BaseRepository, TripRepositoryProtocol):
@@ -60,12 +63,22 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
 
                 if equipment_used:
                     eq_rows: list[tuple] = []
+                    valid_ids = set()
                     for eq in equipment_used:
                         eq_id = _to_int(eq.get("equipment_id"))
                         if eq_id:
-                            qty = max(1, _to_int(eq.get("quantity_used")) or 1)
-                            mins = _to_int(eq.get("minutes_used"))
-                            eq_rows.append((trip_id, eq_id, qty, mins))
+                            # Validate equipment exists and is not deleted
+                            cur.execute(
+                                "SELECT id FROM equipment WHERE id = %s",
+                                (eq_id,),
+                            )
+                            if cur.fetchone():
+                                valid_ids.add(eq_id)
+                                qty = max(1, _to_int(eq.get("quantity_used")) or 1)
+                                mins = _to_int(eq.get("minutes_used"))
+                                eq_rows.append((trip_id, eq_id, qty, mins))
+                            else:
+                                logger.warning("Equipment ID %s not found, skipping", eq_id)
                     if eq_rows:
                         cur.executemany(
                             """
@@ -90,9 +103,9 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             conn.commit()
             # Invalidate dashboard snapshot and last-km cache so UIs refresh immediately
             try:
-                invalidate_prefix('dashboard:')
-                invalidate_prefix(f'api:last_km:{vehicle_id}')
-                invalidate_prefix(f'report:{vehicle_id}:')
+                invalidate_prefix("dashboard:")
+                invalidate_prefix(f"api:last_km:{vehicle_id}")
+                invalidate_prefix(f"report:{vehicle_id}:")
             except Exception:
                 # Don't fail the DB write if cache invalidation has issues
                 pass
@@ -187,12 +200,22 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             if not is_admin and row.get("added_by") != requester:
                 raise ForbiddenError("Brak uprawnień do usunięcia wyjazdu.")
 
-            self.soft_delete('trips', trip_id, cur=cur)
+            self.soft_delete("trips", trip_id, cur=cur)
+            # Cascade soft-delete to trip_equipment
+            cur.execute(
+                """
+                UPDATE trip_equipment
+                SET deleted_at = CURRENT_TIMESTAMP
+                WHERE trip_id = %s
+                  AND deleted_at IS NULL
+                """,
+                (trip_id,),
+            )
             conn.commit()
             try:
-                invalidate_prefix('dashboard:')
-                invalidate_prefix(f'api:last_km:{row["vehicle_id"]}')
-                invalidate_prefix(f'report:{row["vehicle_id"]}:')
+                invalidate_prefix("dashboard:")
+                invalidate_prefix(f"api:last_km:{row['vehicle_id']}")
+                invalidate_prefix(f"report:{row['vehicle_id']}:")
             except Exception:
                 pass
         except Exception:

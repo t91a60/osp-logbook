@@ -2,8 +2,8 @@ import pathlib
 
 import psycopg2
 import pytest
-from testcontainers.postgres import PostgresContainer
-from testcontainers.redis import RedisContainer
+from testcontainers.community.postgres import PostgresContainer
+from testcontainers.community.redis import RedisContainer
 
 
 @pytest.fixture(scope="session")
@@ -32,9 +32,7 @@ def pg_container():
 
 @pytest.fixture(scope="session")
 def pg_dsn(pg_container):
-    return pg_container.get_connection_url().replace(
-        "postgresql+psycopg2://", "postgresql://"
-    )
+    return pg_container.get_connection_url().replace("postgresql+psycopg2://", "postgresql://")
 
 
 @pytest.fixture(scope="session", autouse=True)

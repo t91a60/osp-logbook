@@ -5,8 +5,7 @@ from datetime import date, timedelta
 from backend.db import get_cursor, get_db
 from backend.domain.exceptions import ForbiddenError, NotFoundError
 from backend.helpers import build_date_where, normalize_iso_date, paginate, parse_positive_int
-from backend.infrastructure.repositories import _to_float, _to_int
-from backend.infrastructure.repositories.base import BaseRepository
+from backend.infrastructure.repositories.base import BaseRepository, _to_float, _to_int
 from backend.infrastructure.repositories.protocols import MaintenanceRepositoryProtocol
 from backend.services.cache_service import invalidate_prefix
 
@@ -32,22 +31,33 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
 
         try:
             with get_cursor(conn) as cur:
-                cur.execute('''
+                cur.execute(
+                    """
                         INSERT INTO maintenance
                             (vehicle_id, date, odometer, description, cost,
                              notes, added_by, status, priority, due_date)
                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ''', (
-                        vehicle_id, date_val, odometer, description,
-                        cost, notes, added_by, status, priority, due_date,
-                    ))
-                conn.commit()
-                # Invalidate dashboard snapshot and last-km cache so UIs refresh immediately
-                try:
-                    invalidate_prefix('dashboard:')
-                    invalidate_prefix(f'api:last_km:{vehicle_id}')
-                except Exception:
-                    pass
+                    """,
+                    (
+                        vehicle_id,
+                        date_val,
+                        odometer,
+                        description,
+                        cost,
+                        notes,
+                        added_by,
+                        status,
+                        priority,
+                        due_date,
+                    ),
+                )
+            conn.commit()
+            # Invalidate dashboard snapshot and last-km cache so UIs refresh immediately
+            try:
+                invalidate_prefix("dashboard:")
+                invalidate_prefix(f"api:last_km:{vehicle_id}")
+            except Exception:
+                pass
         except Exception:
             conn.rollback()
             raise
@@ -115,16 +125,24 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
                       AND deleted_at IS NULL
                     """,
                     (
-                        vehicle_id, date_val, odometer, description,
-                        cost, notes, status, priority, due_date, entry_id,
+                        vehicle_id,
+                        date_val,
+                        odometer,
+                        description,
+                        cost,
+                        notes,
+                        status,
+                        priority,
+                        due_date,
+                        entry_id,
                     ),
                 )
                 if cur.rowcount == 0:
-                    raise NotFoundError('Wpis serwisowy nie istnieje.')
+                    raise NotFoundError("Wpis serwisowy nie istnieje.")
             conn.commit()
             try:
-                invalidate_prefix('dashboard:')
-                invalidate_prefix(f'api:last_km:{vehicle_id}')
+                invalidate_prefix("dashboard:")
+                invalidate_prefix(f"api:last_km:{vehicle_id}")
             except Exception:
                 pass
         except Exception:
@@ -148,27 +166,27 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
         cur = get_cursor(conn)
         try:
             cur.execute(
-                '''
+                """
                 SELECT id, added_by, vehicle_id
                 FROM maintenance
                 WHERE id = %s
                   AND deleted_at IS NULL
                 LIMIT 1
-                ''',
+                """,
                 (entry_id,),
             )
             row = cur.fetchone()
             if not row:
-                raise NotFoundError('Wpis serwisowy nie istnieje.')
-            if not is_admin and row.get('added_by') != requester:
-                raise ForbiddenError('Brak uprawnień do usunięcia wpisu serwisowego.')
+                raise NotFoundError("Wpis serwisowy nie istnieje.")
+            if not is_admin and row.get("added_by") != requester:
+                raise ForbiddenError("Brak uprawnień do usunięcia wpisu serwisowego.")
 
-            vid = row.get('vehicle_id')
-            self.soft_delete('maintenance', entry_id, cur=cur)
+            vid = row.get("vehicle_id")
+            self.soft_delete("maintenance", entry_id, cur=cur)
             conn.commit()
             try:
-                invalidate_prefix('dashboard:')
-                invalidate_prefix(f'api:last_km:{vid}')
+                invalidate_prefix("dashboard:")
+                invalidate_prefix(f"api:last_km:{vid}")
             except Exception:
                 pass
         except Exception:
@@ -181,43 +199,42 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
         self,
         *,
         vehicle_id: str | int | None = None,
-        status_filter: str = 'all',
-        okres: str = '',
-        od: str = '',
-        do_: str = '',
+        status_filter: str = "all",
+        okres: str = "",
+        od: str = "",
+        do_: str = "",
         page: int = 1,
     ) -> tuple[list[dict], int, int, int]:
         conn = get_db()
         cur = get_cursor(conn)
         try:
             page = parse_positive_int(page, default=1)
-            where_parts = ['m.deleted_at IS NULL']
+            where_parts = ["m.deleted_at IS NULL"]
             params = []
 
-            if vehicle_id and vehicle_id != 'all':
-                where_parts.append('m.vehicle_id = %s')
+            if vehicle_id and vehicle_id != "all":
+                where_parts.append("m.vehicle_id = %s")
                 params.append(vehicle_id)
 
-            if status_filter == 'pending':
+            if status_filter == "pending":
                 where_parts.append(
-                    "(m.status = 'pending' AND "
-                    "(m.due_date IS NULL OR m.due_date >= CURRENT_DATE))"
+                    "(m.status = 'pending' AND (m.due_date IS NULL OR m.due_date >= CURRENT_DATE))"
                 )
-            elif status_filter == 'completed':
+            elif status_filter == "completed":
                 where_parts.append("m.status = 'completed'")
-            elif status_filter == 'overdue':
+            elif status_filter == "overdue":
                 where_parts.append(
                     "(m.status = 'pending' AND "
                     "m.due_date IS NOT NULL AND m.due_date < CURRENT_DATE)"
                 )
 
-            date_parts, date_params = build_date_where(okres, od, do_, alias='m')
+            date_parts, date_params = build_date_where(okres, od, do_, alias="m")
             where_parts += date_parts
             params += date_params
 
-            where_sql = f"WHERE {' AND '.join(where_parts)}" if where_parts else ''
+            where_sql = f"WHERE {' AND '.join(where_parts)}" if where_parts else ""
 
-            base_sql = f'''
+            base_sql = f"""
                 SELECT m.*, v.name AS vname,
                        CASE
                            WHEN m.status = 'completed' THEN 'completed'
@@ -228,10 +245,10 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
                 JOIN vehicles v ON m.vehicle_id = v.id
                 {where_sql}
                 ORDER BY m.date DESC, m.created_at DESC
-            '''
+            """
             count_sql = (
-                f'SELECT COUNT(*) AS count FROM maintenance m '
-                f'JOIN vehicles v ON m.vehicle_id = v.id {where_sql}'
+                f"SELECT COUNT(*) AS count FROM maintenance m "
+                f"JOIN vehicles v ON m.vehicle_id = v.id {where_sql}"
             )
 
             return paginate(conn, cur, count_sql, params, base_sql, params, page)
@@ -239,21 +256,27 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
             cur.close()
 
     def complete(self, entry_id: int | str) -> dict | None:
-        """Mark maintenance entry as completed. Returns the entry row, or None if not found."""
+        """Mark maintenance entry as completed.
+
+        Returns the entry row, or None if not found or already completed.
+        """
         conn = get_db()
         cur = get_cursor(conn)
         try:
             cur.execute(
-                '''
-                SELECT id, added_by
+                """
+                SELECT id, added_by, status
                 FROM maintenance
                 WHERE id = %s
                   AND deleted_at IS NULL
-                ''',
+                """,
                 (entry_id,),
             )
             row = cur.fetchone()
             if not row:
+                return None
+            if row["status"] == "completed":
+                # Already completed — return None to indicate no state change
                 return None
             cur.execute(
                 """
@@ -261,9 +284,13 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
                 SET status = 'completed'
                 WHERE id = %s
                   AND deleted_at IS NULL
+                  AND status != 'completed'
                 """,
                 (entry_id,),
             )
+            if cur.rowcount == 0:
+                # Race: entry was deleted or completed between our SELECT and UPDATE
+                return None
             conn.commit()
             return row
         except Exception:
@@ -282,18 +309,21 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
         conn = get_db()
         cur = get_cursor(conn)
         try:
-            cur.execute('''
+            cur.execute(
+                """
                 SELECT vehicle_id, odometer, description, notes, priority, due_date, added_by
                 FROM maintenance
                 WHERE id = %s
                   AND deleted_at IS NULL
-            ''', (entry_id,))
+            """,
+                (entry_id,),
+            )
             row = cur.fetchone()
             if not row:
                 return None
 
-            if row['due_date']:
-                normalized_due = normalize_iso_date(row['due_date'])
+            if row["due_date"]:
+                normalized_due = normalize_iso_date(row["due_date"])
                 if normalized_due is not None:
                     next_due = (date.fromisoformat(normalized_due) + timedelta(days=90)).isoformat()
                 else:
@@ -301,24 +331,39 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
             else:
                 next_due = (date.today() + timedelta(days=90)).isoformat()
 
-            cur.execute('''
+            cur.execute(
+                """
                 INSERT INTO maintenance
                     (vehicle_id, date, odometer, description, cost,
                      notes, added_by, status, priority, due_date)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            ''', (
-                row['vehicle_id'],
-                date.today().isoformat(),
-                row['odometer'],
-                row['description'],
-                None,
-                row['notes'] or '',
-                added_by if added_by is not None else row['added_by'],
-                'pending',
-                row['priority'] or 'medium',
-                next_due,
-            ))
+            """,
+                (
+                    row["vehicle_id"],
+                    date.today().isoformat(),
+                    row["odometer"],
+                    row["description"],
+                    None,
+                    row["notes"] or "",
+                    added_by if added_by is not None else row["added_by"],
+                    "pending",
+                    row["priority"] or "medium",
+                    next_due,
+                ),
+            )
             conn.commit()
+            # Return the newly created entry
+            new_id_result = cur.fetchone()
+            if new_id_result:
+                cur2 = get_cursor(conn)
+                try:
+                    cur2.execute(
+                        "SELECT * FROM maintenance WHERE id = %s",
+                        (new_id_result["id"],),
+                    )
+                    return cur2.fetchone()
+                finally:
+                    cur2.close()
             return row
         except Exception:
             conn.rollback()

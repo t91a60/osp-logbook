@@ -126,8 +126,13 @@ function _resetSubmitButton(btn, original) {
   btn.innerHTML = original;
 }
 
-// AJAX Form Submit (with X-CSRFToken)
+// AJAX Form Submit (with X-CSRFToken) — with debounce guard
+var _submitFormLocks = {};
 function submitForm(formId, endpoint, onSuccess) {
+  if (_submitFormLocks[formId]) return false;
+  _submitFormLocks[formId] = true;
+  setTimeout(function() { _submitFormLocks[formId] = false; }, 2000);
+
   var form = document.getElementById(formId);
   if (!form) return false;
 
@@ -152,6 +157,27 @@ function submitForm(formId, endpoint, onSuccess) {
       return reg.sync.register('sync-logbook-entries');
     }).then(() => {
       showToast("Jesteś offline. Zapisano w kolejce. Wpis zsynchronizuje się automatycznie.", "info", 4500);
+      clearFormAutosave(formId);
+      form.reset();
+      _flashButtonSuccess(btn, function () { _resetSubmitButton(btn, original); });
+      if (typeof onSuccess === "function") onSuccess();
+    }).catch(() => {
+      showToast("Nie udało się zapisać offline.", "error");
+      _resetSubmitButton(btn, original);
+    });
+    return false;
+  }
+
+  // Fallback: offline without SyncManager (Firefox/Safari)
+  if (!navigator.onLine) {
+    var formDataObj = {};
+    new FormData(form).forEach((value, key) => { formDataObj[key] = value; });
+    _saveToOfflineQueue({
+      endpoint: endpoint,
+      payload: formDataObj,
+      csrfToken: csrfToken
+    }).then(() => {
+      showToast("Jesteś offline. Zapisano w kolejce. Zsynchronizuje się przy ponownym połączeniu.", "info", 5000);
       clearFormAutosave(formId);
       form.reset();
       _flashButtonSuccess(btn, function () { _resetSubmitButton(btn, original); });
@@ -280,9 +306,17 @@ function calculateKm() {
   var start = parseInt((document.getElementById("odo_start") || {}).value || 0, 10);
   var end = parseInt((document.getElementById("odo_end") || {}).value || 0, 10);
   var hint = document.getElementById("kmHint");
-  if (hint && start && end && end > start) {
-    hint.textContent = end - start + " km";
-    hint.className = "form-hint success";
+  if (hint && start > 0 && end > 0) {
+    if (end < start) {
+      hint.textContent = "⚠ Km końcowy mniejszy niż startowy";
+      hint.className = "form-hint error";
+    } else if (end === start) {
+      hint.textContent = "0 km";
+      hint.className = "form-hint";
+    } else {
+      hint.textContent = (end - start) + " km";
+      hint.className = "form-hint success";
+    }
   } else if (hint) {
     hint.textContent = "";
     hint.className = "form-hint";
@@ -585,8 +619,16 @@ var ActiveTrip = window.ActiveTrip = {
 
   load: function () {
     try {
-      return JSON.parse(localStorage.getItem(this.STORAGE_KEY));
+      var raw = localStorage.getItem(this.STORAGE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") return parsed;
+      // Corrupted data — clean up
+      localStorage.removeItem(this.STORAGE_KEY);
+      return null;
     } catch (e) {
+      // Corrupted data — clean up
+      try { localStorage.removeItem(this.STORAGE_KEY); } catch (_e) {}
       return null;
     }
   },
@@ -869,7 +911,6 @@ function prefillFromActiveTrip() {
   if (endField) endField.classList.add("xl");
 
   loadLastKm(data.vehicleId, "lastKmHint");
-  loadEquipment(data.vehicleId);
 }
 
 // Page init

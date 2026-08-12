@@ -8,6 +8,7 @@ Responsibilities:
 
 No Flask imports. No direct SQL calls.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -21,9 +22,11 @@ from backend.infrastructure.repositories.protocols import DashboardRepositoryPro
 # Output DTO
 # ---------------------------------------------------------------------------
 
+
 @dataclass(slots=True, frozen=True)
 class VehicleCard:
     """Snapshot of a single vehicle for the dashboard card grid."""
+
     id: int
     name: str
     plate: str
@@ -43,20 +46,21 @@ class DashboardStats:
 @dataclass(slots=True, frozen=True)
 class DashboardResult:
     """Return value of GetDashboardUseCase."""
+
     vehicle_cards: list[VehicleCard]
     recent_trips: list[dict[str, Any]]
     recent_fuel: list[dict[str, Any]]
     stats: DashboardStats
-    generated_on: str          # ISO date string, e.g. "2026-05-12"
+    generated_on: str  # ISO date string, e.g. "2026-05-12"
 
 
 # ---------------------------------------------------------------------------
 # Use Case
 # ---------------------------------------------------------------------------
 
+
 class GetDashboardUseCase:
-    """Assemble dashboard data using injected repositories.
-    """
+    """Assemble dashboard data using injected repositories."""
 
     def __init__(self, dashboard_repo: DashboardRepositoryProtocol):
         self._repo = dashboard_repo
@@ -67,9 +71,7 @@ class GetDashboardUseCase:
 
         # 1. Vehicle cards
         raw_cards = self._repo.get_vehicle_cards()
-        vehicle_cards = [
-            self._build_card(row, today) for row in raw_cards
-        ]
+        vehicle_cards = [self._build_card(row, today) for row in raw_cards]
 
         # 2. Recent activity feeds
         recent_trips = self._repo.get_recent_trips(limit=6)
@@ -91,20 +93,21 @@ class GetDashboardUseCase:
     def _build_card(row: dict, today: date) -> VehicleCard:
         """Convert a DB row dict to a typed VehicleCard with computed days_ago."""
         days_ago: int | None = None
-        raw_date = row.get('last_trip_date')
+        raw_date = row.get("last_trip_date")
         if raw_date:
             normalized = normalize_iso_date(raw_date)
             if normalized:
                 from contextlib import suppress
+
                 with suppress(TypeError, ValueError):
                     days_ago = (today - date.fromisoformat(normalized)).days
 
         return VehicleCard(
-            id=row['id'],
-            name=row['name'],
-            plate=row['plate'],
-            type=row['type'],
-            last_km=row['last_km'],
+            id=row["id"],
+            name=row["name"],
+            plate=row["plate"],
+            type=row["type"],
+            last_km=row["last_km"],
             last_trip_date=str(raw_date) if raw_date else None,
             days_ago=days_ago,
         )
@@ -116,7 +119,6 @@ class GetDashboardUseCase:
         Używa UseCaseFactory do wstrzyknięcia zależności.
         """
         from backend.application import UseCaseFactory
-        
+
         use_case = UseCaseFactory.get_dashboard_use_case()
         return use_case.execute_instance()
-

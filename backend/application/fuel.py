@@ -9,6 +9,7 @@ GetFuelByIdUseCase – fetch a single fuel entry by PK.
 
 No Flask imports anywhere in this module.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -29,6 +30,7 @@ from backend.services.audit_service import AuditService
 # AddFuelUseCase
 # ---------------------------------------------------------------------------
 
+
 @dataclass(slots=True, frozen=True)
 class AddFuelCommand:
     """Input DTO for AddFuelUseCase.
@@ -36,6 +38,7 @@ class AddFuelCommand:
     All values are accepted as raw strings (as they arrive from form/JSON)
     so that validation lives in the use case, not the route.
     """
+
     vehicle_id: str
     date_val: str
     driver: str
@@ -71,32 +74,32 @@ class AddFuelUseCase:
     def execute_instance(self, cmd: AddFuelCommand) -> None:
         # ── 1. Validate fields ─────────────────────────────────────────
         try:
-            fuel_date = validate_iso_date(cmd.date_val, 'Data')
-            driver = ensure_non_empty_text(cmd.driver, 'Kierowca')
+            fuel_date = validate_iso_date(cmd.date_val, "Data")
+            driver = ensure_non_empty_text(cmd.driver, "Kierowca")
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
 
         try:
-            liters = _to_float_field(cmd.liters, 'Litry')
+            liters = _to_float_field(cmd.liters, "Litry")
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
         if liters is None:
-            raise ValidationError('Podaj ilość paliwa.')
+            raise ValidationError("Podaj ilość paliwa.")
 
         try:
-            cost = _to_float_field(cmd.cost, 'Koszt')
-            odometer = parse_positive_int_field(cmd.odometer, 'Stan km')
+            cost = _to_float_field(cmd.cost, "Koszt")
+            odometer = parse_positive_int_field(cmd.odometer, "Stan km")
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
 
         # ── 2. Validate vehicle ────────────────────────────────────────
         vehicle = self._vehicle_repo.get_active(cmd.vehicle_id)
         if not vehicle:
-            raise ValidationError('Nieprawidłowy pojazd.')
+            raise ValidationError("Nieprawidłowy pojazd.")
 
         # ── 3. Persist ─────────────────────────────────────────────────
         self._fuel_repo.add(
-            vehicle_id=vehicle['id'],
+            vehicle_id=vehicle["id"],
             date_val=fuel_date,
             driver=driver,
             odometer=odometer,
@@ -108,14 +111,16 @@ class AddFuelUseCase:
 
         # ── 4. Side effects ────────────────────────────────────────────
         AuditService.log(
-            'Dodanie', 'Tankowanie',
-            f'Pojazd ID: {vehicle["id"]}, Litry: {liters}, Data: {fuel_date}',
+            "Dodanie",
+            "Tankowanie",
+            f"Pojazd ID: {vehicle['id']}, Litry: {liters}, Data: {fuel_date}",
             username=cmd.added_by,
         )
 
     @classmethod
     def execute(cls, cmd: AddFuelCommand) -> None:
         from backend.application import UseCaseFactory
+
         use_case = UseCaseFactory.get_add_fuel_use_case()
         return use_case.execute_instance(cmd)
 
@@ -124,9 +129,11 @@ class AddFuelUseCase:
 # EditFuelUseCase
 # ---------------------------------------------------------------------------
 
+
 @dataclass(slots=True, frozen=True)
 class EditFuelCommand:
     """Input DTO for EditFuelUseCase."""
+
     entry_id: int
     vehicle_id: str
     date_val: str
@@ -154,39 +161,39 @@ class EditFuelUseCase:
         # ── 1. Existence & ownership check ────────────────────────────
         entry = self._fuel_repo.get_by_id(cmd.entry_id)
         if not entry:
-            raise NotFoundError('Nie znaleziono wpisu tankowania.')
-        if not cmd.is_admin and entry.get('added_by') != cmd.requester:
-            raise ForbiddenError('Brak uprawnień do edycji wpisu tankowania.')
+            raise NotFoundError("Nie znaleziono wpisu tankowania.")
+        if not cmd.is_admin and entry.get("added_by") != cmd.requester:
+            raise ForbiddenError("Brak uprawnień do edycji wpisu tankowania.")
 
         # ── 2. Validate fields ─────────────────────────────────────────
         try:
-            fuel_date = validate_iso_date(cmd.date_val, 'Data')
-            driver = ensure_non_empty_text(cmd.driver, 'Kierowca')
+            fuel_date = validate_iso_date(cmd.date_val, "Data")
+            driver = ensure_non_empty_text(cmd.driver, "Kierowca")
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
 
         try:
-            liters = _to_float_field(cmd.liters, 'Litry')
+            liters = _to_float_field(cmd.liters, "Litry")
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
         if liters is None:
-            raise ValidationError('Podaj ilość paliwa.')
+            raise ValidationError("Podaj ilość paliwa.")
 
         try:
-            cost = _to_float_field(cmd.cost, 'Koszt')
-            odometer = parse_positive_int_field(cmd.odometer, 'Stan km')
+            cost = _to_float_field(cmd.cost, "Koszt")
+            odometer = parse_positive_int_field(cmd.odometer, "Stan km")
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
 
         # ── 3. Validate vehicle ────────────────────────────────────────
         vehicle = self._vehicle_repo.get_active(cmd.vehicle_id)
         if not vehicle:
-            raise ValidationError('Nieprawidłowy pojazd.')
+            raise ValidationError("Nieprawidłowy pojazd.")
 
         # ── 4. Persist ─────────────────────────────────────────────────
         self._fuel_repo.update(
             entry_id=cmd.entry_id,
-            vehicle_id=vehicle['id'],
+            vehicle_id=vehicle["id"],
             date_val=fuel_date,
             driver=driver,
             odometer=odometer,
@@ -196,14 +203,16 @@ class EditFuelUseCase:
         )
 
         AuditService.log(
-            'Edycja', 'Tankowanie',
-            f'ID: {cmd.entry_id}, Pojazd: {vehicle["id"]}, Data: {fuel_date}',
+            "Edycja",
+            "Tankowanie",
+            f"ID: {cmd.entry_id}, Pojazd: {vehicle['id']}, Data: {fuel_date}",
             username=cmd.requester,
         )
 
     @classmethod
     def execute(cls, cmd: EditFuelCommand) -> None:
         from backend.application import UseCaseFactory
+
         use_case = UseCaseFactory.get_edit_fuel_use_case()
         return use_case.execute_instance(cmd)
 
@@ -212,9 +221,11 @@ class EditFuelUseCase:
 # DeleteFuelUseCase
 # ---------------------------------------------------------------------------
 
+
 @dataclass(slots=True, frozen=True)
 class DeleteFuelCommand:
     """Input DTO for DeleteFuelUseCase."""
+
     entry_id: int
     requester: str
     is_admin: bool = False
@@ -232,11 +243,12 @@ class DeleteFuelUseCase:
             requester=cmd.requester,
             is_admin=cmd.is_admin,
         )
-        AuditService.log('Usunięcie', 'Tankowanie', f'ID: {cmd.entry_id}', username=cmd.requester)
+        AuditService.log("Usunięcie", "Tankowanie", f"ID: {cmd.entry_id}", username=cmd.requester)
 
     @classmethod
     def execute(cls, cmd: DeleteFuelCommand) -> None:
         from backend.application import UseCaseFactory
+
         use_case = UseCaseFactory.get_delete_fuel_use_case()
         return use_case.execute_instance(cmd)
 
@@ -245,9 +257,11 @@ class DeleteFuelUseCase:
 # GetFuelUseCase
 # ---------------------------------------------------------------------------
 
+
 @dataclass(slots=True, frozen=True)
 class GetFuelQuery:
     """Input DTO for GetFuelUseCase."""
+
     vehicle_id: str | int | None = None
     okres: str = ""
     od: str = ""
@@ -262,7 +276,8 @@ class GetFuelUseCase:
         self._fuel_repo = fuel_repo
 
     def execute_instance(
-        self, query: GetFuelQuery,
+        self,
+        query: GetFuelQuery,
     ) -> tuple[list[dict], int, int, int]:
         return self._fuel_repo.get_page(
             vehicle_id=query.vehicle_id,
@@ -274,9 +289,11 @@ class GetFuelUseCase:
 
     @classmethod
     def execute(
-        cls, query: GetFuelQuery,
+        cls,
+        query: GetFuelQuery,
     ) -> tuple[list[dict], int, int, int]:
         from backend.application import UseCaseFactory
+
         use_case = UseCaseFactory.get_fuel_list_use_case()
         return use_case.execute_instance(query)
 
@@ -284,6 +301,7 @@ class GetFuelUseCase:
 # ---------------------------------------------------------------------------
 # GetFuelByIdUseCase
 # ---------------------------------------------------------------------------
+
 
 class GetFuelByIdUseCase:
     """Fetch a single fuel entry by its primary key."""
@@ -297,6 +315,7 @@ class GetFuelByIdUseCase:
     @classmethod
     def execute(cls, entry_id: int) -> dict | None:
         from backend.application import UseCaseFactory
+
         use_case = UseCaseFactory.get_fuel_by_id_use_case()
         return use_case.execute_instance(entry_id)
 
@@ -305,11 +324,12 @@ class GetFuelByIdUseCase:
 # Internal helpers (no external I/O)
 # ---------------------------------------------------------------------------
 
+
 def _to_float_field(value: str | None, field_name: str) -> float | None:
     """Parse optional float form field; raises ValueError with field name on bad input."""
-    if value in (None, ''):
+    if value in (None, ""):
         return None
     try:
-        return float(str(value).replace(',', '.'))
+        return float(str(value).replace(",", "."))
     except ValueError:
-        raise ValueError(f'{field_name}: nieprawidłowa wartość liczbowa.') from None
+        raise ValueError(f"{field_name}: nieprawidłowa wartość liczbowa.") from None

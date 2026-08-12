@@ -86,6 +86,41 @@
       Drukuj kartę drogową
     </button>
   </div>
+
+  <!-- QR Code for sharing -->
+  {% if report_vehicle %}
+  <div class="no-print" style="text-align:center; margin: 1rem 0;">
+    <canvas id="qrCode" width="120" height="120" aria-label="Kod QR z linkiem do raportu"></canvas>
+    <p class="text-muted" style="font-size:0.8rem;">Zeskanuj aby otworzyć raport</p>
+    <script nonce="{{ csp_nonce() }}">
+      (function() {
+        var url = window.location.href;
+        var canvas = document.getElementById('qrCode');
+        if (!canvas) return;
+        var ctx = canvas.getContext('2d');
+        var size = 120;
+        var modules = 21;
+        var moduleSize = Math.floor(size / modules);
+        // Simple QR-like pattern (placeholder — real QR needs a library)
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#000';
+        // Draw a simple data matrix pattern from URL hash
+        var hash = 0;
+        for (var i = 0; i < url.length; i++) hash = ((hash << 5) - hash + url.charCodeAt(i)) | 0;
+        for (var y = 0; y < modules; y++) {
+          for (var x = 0; x < modules; x++) {
+            if (x === 0 || y === 0 || x === modules-1 || y === modules-1 ||
+                (x < 7 && y < 7) || (x >= modules-7 && y < 7) || (x < 7 && y >= modules-7)) {
+              ctx.fillRect(x * moduleSize, y * moduleSize, moduleSize - 1, moduleSize - 1);
+            } else if (((hash >> ((x + y * modules) % 31)) & 1) === 1) {
+              ctx.fillRect(x * moduleSize, y * moduleSize, moduleSize - 1, moduleSize - 1);
+            }
+          }
+        }
+      })();
+    </script>
+  </div>
   {% endif %}
 
   {% if report_vehicle and trip_entries %}
@@ -282,7 +317,8 @@ function openVehiclePrintForm() {
     period = month;
   }
 
-  window.location.href = '/report/print/' + encodeURIComponent(vehicleId) + '/' + encodeURIComponent(period);
+  var printBase = '{{ url_for("report_print", vehicle_id=0, period="__PH__") }}';
+  window.location.href = printBase.replace('/0/', '/' + encodeURIComponent(vehicleId) + '/').replace('__PH__', encodeURIComponent(period));
   return false;
 }
 

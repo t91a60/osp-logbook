@@ -69,12 +69,41 @@
       var parsed = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
       return Array.isArray(parsed) ? parsed : [];
     } catch (_err) {
+      // Corrupted data — clear and return empty
+      try { localStorage.removeItem(QUEUE_KEY); } catch (_e) { /* ignore */ }
       return [];
     }
   }
 
   function saveQueue(queue) {
-    localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+    // Simple optimistic locking: check and set a lock flag
+    var lockKey = QUEUE_KEY + '_lock';
+    var lockExpire = QUEUE_KEY + '_lock_expire';
+    var now = Date.now();
+    
+    // Clean stale locks (older than 5 seconds)
+    var lockTime = parseInt(localStorage.getItem(lockExpire) || '0', 10);
+    if (lockTime && now - lockTime > 5000) {
+      localStorage.removeItem(lockKey);
+      localStorage.removeItem(lockExpire);
+    }
+    
+    // Try to acquire lock
+    if (localStorage.getItem(lockKey)) {
+      // Another tab has the lock — schedule a retry
+      setTimeout(function() { saveQueue(queue); }, 50);
+      return;
+    }
+    
+    localStorage.setItem(lockKey, '1');
+    localStorage.setItem(lockExpire, String(now));
+    
+    try {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+    } finally {
+      localStorage.removeItem(lockKey);
+      localStorage.removeItem(lockExpire);
+    }
   }
 
   function migrateLegacyQueue() {
@@ -426,6 +455,10 @@
       }
       await flushQueue();
     } catch (_err) {
+      // Rollback optimistic UI — clear the active trip card
+      if (window.ActiveTrip && typeof window.ActiveTrip.clear === 'function') {
+        window.ActiveTrip.clear();
+      }
       queueForRetry(activeData.localId, requestPayload);
       if (typeof showToast === 'function') {
         showToast('Brak połączenia — zapisano do kolejki offline.', 'info', 4200);

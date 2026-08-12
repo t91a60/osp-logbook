@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Wyszukiwanie – OSP Logbook{% endblock %}
+
+{% block content %}
+<div class="page">
+
+  <div class="card mt-16">
+    <form action="{{ url_for('search') }}" method="get" role="search" class="search-form">
+      <input type="search" name="q" value="{{ query }}" placeholder="Szukaj w wyjazdach, tankowaniach, serwisie..."
+             aria-label="Wyszukiwanie" class="search-input" autofocus>
+      <button type="submit" class="search-btn" aria-label="Szukaj">Szukaj</button>
+    </form>
+  </div>
+
+  {% if query %}
+  <div class="card mt-16">
+    <div class="card-title">Wyniki: "{{ query }}" ({{ results|length }})</div>
+
+    {% if results %}
+    <div role="list" aria-label="Wyniki wyszukiwania">
+    {% for r in results %}
+      <div class="entry" role="listitem">
+        <div class="entry-header">
+          <span class="badge badge-{{ r.type }}">
+            {% if r.type == 'trip' %}Wyjazd
+            {% elif r.type == 'fuel' %}Paliwo
+            {% else %}Serwis{% endif %}
+          </span>
+          <span class="entry-vehicle">{{ r.vname }}</span>
+          <span class="entry-date">{{ r.date }}</span>
+        </div>
+        <div class="entry-main">
+          {% if r.purpose %}{{ r.purpose }}{% endif %}
+          {% if r.description %}{{ r.description }}{% endif %}
+          {% if r.driver %}<span class="badge">{{ r.driver }}</span>{% endif %}
+        </div>
+      </div>
+    {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted">Brak wyników dla "{{ query }}".</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

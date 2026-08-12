@@ -30,14 +30,25 @@
       <div class="active-trip-timer" id="activeTripTimer">00:00:00</div>
     </div>
     <div class="active-trip-actions">
-      <a href="/wyjazdy?complete=1" class="btn btn-complete-trip secondary" id="activeTripCompleteLink">
+      <a href="{{ url_for('trips', complete='1') }}" class="btn btn-complete-trip secondary" id="activeTripCompleteLink">
         Uzupełnij dane
       </a>
-      <a href="/wyjazdy?complete=1#trip_time_end" class="btn btn-complete-trip" id="activeTripFinishLink">
+      <a href="{{ url_for('trips', complete='1') }}#trip_time_end" class="btn btn-complete-trip" id="activeTripFinishLink">
         Zakończ wyjazd
       </a>
     </div>
   </div>
+
+  <!-- Overdue Maintenance Alert -->
+  {% if total_overdue is defined and total_overdue > 0 %}
+  <div class="alert alert-warning mt-16" role="alert">
+    <strong>⚠ {{ total_overdue }} zaległych serwisów</strong>
+    {% if overdue_vehicles %}
+      <span class="text-muted"> — {{ overdue_vehicles|join(', ') }}</span>
+    {% endif %}
+    <a href="{{ url_for('maintenance', status='overdue') }}" class="btn btn-sm" style="margin-left:0.5rem;">Pokaż</a>
+  </div>
+  {% endif %}
 
   <!-- Quick Stats -->
   <div class="card mt-16">
@@ -58,6 +69,15 @@
     </div>
   </div>
 
+  <!-- Search Bar -->
+  <div class="card mt-16">
+    <form action="{{ url_for('search') }}" method="get" role="search" class="search-form">
+      <input type="search" name="q" placeholder="Szukaj w wyjazdach, tankowaniach, serwisie..."
+             aria-label="Wyszukiwanie" class="search-input" autocomplete="off">
+      <button type="submit" class="search-btn" aria-label="Szukaj">Szukaj</button>
+    </form>
+  </div>
+
   <!-- Vehicle Cards -->
   {% if vehicle_cards %}
   <h2 class="section-title">Pojazdy</h2>
@@ -67,6 +87,10 @@
     <a href="{{ url_for('trips', vehicle_id=vc.id) }}" class="block-link">
       <div class="vehicle-card-name">
         {% if vc.type %}<span class="vehicle-type">{{ vc.type }} </span>{% endif %}{{ vc.name }}
+        {% if vc.overdue_count is defined and vc.overdue_count > 0 %}
+          <span class="badge badge-error" aria-label="{{ vc.overdue_count }} zaległych serwisów">{{ vc.overdue_count }} serwis</span>
+        {% endif %}
+      </div>
       </div>
       <div class="vehicle-card-plate">{{ vc.plate or '—' }}</div>
       <div class="vehicle-card-stats">
@@ -272,7 +296,7 @@
       window.ospConfig = {
         csrfToken: '{{ csrf_token() }}',
         apiAddTrip: '{{ url_for("api_add_trip") }}',
-        currentUser: '{{ session.display_name or session.get("username", "") }}'
+        currentUser: {{ (session.display_name or session.get("username", "")) | tojson }},
       };
     </script>
     <script nonce="{{ csp_nonce() }}" src="{{ asset_url('js/osp-quicktrip.js') }}"></script>

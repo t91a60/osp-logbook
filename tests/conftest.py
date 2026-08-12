@@ -13,9 +13,9 @@ import pytest
 #   DATABASE_URL=postgresql://postgres:test@localhost/test pytest tests/integration/
 
 # Ensure test environment is set before importing the app.
-os.environ.setdefault('FLASK_ENV', 'development')
-os.environ.setdefault('SECRET_KEY', 'test-secret-key-for-testing')
-os.environ.setdefault('DATABASE_URL', 'postgresql://localhost/osp_test')
+os.environ.setdefault("FLASK_ENV", "development")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-testing")
+os.environ.setdefault("DATABASE_URL", "postgresql://localhost/osp_test")
 
 from app import create_app
 from backend.config import DevelopmentConfig
@@ -23,10 +23,11 @@ from backend.config import DevelopmentConfig
 
 class TestConfig(DevelopmentConfig):
     """Configuration used exclusively by the test suite."""
+
     TESTING = True
-    SECRET_KEY = 'test-secret-key-for-testing'
-    DATABASE_URL = 'postgresql://localhost/osp_test'
-    SERVER_NAME = 'localhost'
+    SECRET_KEY = "test-secret-key-for-testing"
+    DATABASE_URL = "postgresql://localhost/osp_test"
+    SERVER_NAME = "localhost"
     # Disable rate limiting in tests
     RATELIMIT_ENABLED = False
 
@@ -35,7 +36,7 @@ class TestConfig(DevelopmentConfig):
 def app():
     """Create a fresh Flask app for each test."""
     application = create_app(config_class=TestConfig)
-    application.config['RATELIMIT_ENABLED'] = False
+    application.config["RATELIMIT_ENABLED"] = False
     yield application
 
 
@@ -63,11 +64,11 @@ def request_context(app):
 def authenticated_client(client):
     """Test client with an authenticated user session."""
     with client.session_transaction() as sess:
-        sess['user_id'] = 1
-        sess['username'] = 'testuser'
-        sess['display_name'] = 'Test User'
-        sess['is_admin'] = False
-        sess['_csrf_token'] = 'valid-csrf-token'
+        sess["user_id"] = 1
+        sess["username"] = "testuser"
+        sess["display_name"] = "Test User"
+        sess["is_admin"] = False
+        sess["_csrf_token"] = "valid-csrf-token"
     return client
 
 
@@ -75,11 +76,11 @@ def authenticated_client(client):
 def admin_client(client):
     """Test client with an authenticated admin session."""
     with client.session_transaction() as sess:
-        sess['user_id'] = 1
-        sess['username'] = 'admin'
-        sess['display_name'] = 'Admin User'
-        sess['is_admin'] = True
-        sess['_csrf_token'] = 'valid-csrf-token'
+        sess["user_id"] = 1
+        sess["username"] = "admin"
+        sess["display_name"] = "Admin User"
+        sess["is_admin"] = True
+        sess["_csrf_token"] = "valid-csrf-token"
     return client
 
 
@@ -99,7 +100,7 @@ def mock_trip_repo():
 @pytest.fixture
 def mock_vehicle_repo():
     repo = MagicMock()
-    repo.get_active.return_value = {'id': 1, 'name': 'Fiat Ducato', 'plate': 'SBI 001'}
+    repo.get_active.return_value = {"id": 1, "name": "Fiat Ducato", "plate": "SBI 001"}
     return repo
 
 
@@ -108,8 +109,12 @@ def mock_fuel_repo():
     repo = MagicMock()
     repo.add.return_value = None
     repo.get_by_id.return_value = {
-        'id': 1, 'vehicle_id': 1, 'date': '2026-05-01',
-        'driver': 'Jan', 'liters': 40.0, 'added_by': 'jan'
+        "id": 1,
+        "vehicle_id": 1,
+        "date": "2026-05-01",
+        "driver": "Jan",
+        "liters": 40.0,
+        "added_by": "jan",
     }
     return repo
 
@@ -118,8 +123,8 @@ def mock_fuel_repo():
 def mock_maintenance_repo():
     repo = MagicMock()
     repo.add.return_value = None
-    repo.complete.return_value = {'id': 1, 'status': 'completed', 'added_by': 'jan'}
-    repo.create_next.return_value = {'id': 2, 'status': 'pending', 'added_by': 'jan'}
+    repo.complete.return_value = {"id": 1, "status": "completed", "added_by": "jan"}
+    repo.create_next.return_value = {"id": 2, "status": "pending", "added_by": "jan"}
     return repo
 
 
@@ -127,10 +132,16 @@ def mock_maintenance_repo():
 def mock_dashboard_repo():
     repo = MagicMock()
     repo.get_vehicle_cards.return_value = [
-        {'id': 1, 'name': 'Fiat Ducato', 'plate': 'SBI 001',
-         'type': 'GBA', 'last_km': 37500, 'last_trip_date': '2026-05-01'}
+        {
+            "id": 1,
+            "name": "Fiat Ducato",
+            "plate": "SBI 001",
+            "type": "GBA",
+            "last_km": 37500,
+            "last_trip_date": "2026-05-01",
+        }
     ]
     repo.get_recent_trips.return_value = []
     repo.get_recent_fuel.return_value = []
-    repo.get_aggregate_stats.return_value = {'trips': 10, 'fuel': 5, 'maintenance': 2}
+    repo.get_aggregate_stats.return_value = {"trips": 10, "fuel": 5, "maintenance": 2}
     return repo

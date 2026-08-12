@@ -1,50 +1,80 @@
 # OSP Logbook
 
-Wdrożenie w produkcji jest zgodne z Dockerfile i [render.yaml](render.yaml).
+Internal vehicle logbook application for a volunteer fire brigade (OSP). Tracks trips, fuel, maintenance, and equipment for fire trucks.
 
-## Wymagania
+## Requirements
 
-- Python >= 3.12 (dev)
-- PostgreSQL
-- Redis (dla Flask-Limiter w produkcji)
+- Python >= 3.12
+- PostgreSQL 17
+- Redis 7 (for rate limiting in production)
 
-## Konfiguracja
-
-Przykładowe zmienne środowiskowe są w [.env.example](.env.example). Minimalny zestaw:
-
-- `SECRET_KEY` — wymagany
-- `DATABASE_URL` — wymagany
-- `FLASK_ENV` — `development` | `production`
-- `RATELIMIT_STORAGE_URI` — Redis w produkcji
-
-## Uruchomienie (dev)
+## Quick Start (Development)
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env  # edit with your settings
 python run.py
 ```
 
-## Uruchomienie (prod)
+Open http://localhost:5000. Login with `admin` / the password you set in `BOOTSTRAP_ADMIN_PASSWORD`.
+
+## Quick Start (Production)
 
 ```bash
-gunicorn app:app
+docker build -t osp-logbook .
+docker run -p 5000:5000 \
+  -e SECRET_KEY=your-secret \
+  -e DATABASE_URL=postgresql://... \
+  -e RATELIMIT_STORAGE_URI=redis://... \
+  osp-logbook
 ```
 
-## Testy
+Or deploy to [Render.com](https://render.com) using the included `render.yaml`.
+
+## Environment Variables
+
+See [`.env.example`](.env.example) for all variables. Required:
+
+| Variable | Description |
+|----------|-------------|
+| `SECRET_KEY` | Flask session signing key |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Initial admin password (first run only) |
+
+## Testing
 
 ```bash
-pip install -r requirements-dev.txt  # jeśli nie zainstalowano wcześniej
-pytest tests/ --no-header -q
+pip install -r requirements-dev.txt
+pytest tests/ -v
 ```
 
-## Konto administratora
+Integration tests require Docker (testcontainers). Run with:
 
-Przy każdym logowaniu użytkownika o nazwie `admin`, system automatycznie
-przywraca mu flagę `is_admin = TRUE`, jeśli została przypadkowo zmieniona
-(np. ręczną edycją bazy). Operacja jest rejestrowana w dzienniku audytu.
-Jest to zabezpieczenie konta bootstrapowego — nie należy na nim polegać
-jako mechanizmie nadawania uprawnień innym użytkownikom.
+```bash
+pytest tests/integration/ -v
+```
 
-## Migracje bazy
+## Architecture
 
-Alembic + startowe `schema.sql`. Więcej w `alembic.ini` i `backend/db.py`.
+```
+app.py                    → Flask application factory
+backend/
+  application/            → Use cases (business logic)
+  infrastructure/
+    repositories/         → Data access (raw SQL, psycopg2)
+    cache/                → Redis + in-memory fallback
+  services/               → Audit logging, cache orchestration
+  routes/                 → HTTP handlers (Flask blueprints)
+  schemas/                → Form validation (frozen dataclasses)
+  domain/                 → Exception hierarchy
+  web/                    → Session security, CSRF, CSP, error handlers
+  db.py                   → Connection pool, migrations, init
+  config.py               → Environment-based configuration
+tests/                    → Unit + integration tests
+templates/                → Jinja2 HTML templates
+static/                   → JS, CSS, Service Worker (PWA)
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

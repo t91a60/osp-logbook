@@ -11,7 +11,18 @@ Rules:
   - No direct SQL / psycopg2 calls — use repositories.
   - Return plain dataclasses or dicts (no Flask Response objects).
 """
+
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from backend.infrastructure.repositories.dashboard import DashboardRepository
+    from backend.infrastructure.repositories.fuel import FuelRepository
+    from backend.infrastructure.repositories.maintenance import MaintenanceRepository
+    from backend.infrastructure.repositories.report import ReportRepository
+    from backend.infrastructure.repositories.trips import TripRepository
+    from backend.infrastructure.repositories.vehicles import VehicleRepository
 
 # -- Dashboard ---------------------------------------------------------------
 from .dashboard import DashboardResult, GetDashboardUseCase
@@ -67,33 +78,39 @@ class UseCaseFactory:
     # ── Repository factories ──────────────────────────────────────────────
 
     @staticmethod
-    def get_dashboard_repo():
+    def get_dashboard_repo() -> DashboardRepository:
         from backend.infrastructure.repositories.dashboard import DashboardRepository
+
         return DashboardRepository()
 
     @staticmethod
-    def get_report_repo():
+    def get_report_repo() -> ReportRepository:
         from backend.infrastructure.repositories.report import ReportRepository
+
         return ReportRepository()
 
     @staticmethod
-    def get_trip_repo():
+    def get_trip_repo() -> TripRepository:
         from backend.infrastructure.repositories.trips import TripRepository
+
         return TripRepository()
 
     @staticmethod
-    def get_vehicle_repo():
+    def get_vehicle_repo() -> VehicleRepository:
         from backend.infrastructure.repositories.vehicles import VehicleRepository
+
         return VehicleRepository()
 
     @staticmethod
-    def get_fuel_repo():
+    def get_fuel_repo() -> FuelRepository:
         from backend.infrastructure.repositories.fuel import FuelRepository
+
         return FuelRepository()
 
     @staticmethod
-    def get_maintenance_repo():
+    def get_maintenance_repo() -> MaintenanceRepository:
         from backend.infrastructure.repositories.maintenance import MaintenanceRepository
+
         return MaintenanceRepository()
 
     # ── Dashboard use cases ───────────────────────────────────────────────
@@ -167,33 +184,23 @@ class UseCaseFactory:
 
     @staticmethod
     def get_delete_maintenance_use_case() -> DeleteMaintenanceUseCase:
-        return DeleteMaintenanceUseCase(
-            maintenance_repo=UseCaseFactory.get_maintenance_repo()
-        )
+        return DeleteMaintenanceUseCase(maintenance_repo=UseCaseFactory.get_maintenance_repo())
 
     @staticmethod
     def get_maintenance_list_use_case() -> GetMaintenanceUseCase:
-        return GetMaintenanceUseCase(
-            maintenance_repo=UseCaseFactory.get_maintenance_repo()
-        )
+        return GetMaintenanceUseCase(maintenance_repo=UseCaseFactory.get_maintenance_repo())
 
     @staticmethod
     def get_maintenance_by_id_use_case() -> GetMaintenanceByIdUseCase:
-        return GetMaintenanceByIdUseCase(
-            maintenance_repo=UseCaseFactory.get_maintenance_repo()
-        )
+        return GetMaintenanceByIdUseCase(maintenance_repo=UseCaseFactory.get_maintenance_repo())
 
     @staticmethod
     def get_complete_maintenance_use_case() -> CompleteMaintenanceUseCase:
-        return CompleteMaintenanceUseCase(
-            maintenance_repo=UseCaseFactory.get_maintenance_repo()
-        )
+        return CompleteMaintenanceUseCase(maintenance_repo=UseCaseFactory.get_maintenance_repo())
 
     @staticmethod
     def get_create_next_maintenance_use_case() -> CreateNextMaintenanceUseCase:
-        return CreateNextMaintenanceUseCase(
-            maintenance_repo=UseCaseFactory.get_maintenance_repo()
-        )
+        return CreateNextMaintenanceUseCase(maintenance_repo=UseCaseFactory.get_maintenance_repo())
 
 
 __all__ = [

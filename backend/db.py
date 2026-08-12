@@ -6,6 +6,7 @@ from contextlib import suppress
 from pathlib import Path
 
 import psycopg2
+import psycopg2.extensions
 from alembic.config import Config as AlembicConfig
 from flask import Flask, g
 from psycopg2.extras import RealDictCursor
@@ -19,9 +20,9 @@ logger = logging.getLogger(__name__)
 
 _db_pool: ThreadedConnectionPool | None = None
 _db_pool_lock: threading.Lock = threading.Lock()
-ADMIN_PLACEHOLDER_PASSWORD = 'CHANGE_ME_RUN_FLASK_INIT'
-ALEMBIC_INI_PATH = Path(__file__).resolve().parents[1] / 'alembic.ini'
-ALEMBIC_SCRIPT_PATH = Path(__file__).resolve().parents[1] / 'alembic'
+ADMIN_PLACEHOLDER_PASSWORD = "CHANGE_ME_RUN_FLASK_INIT"
+ALEMBIC_INI_PATH = Path(__file__).resolve().parents[1] / "alembic.ini"
+ALEMBIC_SCRIPT_PATH = Path(__file__).resolve().parents[1] / "alembic"
 
 
 def _create_pool() -> ThreadedConnectionPool:
@@ -29,10 +30,10 @@ def _create_pool() -> ThreadedConnectionPool:
     return ThreadedConnectionPool(
         minconn=1,
         maxconn=5,
-        dsn=os.environ.get('DATABASE_URL'),
-        sslmode='require',
+        dsn=os.environ.get("DATABASE_URL"),
+        sslmode="require",
         connect_timeout=10,
-        application_name='osp-logbook',
+        application_name="osp-logbook",
         keepalives_idle=60,
         keepalives_interval=10,
     )
@@ -48,18 +49,20 @@ def get_pool() -> ThreadedConnectionPool:
 
 
 def reset_pool() -> ThreadedConnectionPool:
-    """Close all connections and create a fresh pool."""
+    """Close all connections (including checked-out) and create a fresh pool."""
     global _db_pool
     with _db_pool_lock:
         if _db_pool is not None:
+            # closeall() only closes idle connections; force-close the pool itself
+            # to ensure no orphaned connections survive.
             with suppress(Exception):
-                _db_pool.closeall()
+                _db_pool.close()
         _db_pool = _create_pool()
     return _db_pool
 
 
-def get_db():
-    if 'db' not in g:
+def get_db() -> psycopg2.extensions.connection:
+    if "db" not in g:
         last_error = None
         for attempt in range(1, 4):
             try:
@@ -79,22 +82,26 @@ def get_db():
     return g.db
 
 
-def get_cursor(conn):
+def get_cursor(conn: psycopg2.extensions.connection) -> psycopg2.extensions.cursor:
     """Returns a cursor with RealDictCursor for dict-like row access."""
     return conn.cursor(cursor_factory=RealDictCursor)
 
 
 def close_db(e: BaseException | None = None) -> None:
-    db = g.pop('db', None)
+    db = g.pop("db", None)
     if db is not None:
-        pool = _db_pool
         try:
             if not db.closed:
                 with suppress(Exception):
                     db.rollback()
+            pool = _db_pool
             if pool is not None:
-                with suppress(Exception):
+                try:
                     pool.putconn(db, close=bool(db.closed))
+                except Exception:
+                    # Pool may have been reset — close connection directly
+                    with suppress(Exception):
+                        db.close()
             else:
                 with suppress(Exception):
                     db.close()
@@ -118,39 +125,39 @@ def check_db_health() -> bool:
         return False
 
 
-def _fetch_schema_version(conn) -> int | None:
+def _fetch_schema_version(conn: psycopg2.extensions.connection) -> int | None:
     with get_cursor(conn) as cur:
         cur.execute(
-            '''
+            """
             SELECT EXISTS (
                 SELECT 1
                 FROM information_schema.tables
                 WHERE table_schema = 'public' AND table_name = 'schema_version'
             ) AS exists;
-            '''
+            """
         )
-        exists = bool(cur.fetchone()['exists'])
+        exists = bool(cur.fetchone()["exists"])
         if not exists:
             return None
 
-        cur.execute('SELECT version FROM schema_version ORDER BY version DESC LIMIT 1;')
+        cur.execute("SELECT version FROM schema_version ORDER BY version DESC LIMIT 1;")
         row = cur.fetchone()
-        return int(row['version']) if row else None
+        return int(row["version"]) if row else None
 
 
 def apply_pending_migrations() -> None:
-    database_url = (os.environ.get('DATABASE_URL') or '').strip()
+    database_url = (os.environ.get("DATABASE_URL") or "").strip()
     if not database_url:
-        raise RuntimeError('DATABASE_URL environment variable is required for Alembic migrations.')
+        raise RuntimeError("DATABASE_URL environment variable is required for Alembic migrations.")
     if not ALEMBIC_INI_PATH.exists():
-        raise RuntimeError(f'Alembic config file missing: {ALEMBIC_INI_PATH}')
+        raise RuntimeError(f"Alembic config file missing: {ALEMBIC_INI_PATH}")
     if not ALEMBIC_SCRIPT_PATH.exists():
-        raise RuntimeError(f'Alembic script directory missing: {ALEMBIC_SCRIPT_PATH}')
+        raise RuntimeError(f"Alembic script directory missing: {ALEMBIC_SCRIPT_PATH}")
 
     alembic_cfg = AlembicConfig(str(ALEMBIC_INI_PATH))
-    alembic_cfg.set_main_option('script_location', str(ALEMBIC_SCRIPT_PATH))
-    alembic_cfg.set_main_option('sqlalchemy.url', database_url)
-    command.upgrade(alembic_cfg, 'head')
+    alembic_cfg.set_main_option("script_location", str(ALEMBIC_SCRIPT_PATH))
+    alembic_cfg.set_main_option("sqlalchemy.url", database_url)
+    command.upgrade(alembic_cfg, "head")
 
 
 def log_schema_version() -> None:
@@ -161,11 +168,11 @@ def log_schema_version() -> None:
         conn.autocommit = True
         version = _fetch_schema_version(conn)
         if version is None:
-            logger.warning('schema_version table missing or empty')
+            logger.warning("schema_version table missing or empty")
         else:
-            logger.info('Schema version at startup: %s', version)
+            logger.info("Schema version at startup: %s", version)
     except Exception:
-        logger.exception('Failed to log schema_version at startup')
+        logger.exception("Failed to log schema_version at startup")
     finally:
         if conn is not None:
             pool.putconn(conn, close=conn.closed)
@@ -181,63 +188,63 @@ def init_db() -> None:
 
         with get_cursor(conn) as cur:
             cur.execute(
-                '''
+                """
                 SELECT EXISTS (
                     SELECT 1
                     FROM information_schema.tables
                     WHERE table_schema = 'public' AND table_name = 'users'
                 ) AS exists;
-                '''
+                """
             )
-            if not bool(cur.fetchone()['exists']):
+            if not bool(cur.fetchone()["exists"]):
                 conn.rollback()
-                raise RuntimeError('Run: psql $DATABASE_URL -f schema.sql first')
+                raise RuntimeError("Run: psql $DATABASE_URL -f schema.sql first")
 
-            cur.execute('SELECT id, password FROM users WHERE username = %s;', ('admin',))
+            cur.execute("SELECT id, password FROM users WHERE username = %s;", ("admin",))
             admin_row = cur.fetchone()
-            admin_password = os.environ.get('BOOTSTRAP_ADMIN_PASSWORD')
+            admin_password = os.environ.get("BOOTSTRAP_ADMIN_PASSWORD")
 
             admin_missing = admin_row is None
             needs_password_update = (
-                admin_missing or admin_row['password'] == ADMIN_PLACEHOLDER_PASSWORD
+                admin_missing or admin_row["password"] == ADMIN_PLACEHOLDER_PASSWORD
             )
             generated_password = None
 
             if needs_password_update:
                 if not admin_password:
                     conn.rollback()
-                    raise RuntimeError('Set BOOTSTRAP_ADMIN_PASSWORD before running init_db()')
+                    raise RuntimeError("Set BOOTSTRAP_ADMIN_PASSWORD before running init_db()")
                 generated_password = generate_password_hash(admin_password)
 
             if admin_missing:
                 cur.execute(
-                    '''
+                    """
                     INSERT INTO users (username, password, display_name, role, is_admin)
                     VALUES (%s, %s, %s, %s, %s)
                     RETURNING id;
-                    ''',
-                    ('admin', generated_password, 'Administrator', 'admin', True),
+                    """,
+                    ("admin", generated_password, "Administrator", "admin", True),
                 )
                 cur.fetchone()
-            elif admin_row['password'] == ADMIN_PLACEHOLDER_PASSWORD:
+            elif admin_row["password"] == ADMIN_PLACEHOLDER_PASSWORD:
                 cur.execute(
-                    '''
+                    """
                     UPDATE users
                     SET password = %s,
                         display_name = %s,
                         role = %s,
                         is_admin = %s
                     WHERE id = %s;
-                    ''',
-                    (generated_password, 'Administrator', 'admin', True, admin_row['id']),
+                    """,
+                    (generated_password, "Administrator", "admin", True, admin_row["id"]),
                 )
 
         conn.commit()
         version = _fetch_schema_version(conn)
         if version is None:
-            logger.warning('schema_version table missing or empty')
+            logger.warning("schema_version table missing or empty")
         else:
-            logger.info('Schema version at startup: %s', version)
+            logger.info("Schema version at startup: %s", version)
     except Exception:
         if conn is not None and not conn.closed:
             conn.rollback()
@@ -252,25 +259,23 @@ def register_db(app: Flask) -> None:
     app.teardown_appcontext(close_db)
     try:
         apply_pending_migrations()
-        logger.info('Database migrations checked at startup')
+        logger.info("Database migrations checked at startup")
     except (psycopg2.Error, RuntimeError, SQLAlchemyError) as exc:
-        app_env = (os.environ.get('APP_ENV') or os.environ.get('FLASK_ENV') or '').strip().lower()
-        is_production = app_env == 'production'
+        app_env = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "").strip().lower()
+        is_production = app_env == "production"
         if app.testing or not is_production:
             logger.warning(
-                'apply_pending_migrations() failed in non-production mode; continuing startup: %s',
+                "apply_pending_migrations() failed in non-production mode; continuing startup: %s",
                 exc,
             )
             return
-        logger.exception('apply_pending_migrations() failed during register_db()')
-        raise RuntimeError(
-            'Failed to apply pending Alembic migrations during startup.'
-        ) from exc
+        logger.exception("apply_pending_migrations() failed during register_db()")
+        raise RuntimeError("Failed to apply pending Alembic migrations during startup.") from exc
     try:
         init_db()
     except (psycopg2.Error, RuntimeError) as exc:
         logger.warning(
-            'init_db() failed during register_db(); app will continue without startup DB init: %s',
+            "init_db() failed during register_db(); app will continue without startup DB init: %s",
             exc,
         )
         return
@@ -278,6 +283,6 @@ def register_db(app: Flask) -> None:
         log_schema_version()
     except (psycopg2.Error, RuntimeError) as exc:
         logger.warning(
-            'Failed to log schema_version after init_db(); continuing startup: %s',
+            "Failed to log schema_version after init_db(); continuing startup: %s",
             exc,
         )

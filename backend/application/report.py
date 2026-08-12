@@ -9,6 +9,7 @@ Responsibilities:
 
 No Flask imports.  _parse_period is extracted from routes/report.py (DRY).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,14 +23,25 @@ from backend.infrastructure.repositories.protocols import ReportRepositoryProtoc
 # ---------------------------------------------------------------------------
 
 _POLISH_MONTHS = [
-    'styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec',
-    'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień',
+    "styczeń",
+    "luty",
+    "marzec",
+    "kwiecień",
+    "maj",
+    "czerwiec",
+    "lipiec",
+    "sierpień",
+    "wrzesień",
+    "październik",
+    "listopad",
+    "grudzień",
 ]
 
 
 # ---------------------------------------------------------------------------
 # Input DTO
 # ---------------------------------------------------------------------------
+
 
 @dataclass(slots=True, frozen=True)
 class ReportQuery:
@@ -41,6 +53,7 @@ class ReportQuery:
         vehicle_id: Optional positive integer to filter by vehicle.
                     ``0`` or ``None`` means all vehicles.
     """
+
     month_str: str = ""
     vehicle_id: int | None = None
 
@@ -49,26 +62,29 @@ class ReportQuery:
 # Output DTOs
 # ---------------------------------------------------------------------------
 
+
 @dataclass(slots=True, frozen=True)
 class ReportResult:
     """Return value of GenerateReportUseCase.execute()."""
-    vehicles: list[dict[str, Any]]          # full vehicle list (for UI selector)
-    trip_entries: list[dict[str, Any]]       # individual trip rows in range
-    trip_summary: list[dict[str, Any]]       # per-vehicle trip counts + total km
+
+    vehicles: list[dict[str, Any]]  # full vehicle list (for UI selector)
+    trip_entries: list[dict[str, Any]]  # individual trip rows in range
+    trip_summary: list[dict[str, Any]]  # per-vehicle trip counts + total km
     fuel_by_vid: dict[int, dict[str, Any]]  # vehicle_id → {total_liters, total_cost}
-    maint_by_vid: dict[int, dict[str, Any]] # vehicle_id → {total_cost}
-    total_km: int                            # sum of (odo_end - odo_start) across all trips
-    period_label: str                        # human-readable label, e.g. "maj 2026"
-    month_str: str                           # normalised YYYY-MM string for form state
-    selected_vehicle: str                    # str(vehicle_id) or "" for all
-    first_day: str                           # ISO date, inclusive range start
-    last_day: str                            # ISO date, inclusive range end
-    report_vehicle: dict[str, Any] | None   # full vehicle row if filtered, else None
+    maint_by_vid: dict[int, dict[str, Any]]  # vehicle_id → {total_cost}
+    total_km: int  # sum of (odo_end - odo_start) across all trips
+    period_label: str  # human-readable label, e.g. "maj 2026"
+    month_str: str  # normalised YYYY-MM string for form state
+    selected_vehicle: str  # str(vehicle_id) or "" for all
+    first_day: str  # ISO date, inclusive range start
+    last_day: str  # ISO date, inclusive range end
+    report_vehicle: dict[str, Any] | None  # full vehicle row if filtered, else None
 
 
 # ---------------------------------------------------------------------------
 # Use Case
 # ---------------------------------------------------------------------------
+
 
 class GenerateReportUseCase:
     """Assemble report data for a given period and optional vehicle filter.
@@ -95,17 +111,13 @@ class GenerateReportUseCase:
         """
         today = date.today()
         vid = query.vehicle_id or 0
-        selected_vehicle = str(vid) if vid else ''
+        selected_vehicle = str(vid) if vid else ""
 
         # ── Parse period string ─────────────────────────────────────────
-        month_str, first_day, last_day, period_label = _resolve_period(
-            query.month_str, today
-        )
+        month_str, first_day, last_day, period_label = _resolve_period(query.month_str, today)
 
         # ── Find the selected vehicle row for the template ──────────────
-        report_vehicle = next(
-            (v for v in vehicles if str(v['id']) == selected_vehicle), None
-        )
+        report_vehicle = next((v for v in vehicles if str(v["id"]) == selected_vehicle), None)
 
         # ── 1. Trip entries ─────────────────────────────────────────────
         trip_entries = self._report_repo.get_trip_entries(first_day, last_day, vid)
@@ -140,6 +152,7 @@ class GenerateReportUseCase:
     @classmethod
     def execute(cls, query: ReportQuery, vehicles: list[dict]) -> ReportResult:
         from backend.application import UseCaseFactory
+
         use_case = UseCaseFactory.get_generate_report_use_case()
         return use_case.execute_instance(query, vehicles)
 
@@ -147,6 +160,7 @@ class GenerateReportUseCase:
 # ---------------------------------------------------------------------------
 # Period parsing — pure function, no I/O, fully testable in isolation
 # ---------------------------------------------------------------------------
+
 
 def _resolve_period(
     raw: str,
@@ -166,12 +180,12 @@ def _resolve_period(
         last_day   – ISO date string, e.g. ``"2026-05-31"``
         label      – Polish human label, e.g. ``"maj 2026"`` or ``"Q2 2026"``
     """
-    period = (raw or '').strip()
+    period = (raw or "").strip()
 
     # ── Quarterly ───────────────────────────────────────────────────────
-    if '-Q' in period:
+    if "-Q" in period:
         try:
-            year_text, quarter_text = period.split('-Q', 1)
+            year_text, quarter_text = period.split("-Q", 1)
             year = int(year_text)
             quarter = int(quarter_text)
             if quarter not in (1, 2, 3, 4):
@@ -186,8 +200,8 @@ def _resolve_period(
             last_date = date(year + 1, 1, 1) - timedelta(days=1)
         else:
             last_date = date(year, start_month + 3, 1) - timedelta(days=1)
-        label = f'Q{quarter} {year}'
-        canonical = f'{year}-Q{quarter}'
+        label = f"Q{quarter} {year}"
+        canonical = f"{year}-Q{quarter}"
         return canonical, first_date.isoformat(), last_date.isoformat(), label
 
     # ── Monthly ─────────────────────────────────────────────────────────
@@ -198,7 +212,7 @@ def _resolve_period(
             last_date = date(year + 1, 1, 1) - timedelta(days=1)
         else:
             last_date = date(year, month + 1, 1) - timedelta(days=1)
-        label = f'{_POLISH_MONTHS[month - 1]} {year}'
+        label = f"{_POLISH_MONTHS[month - 1]} {year}"
         canonical = period
         return canonical, first_date.isoformat(), last_date.isoformat(), label
     except (ValueError, IndexError):
@@ -211,6 +225,6 @@ def _resolve_period(
         last_date = date(year + 1, 1, 1) - timedelta(days=1)
     else:
         last_date = date(year, month + 1, 1) - timedelta(days=1)
-    label = f'{_POLISH_MONTHS[month - 1]} {year}'
-    canonical = today.strftime('%Y-%m')
+    label = f"{_POLISH_MONTHS[month - 1]} {year}"
+    canonical = today.strftime("%Y-%m")
     return canonical, first_date.isoformat(), last_date.isoformat(), label

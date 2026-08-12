@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import csv
+import io
 from contextlib import suppress
 from datetime import date
 
-from flask import Response, current_app, jsonify, request, session
+from flask import Flask, Response, current_app, jsonify, request, session
 
 from backend.application import (
     AddFuelCommand,
@@ -24,20 +26,21 @@ from backend.services.cache_service import get_or_set
 
 
 def _json_error(message: str, status_code: int) -> tuple[Response, int]:
-    return jsonify({'success': False, 'message': message}), status_code
+    return jsonify({"success": False, "message": message}), status_code
 
 
-def register_routes(app):
+def register_routes(app: Flask) -> None:
     from app import get_limiter
+
     limiter = get_limiter()
 
     # ── Read-only API: last odometer reading ──────────────────────────────
 
-    @app.route('/api/vehicle/<int:vid>/last_km', endpoint='api_vehicle_last_km')
+    @app.route("/api/vehicle/<int:vid>/last_km", endpoint="api_vehicle_last_km")
     @login_required
-    @limiter.limit('30 per minute')
-    def api_vehicle_last_km(vid):
-        cache_key = f'api:last_km:{vid}'
+    @limiter.limit("30 per minute")
+    def api_vehicle_last_km(vid: int) -> Response:
+        cache_key = f"api:last_km:{vid}"
         vehicle_repo = UseCaseFactory.get_vehicle_repo()
         km, dt = get_or_set(
             cache_key,
@@ -50,17 +53,17 @@ def register_routes(app):
             with suppress(TypeError, ValueError):
                 days_ago = (date.today() - date.fromisoformat(normalize_iso_date(dt))).days
 
-        return jsonify({'km': km, 'date': dt, 'days_ago': days_ago})
+        return jsonify({"km": km, "date": dt, "days_ago": days_ago})
 
     # ── Read-only API: recent drivers ─────────────────────────────────────
 
-    @app.route('/api/drivers', endpoint='api_drivers')
+    @app.route("/api/drivers", endpoint="api_drivers")
     @login_required
-    @limiter.limit('30 per minute')
-    def api_drivers():
+    @limiter.limit("30 per minute")
+    def api_drivers() -> Response:
         vehicle_repo = UseCaseFactory.get_vehicle_repo()
         drivers = get_or_set(
-            'api:drivers:90d',
+            "api:drivers:90d",
             ttl_seconds=300,
             loader=lambda: vehicle_repo.get_recent_drivers(days=90),
         )
@@ -68,18 +71,18 @@ def register_routes(app):
 
     # ── Write API: add trip ───────────────────────────────────────────────
 
-    @app.route('/api/trips', methods=['POST'], endpoint='api_add_trip')
+    @app.route("/api/trips", methods=["POST"], endpoint="api_add_trip")
     @login_required
-    @limiter.limit('30 per minute')
-    def api_add_trip():
+    @limiter.limit("30 per minute")
+    def api_add_trip() -> Response:
         f = request.form
 
         # Resolve purpose — UI-specific select + custom field logic
-        purpose_sel = f.get('purpose_select', '').strip()
-        if purpose_sel == '__inne__':
-            purpose = f.get('purpose_custom', '').strip()
+        purpose_sel = f.get("purpose_select", "").strip()
+        if purpose_sel == "__inne__":
+            purpose = f.get("purpose_custom", "").strip()
         else:
-            purpose = purpose_sel or f.get('purpose', '')
+            purpose = purpose_sel or f.get("purpose", "")
 
         try:
             equipment_used = parse_trip_equipment_form(request.form)
@@ -87,16 +90,16 @@ def register_routes(app):
             raise ValidationError(str(exc)) from exc
 
         cmd = AddTripCommand(
-            vehicle_id=f.get('vehicle_id', ''),
-            date_val=f.get('date', ''),
-            driver=f.get('driver', '').strip(),
-            odo_start=f.get('odo_start') or None,
-            odo_end=f.get('odo_end') or None,
+            vehicle_id=f.get("vehicle_id", ""),
+            date_val=f.get("date", ""),
+            driver=f.get("driver", "").strip(),
+            odo_start=f.get("odo_start") or None,
+            odo_end=f.get("odo_end") or None,
             purpose=purpose,
-            notes=f.get('notes', '').strip(),
-            added_by=session['username'],
-            time_start=f.get('time_start') or None,
-            time_end=f.get('time_end') or None,
+            notes=f.get("notes", "").strip(),
+            added_by=session["username"],
+            time_start=f.get("time_start") or None,
+            time_end=f.get("time_end") or None,
             equipment_used=equipment_used or None,
         )
         try:
@@ -104,65 +107,345 @@ def register_routes(app):
         except DomainError:
             raise
         except Exception:
-            current_app.logger.exception('Trip API error')
-            return _json_error('Nie udało się zapisać wyjazdu. Spróbuj ponownie.', 500)
+            current_app.logger.exception("Trip API error")
+            return _json_error("Nie udało się zapisać wyjazdu. Spróbuj ponownie.", 500)
 
-        return jsonify({'success': True, 'message': '✓ Wyjazd zapisany'})
+        return jsonify({"success": True, "message": "✓ Wyjazd zapisany"})
 
     # ── Write API: add fuel ───────────────────────────────────────────────
 
-    @app.route('/api/fuel', methods=['POST'], endpoint='api_add_fuel')
+    @app.route("/api/fuel", methods=["POST"], endpoint="api_add_fuel")
     @login_required
-    @limiter.limit('30 per minute')
-    def api_add_fuel():
+    @limiter.limit("30 per minute")
+    def api_add_fuel() -> Response:
         f = request.form
 
         cmd = AddFuelCommand(
-            vehicle_id=f.get('vehicle_id', ''),
-            date_val=f.get('date', ''),
-            driver=f.get('driver', '').strip(),
-            odometer=f.get('odometer') or None,
-            liters=f.get('liters') or None,
-            cost=f.get('cost') or None,
-            notes=f.get('notes', '').strip(),
-            added_by=session['username'],
+            vehicle_id=f.get("vehicle_id", ""),
+            date_val=f.get("date", ""),
+            driver=f.get("driver", "").strip(),
+            odometer=f.get("odometer") or None,
+            liters=f.get("liters") or None,
+            cost=f.get("cost") or None,
+            notes=f.get("notes", "").strip(),
+            added_by=session["username"],
         )
         try:
             AddFuelUseCase.execute(cmd)
         except DomainError:
             raise
         except Exception:
-            current_app.logger.exception('Fuel API error')
-            return _json_error('Nie udało się zapisać tankowania. Spróbuj ponownie.', 500)
+            current_app.logger.exception("Fuel API error")
+            return _json_error("Nie udało się zapisać tankowania. Spróbuj ponownie.", 500)
 
-        return jsonify({'success': True, 'message': '✓ Tankowanie zapisane'})
+        return jsonify({"success": True, "message": "✓ Tankowanie zapisane"})
 
     # ── Write API: add maintenance ────────────────────────────────────────
 
-    @app.route('/api/maintenance', methods=['POST'], endpoint='api_add_maintenance')
+    @app.route("/api/maintenance", methods=["POST"], endpoint="api_add_maintenance")
     @login_required
-    @limiter.limit('30 per minute')
-    def api_add_maintenance():
+    @limiter.limit("30 per minute")
+    def api_add_maintenance() -> Response:
         f = request.form
 
         cmd = AddMaintenanceCommand(
-            vehicle_id=f.get('vehicle_id', ''),
-            date_val=f.get('date', ''),
-            description=f.get('description', '').strip(),
-            odometer=f.get('odometer') or None,
-            cost=f.get('cost') or None,
-            notes=f.get('notes', '').strip(),
-            added_by=session['username'],
-            status=f.get('status', 'pending'),
-            priority=f.get('priority', 'medium'),
-            due_date=f.get('due_date') or None,
+            vehicle_id=f.get("vehicle_id", ""),
+            date_val=f.get("date", ""),
+            description=f.get("description", "").strip(),
+            odometer=f.get("odometer") or None,
+            cost=f.get("cost") or None,
+            notes=f.get("notes", "").strip(),
+            added_by=session["username"],
+            status=f.get("status", "pending"),
+            priority=f.get("priority", "medium"),
+            due_date=f.get("due_date") or None,
         )
         try:
             AddMaintenanceUseCase.execute(cmd)
         except DomainError:
             raise
         except Exception:
-            current_app.logger.exception('Maintenance API error')
-            return _json_error('Nie udało się zapisać wpisu. Spróbuj ponownie.', 500)
+            current_app.logger.exception("Maintenance API error")
+            return _json_error("Nie udało się zapisać wpisu. Spróbuj ponownie.", 500)
 
-        return jsonify({'success': True, 'message': '✓ Wpis serwisowy zapisany'})
+        return jsonify({"success": True, "message": "✓ Wpis serwisowy zapisany"})
+
+    # ── Quick Status API ──────────────────────────────────────────────────
+
+    @app.route("/api/quick-status", endpoint="api_quick_status")
+    @login_required
+    @limiter.limit("60 per minute")
+    def api_quick_status() -> Response:
+        """Return quick status for all vehicles: last trip, last fuel, overdue maintenance."""
+        vehicle_repo = UseCaseFactory.get_vehicle_repo()
+        dashboard_repo = UseCaseFactory.get_dashboard_repo()
+        maintenance_repo = UseCaseFactory.get_maintenance_repo()
+
+        vehicles = vehicle_repo.get_all()
+        result = []
+        for v in vehicles:
+            vid = v["id"]
+            cards = get_or_set(
+                f"dashboard:card:{vid}",
+                ttl_seconds=60,
+                loader=lambda v_id=vid: dashboard_repo.get_vehicle_cards(),
+            )
+            card_list = cards if cards else []
+            card: dict = next((c for c in card_list if c.get("id") == vid), {})
+            overdue = maintenance_repo.get_page(vehicle_id=vid, status_filter="overdue")
+            overdue_count = len(overdue[0]) if overdue else 0
+            result.append(
+                {
+                    "id": vid,
+                    "name": v["name"],
+                    "plate": v.get("plate", ""),
+                    "last_trip": card.get("last_trip_date", ""),
+                    "last_fuel": card.get("last_fuel_date", ""),
+                    "last_km": card.get("last_km"),
+                    "overdue_count": overdue_count,
+                }
+            )
+        return jsonify(result)
+
+    # ── Quick Fuel API ────────────────────────────────────────────────────
+
+    @app.route("/api/quick-fuel", methods=["POST"], endpoint="api_quick_fuel")
+    @login_required
+    @limiter.limit("30 per minute")
+    def api_quick_fuel() -> Response:
+        """Quick add fuel entry with minimal fields."""
+        vehicle_id = request.form.get("vehicle_id")
+        liters = request.form.get("liters")
+        cost = request.form.get("cost", "")
+        notes = request.form.get("notes", "")
+        driver = request.form.get("driver", session.get("display_name", ""))
+        date_val = request.form.get("date", date.today().isoformat())
+
+        if not vehicle_id or not liters:
+            return _json_error("Pojazd i litry są wymagane.", 400)
+
+        cmd = AddFuelCommand(
+            vehicle_id=int(vehicle_id),
+            date_val=normalize_iso_date(date_val) or date.today().isoformat(),
+            driver=driver,
+            odometer=None,
+            liters=float(liters),
+            cost=float(cost) if cost else None,
+            notes=notes,
+            added_by=session.get("username", ""),
+        )
+        try:
+            AddFuelUseCase.execute(cmd)
+        except DomainError:
+            raise
+        except Exception:
+            current_app.logger.exception("Quick fuel API error")
+            return _json_error("Nie udało się zapisać tankowania.", 500)
+
+        return jsonify({"success": True, "message": "✓ Tankowanie zapisane"})
+
+    # ── Quick Maintenance API ─────────────────────────────────────────────
+
+    @app.route("/api/quick-maintenance", methods=["POST"], endpoint="api_quick_maintenance")
+    @login_required
+    @limiter.limit("30 per minute")
+    def api_quick_maintenance() -> Response:
+        """Quick add maintenance entry with minimal fields."""
+        vehicle_id = request.form.get("vehicle_id")
+        description = request.form.get("description")
+        priority = request.form.get("priority", "medium")
+        notes = request.form.get("notes", "")
+
+        if not vehicle_id or not description:
+            return _json_error("Pojazd i opis są wymagane.", 400)
+
+        cmd = AddMaintenanceCommand(
+            vehicle_id=int(vehicle_id),
+            date_val=date.today().isoformat(),
+            odometer=None,
+            description=description,
+            cost=None,
+            notes=notes,
+            added_by=session.get("username", ""),
+            status="pending",
+            priority=priority,
+            due_date=None,
+        )
+        try:
+            AddMaintenanceUseCase.execute(cmd)
+        except DomainError:
+            raise
+        except Exception:
+            current_app.logger.exception("Quick maintenance API error")
+            return _json_error("Nie udało się zapisać wpisu serwisowego.", 500)
+
+        return jsonify({"success": True, "message": "✓ Wpis serwisowy zapisany"})
+
+    # ── Search API ────────────────────────────────────────────────────────
+
+    @app.route("/api/search", endpoint="api_search")
+    @login_required
+    @limiter.limit("30 per minute")
+    def api_search() -> Response:
+        """Full-text search across trips, fuel, maintenance by notes/driver/purpose."""
+        query = request.args.get("q", "").strip()
+        if len(query) < 2:
+            return jsonify([])
+
+        from backend.db import get_cursor, get_db
+
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            pattern = f"%{query}%"
+            cur.execute(
+                """
+                SELECT 'trip' AS type, t.id, t.date, t.driver, t.purpose, t.notes,
+                       v.name AS vehicle_name
+                FROM trips t
+                JOIN vehicles v ON t.vehicle_id = v.id
+                WHERE t.deleted_at IS NULL
+                  AND (t.driver ILIKE %s OR t.purpose ILIKE %s OR t.notes ILIKE %s)
+                ORDER BY t.date DESC LIMIT 20
+                """,
+                (pattern, pattern, pattern),
+            )
+            trips = cur.fetchall()
+
+            cur.execute(
+                """
+                SELECT 'fuel' AS type, f.id, f.date, f.driver, f.notes,
+                       v.name AS vehicle_name
+                FROM fuel f
+                JOIN vehicles v ON f.vehicle_id = v.id
+                WHERE f.deleted_at IS NULL
+                  AND (f.driver ILIKE %s OR f.notes ILIKE %s)
+                ORDER BY f.date DESC LIMIT 20
+                """,
+                (pattern, pattern),
+            )
+            fuels = cur.fetchall()
+
+            cur.execute(
+                """
+                SELECT 'maintenance' AS type, m.id, m.date, m.description, m.notes,
+                       v.name AS vehicle_name
+                FROM maintenance m
+                JOIN vehicles v ON m.vehicle_id = v.id
+                WHERE m.deleted_at IS NULL
+                  AND (m.description ILIKE %s OR m.notes ILIKE %s)
+                ORDER BY m.date DESC LIMIT 20
+                """,
+                (pattern, pattern),
+            )
+            maints = cur.fetchall()
+        finally:
+            cur.close()
+
+        results = []
+        for row in trips + fuels + maints:
+            results.append(
+                {
+                    "type": row["type"],
+                    "id": row["id"],
+                    "date": str(row["date"]),
+                    "vehicle": row.get("vehicle_name", ""),
+                    "driver": row.get("driver", ""),
+                    "description": row.get("purpose")
+                    or row.get("description")
+                    or row.get("notes", ""),
+                }
+            )
+
+        return jsonify(results)
+
+    # ── Audit History API ──────────────────────────────────────────────────
+
+    @app.route("/api/history/<string:table>/<int:record_id>", endpoint="api_history")
+    @login_required
+    @limiter.limit("30 per minute")
+    def api_history(table: str, record_id: int) -> Response:
+        """Return audit log entries for a specific record."""
+        allowed_tables = {"trips": "Wyjazd", "fuel": "Tankowanie", "maintenance": "Serwis"}
+        if table not in allowed_tables:
+            return _json_error("Nieprawidłowa tabela.", 400)
+
+        from backend.db import get_cursor, get_db
+
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            cur.execute(
+                """
+                SELECT created_at, username, action, details
+                FROM audit_log
+                WHERE object = %s
+                  AND details LIKE %s
+                ORDER BY created_at DESC
+                LIMIT 50
+                """,
+                (allowed_tables[table], f"%ID: {record_id}%"),
+            )
+            entries = [dict(r) for r in cur.fetchall()]
+        finally:
+            cur.close()
+
+        return jsonify(entries)
+
+    # ── CSV Import API ────────────────────────────────────────────────────
+
+    @app.route("/api/import/csv", methods=["POST"], endpoint="api_import_csv")
+    @login_required
+    @limiter.limit("10 per minute")
+    def api_import_csv() -> Response:
+        """Import fuel entries from CSV file."""
+        if "file" not in request.files:
+            return _json_error("Brak pliku CSV.", 400)
+
+        file = request.files["file"]
+        if not file.filename or not file.filename.endswith(".csv"):
+            return _json_error("Plik musi mieć rozszerzenie .csv.", 400)
+
+        try:
+            content = file.read().decode("utf-8-sig")
+            reader = csv.DictReader(io.StringIO(content))
+            imported = 0
+            errors = 0
+
+            for row in reader:
+                try:
+                    vehicle_id = int(row.get("vehicle_id", 0))
+                    liters = float(row.get("liters", 0))
+                    if vehicle_id <= 0 or liters <= 0:
+                        errors += 1
+                        continue
+
+                    cmd = AddFuelCommand(
+                        vehicle_id=vehicle_id,
+                        date_val=normalize_iso_date(row.get("date", ""))
+                        or date.today().isoformat(),
+                        driver=row.get("driver", session.get("username", "")),
+                        odometer=None,
+                        liters=liters,
+                        cost=float(row.get("cost", 0)) if row.get("cost") else None,
+                        notes=row.get("notes", ""),
+                        added_by=session.get("username", ""),
+                    )
+                    AddFuelUseCase.execute(cmd)
+                    imported += 1
+                except (DomainError, ValueError, KeyError):
+                    errors += 1
+                except Exception:
+                    errors += 1
+
+            return jsonify(
+                {
+                    "success": True,
+                    "imported": imported,
+                    "errors": errors,
+                    "message": f"Zaimportowano {imported} wpisów, {errors} błędów.",
+                }
+            )
+        except Exception as e:
+            current_app.logger.exception("CSV import error")
+            return _json_error(f"Błąd odczytu pliku CSV: {e}", 400)

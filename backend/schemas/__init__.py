@@ -7,9 +7,9 @@ from backend.schemas.forms import (
 )
 
 __all__ = [
-    'EquipmentForm',
-    'LoginForm',
-    'UserAddForm',
-    'UserChangePasswordForm',
-    'VehicleForm',
+    "EquipmentForm",
+    "LoginForm",
+    "UserAddForm",
+    "UserChangePasswordForm",
+    "VehicleForm",
 ]

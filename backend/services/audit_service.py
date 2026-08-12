@@ -1,6 +1,5 @@
 import logging
-
-import psycopg2
+from contextlib import suppress
 
 from backend.db import get_cursor, get_pool
 
@@ -24,18 +23,21 @@ class AuditService:
         pool = get_pool()
         conn = None
         try:
-            # Pobieramy oddzielne, niezależne połączenie dla audytu
             conn = pool.getconn()
             conn.autocommit = False
             with get_cursor(conn) as cur:
-                cur.execute('''
+                cur.execute(
+                    """
                     INSERT INTO audit_log (user_id, username, action, object, details)
                     VALUES (%s, %s, %s, %s, %s)
-                ''', (user_id, username, action, obj_name, details))
+                """,
+                    (user_id, username, action, obj_name, details),
+                )
             conn.commit()
-        except psycopg2.Error as e:
+        except Exception as e:
             if conn is not None and not conn.closed:
-                conn.rollback()
+                with suppress(Exception):
+                    conn.rollback()
             logger.error("Nie udało się zapisać audytu: %s", e)
         finally:
             if conn is not None:

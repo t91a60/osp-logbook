@@ -34,6 +34,11 @@ Thumbs.db
 /alembic/versions/
 /backend/__pycache__/
 /backend/**/__pycache__/
+/tests/
+/coverage.json
+/coverage.xml
+/pytest.ini
+/pyproject.toml
 
 # Secrets
 .env

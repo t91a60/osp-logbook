@@ -8,58 +8,63 @@ class TestSessionTimeout:
     def test_expired_session_redirects_to_login(self, client):
         old_time = (datetime.now(UTC) - timedelta(days=32)).isoformat()
         with client.session_transaction() as sess:
-            sess['user_id'] = 1
-            sess['username'] = 'tester'
-            sess['session_started_at'] = old_time
-            sess['_csrf_token'] = 'tok'
+            sess["user_id"] = 1
+            sess["username"] = "tester"
+            sess["session_started_at"] = old_time
+            sess["_csrf_token"] = "tok"
 
-        response = client.get('/wyjazdy')
+        response = client.get("/wyjazdy")
 
         assert response.status_code == 302
-        assert '/login' in response.headers['Location']
+        assert "/login" in response.headers["Location"]
 
 
 class TestCsrfJsonResponse:
     def test_csrf_failure_on_json_request_returns_json(self, client):
         with client.session_transaction() as sess:
-            sess['user_id'] = 1
-            sess['_csrf_token'] = 'correct-token'
+            sess["user_id"] = 1
+            sess["_csrf_token"] = "correct-token"
 
         response = client.post(
-            '/api/trips',
-            data={'vehicle_id': '1'},
-            headers={'Accept': 'application/json', 'X-CSRFToken': 'wrong-token'},
+            "/api/trips",
+            data={"vehicle_id": "1"},
+            headers={"Accept": "application/json", "X-CSRFToken": "wrong-token"},
         )
 
         assert response.status_code == 403
-        assert response.get_json()['code'] == 'csrf_invalid'
+        assert response.get_json()["code"] == "csrf_invalid"
 
 
 class TestUnhandledErrorHandler:
-    @patch('backend.routes.trips.GetTripsUseCase.execute')
+    @patch("backend.routes.trips.GetTripsUseCase.execute")
     def test_browser_route_unhandled_exception_returns_500(
-        self, mock_get_page, authenticated_client,
+        self,
+        mock_get_page,
+        authenticated_client,
     ):
-        mock_get_page.side_effect = RuntimeError('unexpected boom')
+        mock_get_page.side_effect = RuntimeError("unexpected boom")
 
-        response = authenticated_client.get('/wyjazdy')
+        response = authenticated_client.get("/wyjazdy")
 
         assert response.status_code == 500
 
-    @patch('backend.routes.api.AddTripUseCase.execute')
+    @patch("backend.routes.api.AddTripUseCase.execute")
     def test_api_route_unhandled_exception_returns_json_500(self, mock_add, authenticated_client):
-        mock_add.side_effect = RuntimeError('api boom')
+        mock_add.side_effect = RuntimeError("api boom")
 
         with authenticated_client.session_transaction() as sess:
-            csrf = sess['_csrf_token']
+            csrf = sess["_csrf_token"]
 
-        response = authenticated_client.post('/api/trips', data={
-            '_csrf_token': csrf,
-            'vehicle_id': '1',
-            'date': '2024-05-01',
-            'driver': 'Jan',
-            'purpose': 'Pożar',
-        })
+        response = authenticated_client.post(
+            "/api/trips",
+            data={
+                "_csrf_token": csrf,
+                "vehicle_id": "1",
+                "date": "2024-05-01",
+                "driver": "Jan",
+                "purpose": "Pożar",
+            },
+        )
 
         assert response.status_code == 500
-        assert response.get_json()['success'] is False
+        assert response.get_json()["success"] is False

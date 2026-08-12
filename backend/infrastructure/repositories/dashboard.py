@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+from collections.abc import Callable
 from typing import Any
 
 from backend.db import get_cursor, get_db
@@ -9,11 +12,11 @@ from backend.services.cache_service import cached
 class DashboardRepository(BaseRepository, DashboardRepositoryProtocol):
     """Repository odpowiedzialny za wszystkie zapytania SQL widoku dashboardu."""
 
-    @cached(ttl=300, tags=['dashboard'])
+    @cached(ttl=300, tags=["dashboard"])
     def get_vehicle_cards(self, cur: Any | None = None) -> list[dict[str, Any]]:
         """Zwraca dane do kart pojazdów (ostatni przebieg + data)."""
 
-        def _execute(cursor) -> list[dict[str, Any]]:
+        def _execute(cursor: Any) -> list[dict[str, Any]]:
             cursor.execute("""
                 WITH trip_max AS (
                     SELECT vehicle_id, MAX(odo_end) AS last_km, MAX(date) AS last_km_date
@@ -54,11 +57,9 @@ class DashboardRepository(BaseRepository, DashboardRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    @cached(ttl=60, tags=['dashboard'])
-    def get_recent_trips(
-        self, limit: int = 6, cur: Any | None = None
-    ) -> list[dict[str, Any]]:
-        def _execute(cursor):
+    @cached(ttl=60, tags=["dashboard"])
+    def get_recent_trips(self, limit: int = 6, cur: Any | None = None) -> list[dict[str, Any]]:
+        def _execute(cursor: Any) -> list[dict[str, Any]]:
             cursor.execute(
                 """
                 SELECT t.*, v.name AS vname
@@ -74,11 +75,9 @@ class DashboardRepository(BaseRepository, DashboardRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    @cached(ttl=60, tags=['dashboard'])
-    def get_recent_fuel(
-        self, limit: int = 4, cur: Any | None = None
-    ) -> list[dict[str, Any]]:
-        def _execute(cursor):
+    @cached(ttl=60, tags=["dashboard"])
+    def get_recent_fuel(self, limit: int = 4, cur: Any | None = None) -> list[dict[str, Any]]:
+        def _execute(cursor: Any) -> list[dict[str, Any]]:
             cursor.execute(
                 """
                 SELECT f.*, v.name AS vname
@@ -94,9 +93,9 @@ class DashboardRepository(BaseRepository, DashboardRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    @cached(ttl=300, tags=['dashboard'])
+    @cached(ttl=300, tags=["dashboard"])
     def get_aggregate_stats(self, cur: Any | None = None) -> dict[str, int]:
-        def _execute(cursor):
+        def _execute(cursor: Any) -> dict[str, int]:
             cursor.execute("""
                 SELECT
                     (SELECT COUNT(*) FROM trips WHERE deleted_at IS NULL)       AS trips_count,
@@ -112,7 +111,7 @@ class DashboardRepository(BaseRepository, DashboardRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    def _run_with_cursor(self, provided_cur: Any | None, func: callable) -> Any:
+    def _run_with_cursor(self, provided_cur: Any | None, func: Callable[[Any], Any]) -> Any:
         return super()._run_with_cursor(
             provided_cur,
             func,

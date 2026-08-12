@@ -3,8 +3,7 @@ from __future__ import annotations
 from backend.db import get_cursor, get_db
 from backend.domain.exceptions import ForbiddenError, NotFoundError
 from backend.helpers import build_date_where, paginate, parse_positive_int
-from backend.infrastructure.repositories import _to_float, _to_int
-from backend.infrastructure.repositories.base import BaseRepository
+from backend.infrastructure.repositories.base import BaseRepository, _to_float, _to_int
 from backend.infrastructure.repositories.protocols import FuelRepositoryProtocol
 from backend.services.cache_service import invalidate_prefix
 
@@ -49,8 +48,8 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             conn.commit()
             # Invalidate dashboard snapshot and last-km cache so UIs refresh immediately
             try:
-                invalidate_prefix('dashboard:')
-                invalidate_prefix(f'api:last_km:{vehicle_id}')
+                invalidate_prefix("dashboard:")
+                invalidate_prefix(f"api:last_km:{vehicle_id}")
             except Exception:
                 pass
         except Exception:
@@ -113,11 +112,11 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
                     (vehicle_id, date_val, driver, odometer, liters, cost, notes, entry_id),
                 )
                 if cur.rowcount == 0:
-                    raise NotFoundError('Wpis tankowania nie istnieje.')
+                    raise NotFoundError("Wpis tankowania nie istnieje.")
             conn.commit()
             try:
-                invalidate_prefix('dashboard:')
-                invalidate_prefix(f'api:last_km:{vehicle_id}')
+                invalidate_prefix("dashboard:")
+                invalidate_prefix(f"api:last_km:{vehicle_id}")
             except Exception:
                 pass
         except Exception:
@@ -141,27 +140,27 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
         cur = get_cursor(conn)
         try:
             cur.execute(
-                '''
+                """
                 SELECT id, added_by, vehicle_id
                 FROM fuel
                 WHERE id = %s
                   AND deleted_at IS NULL
                 LIMIT 1
-                ''',
+                """,
                 (entry_id,),
             )
             row = cur.fetchone()
             if not row:
-                raise NotFoundError('Wpis tankowania nie istnieje.')
-            if not is_admin and row.get('added_by') != requester:
-                raise ForbiddenError('Brak uprawnień do usunięcia wpisu tankowania.')
+                raise NotFoundError("Wpis tankowania nie istnieje.")
+            if not is_admin and row.get("added_by") != requester:
+                raise ForbiddenError("Brak uprawnień do usunięcia wpisu tankowania.")
 
-            vid = row.get('vehicle_id')
-            self.soft_delete('fuel', entry_id, cur=cur)
+            vid = row.get("vehicle_id")
+            self.soft_delete("fuel", entry_id, cur=cur)
             conn.commit()
             try:
-                invalidate_prefix('dashboard:')
-                invalidate_prefix(f'api:last_km:{vid}')
+                invalidate_prefix("dashboard:")
+                invalidate_prefix(f"api:last_km:{vid}")
             except Exception:
                 pass
         except Exception:

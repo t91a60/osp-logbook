@@ -8,11 +8,11 @@ logs_bp = Blueprint("logs", __name__)
 
 @logs_bp.route("/logs", endpoint="logs_list")
 @admin_required
-def logs_list():
-    page = parse_positive_int(request.args.get('page'), default=1)
+def logs_list() -> str:
+    page = parse_positive_int(request.args.get("page"), default=1)
 
     try:
-        page_size = int(current_app.config.get('LOGS_PAGE_SIZE', 50))
+        page_size = int(current_app.config.get("LOGS_PAGE_SIZE", 50))
     except (TypeError, ValueError):
         page_size = 50
     page_size = page_size if page_size > 0 else 50
@@ -20,18 +20,21 @@ def logs_list():
     conn = get_db()
     cur = get_cursor(conn)
     try:
-        cur.execute('SELECT COUNT(*) AS count FROM audit_log')
-        total = cur.fetchone()['count']
+        cur.execute("SELECT COUNT(*) AS count FROM audit_log")
+        total = cur.fetchone()["count"]
         total_pages = max(1, (total + page_size - 1) // page_size)
         page = min(page, total_pages)
         offset = (page - 1) * page_size
 
-        cur.execute("""
+        cur.execute(
+            """
             SELECT id, created_at, username, action, object, details
             FROM audit_log
             ORDER BY created_at DESC
             LIMIT %s OFFSET %s
-        """, (page_size, offset))
+        """,
+            (page_size, offset),
+        )
         logs = cur.fetchall()
     finally:
         cur.close()

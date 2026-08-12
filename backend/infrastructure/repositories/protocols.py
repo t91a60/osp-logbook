@@ -4,17 +4,13 @@ from typing import Any, Protocol
 
 
 class DashboardRepositoryProtocol(Protocol):
-    def get_vehicle_cards(self, cur: Any | None = None) -> list[dict[str, Any]]:
-        ...
+    def get_vehicle_cards(self, cur: Any | None = None) -> list[dict[str, Any]]: ...
 
-    def get_recent_trips(self, limit: int = 6, cur: Any | None = None) -> list[dict[str, Any]]:
-        ...
+    def get_recent_trips(self, limit: int = 6, cur: Any | None = None) -> list[dict[str, Any]]: ...
 
-    def get_recent_fuel(self, limit: int = 4, cur: Any | None = None) -> list[dict[str, Any]]:
-        ...
+    def get_recent_fuel(self, limit: int = 4, cur: Any | None = None) -> list[dict[str, Any]]: ...
 
-    def get_aggregate_stats(self, cur: Any | None = None) -> dict[str, int]:
-        ...
+    def get_aggregate_stats(self, cur: Any | None = None) -> dict[str, int]: ...
 
 
 class ReportRepositoryProtocol(Protocol):
@@ -24,8 +20,7 @@ class ReportRepositoryProtocol(Protocol):
         last_day: str,
         vid: int = 0,
         cur: Any | None = None,
-    ) -> list[dict[str, Any]]:
-        ...
+    ) -> list[dict[str, Any]]: ...
 
     def get_total_km(
         self,
@@ -33,8 +28,7 @@ class ReportRepositoryProtocol(Protocol):
         last_day: str,
         vid: int = 0,
         cur: Any | None = None,
-    ) -> int:
-        ...
+    ) -> int: ...
 
     def get_trip_summary(
         self,
@@ -42,8 +36,7 @@ class ReportRepositoryProtocol(Protocol):
         last_day: str,
         vid: int = 0,
         cur: Any | None = None,
-    ) -> list[dict[str, Any]]:
-        ...
+    ) -> list[dict[str, Any]]: ...
 
     def get_fuel_summary(
         self,
@@ -51,8 +44,7 @@ class ReportRepositoryProtocol(Protocol):
         last_day: str,
         vid: int = 0,
         cur: Any | None = None,
-    ) -> dict[int, dict[str, Any]]:
-        ...
+    ) -> dict[int, dict[str, Any]]: ...
 
     def get_maintenance_summary(
         self,
@@ -60,8 +52,7 @@ class ReportRepositoryProtocol(Protocol):
         last_day: str,
         vid: int = 0,
         cur: Any | None = None,
-    ) -> dict[int, dict[str, Any]]:
-        ...
+    ) -> dict[int, dict[str, Any]]: ...
 
 
 class TripRepositoryProtocol(Protocol):
@@ -79,8 +70,7 @@ class TripRepositoryProtocol(Protocol):
         time_start: str | None = None,
         time_end: str | None = None,
         equipment_used: list[dict] | None = None,
-    ) -> int:
-        ...
+    ) -> int: ...
 
     def get_page(
         self,
@@ -90,11 +80,9 @@ class TripRepositoryProtocol(Protocol):
         od: str = "",
         do_: str = "",
         page: int = 1,
-    ) -> tuple[list[dict], int, int, int]:
-        ...
+    ) -> tuple[list[dict], int, int, int]: ...
 
-    def get_by_id(self, trip_id: int | str) -> dict | None:
-        ...
+    def get_by_id(self, trip_id: int | str) -> dict[str, Any] | None: ...
 
     def delete(
         self,
@@ -102,37 +90,27 @@ class TripRepositoryProtocol(Protocol):
         requester: str,
         *,
         is_admin: bool = False,
-    ) -> None:
-        ...
+    ) -> None: ...
 
 
 class VehicleRepositoryProtocol(Protocol):
-    def get_all(self) -> list[dict]:
-        ...
+    def get_all(self) -> list[dict]: ...
 
-    def get_active(self, vehicle_id: str | int | None) -> dict | None:
-        ...
+    def get_active(self, vehicle_id: str | int | None) -> dict[str, Any] | None: ...
 
-    def get_by_id(self, vid: int) -> dict | None:
-        ...
+    def get_by_id(self, vid: int) -> dict[str, Any] | None: ...
 
-    def get_last_km(self, vid: int) -> tuple[int | None, str | None]:
-        ...
+    def get_last_km(self, vid: int) -> tuple[int | None, str | None]: ...
 
-    def get_recent_drivers(self, days: int = 90) -> list[str]:
-        ...
+    def get_recent_drivers(self, days: int = 90) -> list[str]: ...
 
-    def add(self, name: str, plate: str, type_: str) -> None:
-        ...
+    def add(self, name: str, plate: str, type_: str) -> None: ...
 
-    def update(self, vid: int, name: str, plate: str, type_: str) -> None:
-        ...
+    def update(self, vid: int, name: str, plate: str, type_: str) -> None: ...
 
-    def delete(self, vid: int) -> None:
-        ...
+    def delete(self, vid: int) -> None: ...
 
-    def has_linked_rows(self, vid: int) -> bool:
-        ...
+    def has_linked_rows(self, vid: int) -> bool: ...
 
 
 class FuelRepositoryProtocol(Protocol):
@@ -146,11 +124,9 @@ class FuelRepositoryProtocol(Protocol):
         cost: float | str | None,
         notes: str,
         added_by: str,
-    ) -> None:
-        ...
+    ) -> None: ...
 
-    def get_by_id(self, entry_id: int | str) -> dict | None:
-        ...
+    def get_by_id(self, entry_id: int | str) -> dict[str, Any] | None: ...
 
     def update(
         self,
@@ -162,8 +138,7 @@ class FuelRepositoryProtocol(Protocol):
         liters: float | str | None,
         cost: float | str | None,
         notes: str,
-    ) -> None:
-        ...
+    ) -> None: ...
 
     def delete(
         self,
@@ -171,8 +146,7 @@ class FuelRepositoryProtocol(Protocol):
         requester: str,
         *,
         is_admin: bool = False,
-    ) -> None:
-        ...
+    ) -> None: ...
 
     def get_page(
         self,
@@ -182,8 +156,7 @@ class FuelRepositoryProtocol(Protocol):
         od: str = "",
         do_: str = "",
         page: int = 1,
-    ) -> tuple[list[dict], int, int, int]:
-        ...
+    ) -> tuple[list[dict], int, int, int]: ...
 
 
 class MaintenanceRepositoryProtocol(Protocol):
@@ -199,11 +172,9 @@ class MaintenanceRepositoryProtocol(Protocol):
         status: str,
         priority: str,
         due_date: str | None,
-    ) -> None:
-        ...
+    ) -> None: ...
 
-    def get_by_id(self, entry_id: int | str) -> dict | None:
-        ...
+    def get_by_id(self, entry_id: int | str) -> dict[str, Any] | None: ...
 
     def update(
         self,
@@ -217,8 +188,7 @@ class MaintenanceRepositoryProtocol(Protocol):
         status: str,
         priority: str,
         due_date: str | None,
-    ) -> None:
-        ...
+    ) -> None: ...
 
     def delete(
         self,
@@ -226,8 +196,7 @@ class MaintenanceRepositoryProtocol(Protocol):
         requester: str,
         *,
         is_admin: bool = False,
-    ) -> None:
-        ...
+    ) -> None: ...
 
     def get_page(
         self,
@@ -238,11 +207,10 @@ class MaintenanceRepositoryProtocol(Protocol):
         od: str = "",
         do_: str = "",
         page: int = 1,
-    ) -> tuple[list[dict], int, int, int]:
-        ...
+    ) -> tuple[list[dict], int, int, int]: ...
 
-    def complete(self, entry_id: int | str) -> dict | None:
-        ...
+    def complete(self, entry_id: int | str) -> dict[str, Any] | None: ...
 
-    def create_next(self, entry_id: int | str, added_by: str | None = None) -> dict | None:
-        ...
+    def create_next(
+        self, entry_id: int | str, added_by: str | None = None
+    ) -> dict[str, Any] | None: ...

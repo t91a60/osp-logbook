@@ -268,7 +268,7 @@ document.addEventListener('DOMContentLoaded', function() {
   {% if selected_vehicle %}
   // Pre-select vehicle from query param
   const vs = document.getElementById('vehicle_id');
-  if (vs) { vs.value = '{{ selected_vehicle }}'; loadLastKm('{{ selected_vehicle }}', 'lastKmHint'); loadEquipment('{{ selected_vehicle }}'); }
+  if (vs) { vs.value = '{{ selected_vehicle | int }}'; loadLastKm('{{ selected_vehicle | int }}', 'lastKmHint'); loadEquipment('{{ selected_vehicle | int }}'); }
   {% endif %}
   {% endif %}
 

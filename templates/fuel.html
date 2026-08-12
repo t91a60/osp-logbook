@@ -207,7 +207,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   {% if add_open and selected_vehicle %}
   const vs = document.getElementById('fuel_vehicle_id');
-  if (vs) { vs.value = '{{ selected_vehicle }}'; loadLastKm('{{ selected_vehicle }}', 'fuelLastKmHint'); }
+  if (vs) { vs.value = '{{ selected_vehicle | int }}'; loadLastKm('{{ selected_vehicle | int }}', 'fuelLastKmHint'); }
   document.getElementById('fuelForm')?.scrollIntoView({behavior: 'smooth'});
   {% endif %}
 
