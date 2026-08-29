@@ -22,6 +22,14 @@ target-version = "py312"
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = []
 
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+stubPath = "typings"
+venvPath = "."
+venv = ".venv"
+exclude = ["alembic", ".venv", "**/__pycache__"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true

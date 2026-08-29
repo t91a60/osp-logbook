@@ -41,11 +41,11 @@ _VALID_STATUSES = frozenset({"pending", "completed"})
 class AddMaintenanceCommand:
     """Input DTO for AddMaintenanceUseCase — all raw strings from form/JSON."""
 
-    vehicle_id: str
+    vehicle_id: str | int
     date_val: str
     description: str
     odometer: str | None
-    cost: str | None
+    cost: str | float | None
     notes: str
     added_by: str
     status: str = "pending"
@@ -420,7 +420,7 @@ class CreateNextMaintenanceUseCase:
 # ---------------------------------------------------------------------------
 
 
-def _to_float_field(value: str | None, field_name: str) -> float | None:
+def _to_float_field(value: str | float | None, field_name: str) -> float | None:
     """Parse optional float form field; raises ValueError with field name on bad input."""
     if value in (None, ""):
         return None

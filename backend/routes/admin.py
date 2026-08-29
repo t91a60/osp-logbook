@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask.typing import ResponseReturnValue
 from psycopg2 import IntegrityError
 from werkzeug.security import generate_password_hash
 
@@ -24,7 +25,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/pojazdy", methods=["GET", "POST"], endpoint="vehicles")
     @admin_required
     @limiter.limit("30 per minute")
-    def vehicles() -> Response:
+    def vehicles() -> ResponseReturnValue:
         vehicle_repo = UseCaseFactory.get_vehicle_repo()
 
         if request.method == "POST":
@@ -61,7 +62,7 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/pojazdy/<int:vid>/toggle", methods=["POST"], endpoint="toggle_vehicle")
     @admin_required
-    def toggle_vehicle_view(vid: int) -> Response:
+    def toggle_vehicle_view(vid: int) -> ResponseReturnValue:
         vehicle_repo = UseCaseFactory.get_vehicle_repo()
         try:
             vehicle_repo.delete(vid)
@@ -84,7 +85,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/pojazdy/<int:vid>/usun", methods=["POST"], endpoint="delete_vehicle")
     @admin_required
     @limiter.limit("30 per minute")
-    def delete_vehicle(vid: int) -> Response:
+    def delete_vehicle(vid: int) -> ResponseReturnValue:
         vehicle_repo = UseCaseFactory.get_vehicle_repo()
         try:
             vehicle_repo.delete(vid)
@@ -107,7 +108,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/pojazdy/<int:vid>/edytuj", methods=["GET", "POST"], endpoint="edit_vehicle")
     @admin_required
     @limiter.limit("30 per minute")
-    def edit_vehicle(vid: int) -> Response:
+    def edit_vehicle(vid: int) -> ResponseReturnValue:
         vehicle_repo = UseCaseFactory.get_vehicle_repo()
         vehicle = vehicle_repo.get_by_id(vid)
         if not vehicle:
@@ -150,7 +151,7 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/uzytkownicy", methods=["GET", "POST"], endpoint="users")
     @admin_required
-    def users() -> Response:
+    def users() -> ResponseReturnValue:
         conn = get_db()
         cur = get_cursor(conn)
         try:
@@ -226,7 +227,8 @@ def register_routes(app: Flask) -> None:
                             "WHERE is_admin = TRUE AND id <> %s",
                             (uid_int,),
                         )
-                        remaining_admins = cur.fetchone()["count"]
+                        admin_count_row = cur.fetchone()
+                        remaining_admins = admin_count_row["count"] if admin_count_row else 0
                         if remaining_admins <= 0:
                             flash("Nie można usunąć ostatniego administratora.", "error")
                             return redirect(url_for("users"))

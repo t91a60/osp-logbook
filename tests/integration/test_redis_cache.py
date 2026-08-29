@@ -1,5 +1,6 @@
 import time
 from datetime import date
+from typing import cast
 
 import pytest
 import redis
@@ -70,7 +71,8 @@ def test_set_complex_object_serialises(redis_url):
 def test_pipeline_atomic_set_writes_tag_index(redis_url):
     cache = RedisCache(redis_url)
     cache.set("atomic_key", "val", ttl_seconds=60, tags=["t1"])
-    tagged_keys = cache.redis.smembers("tag:t1")
+    assert cache.redis is not None
+    tagged_keys: set[str] = cast(set, cache.redis.smembers("tag:t1"))
     assert "atomic_key" in tagged_keys
 
 
@@ -117,7 +119,7 @@ def test_redis_connection_errors_fall_back_to_in_memory(monkeypatch):
 
     monkeypatch.delenv("REDIS_URL", raising=False)
     cache = RedisCache(url=None)
-    cache.redis = FailingRedis()
+    cache.redis = cast(redis.Redis, FailingRedis())
 
     cache.set("k", "v", ttl_seconds=60, tags=["t"])
     assert cache.get("k") == "v"

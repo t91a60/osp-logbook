@@ -120,7 +120,7 @@ def parse_trip_equipment_form(form: Any) -> list[dict[str, Any]]:
     return equipment_used
 
 
-def normalize_iso_date(value: str | date | datetime | None) -> str | None:
+def normalize_iso_date(value: str | date | datetime | int | None) -> str | None:
     """Normalize different DB date representations to YYYY-MM-DD string."""
     match value:
         case None | "":

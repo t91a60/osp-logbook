@@ -1,8 +1,9 @@
 import secrets
 from datetime import UTC, datetime
 
-from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
-from werkzeug.security import check_password_hash
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask.typing import ResponseReturnValue
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.db import get_cursor, get_db
 
@@ -18,7 +19,7 @@ def register_routes(app: Flask) -> None:
         methods=["POST"],
         error_message="Zbyt wiele prób logowania. Spróbuj za chwilę.",
     )
-    def login() -> Response:
+    def login() -> ResponseReturnValue:
         if "user_id" in session:
             return redirect(url_for("dashboard"))
         if request.method == "POST":
@@ -38,8 +39,8 @@ def register_routes(app: Flask) -> None:
 
             # Always call check_password_hash to prevent timing-based username
             # enumeration. Use a dummy hash when user doesn't exist.
-            dummy_hash = "$2b$12$invalidhashformatpadding00000000000000000000000000"
-            stored_hash = user["password"] if user else dummy_hash
+            default_hash = generate_password_hash("dummy")
+            stored_hash = user["password"] if user else default_hash
             if check_password_hash(stored_hash, password) and user:
                 is_admin = bool(user["is_admin"])
 
@@ -58,6 +59,6 @@ def register_routes(app: Flask) -> None:
         return render_template("login.html")
 
     @app.route("/logout", methods=["POST"], endpoint="logout")
-    def logout() -> Response:
+    def logout() -> ResponseReturnValue:
         session.clear()
         return redirect(url_for("login"))

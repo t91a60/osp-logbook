@@ -71,4 +71,4 @@ def ensure_bootstrap_admin(_app: Flask) -> None:
         raise
     finally:
         if conn is not None:
-            pool.putconn(conn, close=conn.closed)
+            pool.putconn(conn, close=bool(conn.closed))

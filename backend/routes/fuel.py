@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask.typing import ResponseReturnValue
 from psycopg2 import IntegrityError
 
 from backend.application import (
@@ -24,7 +25,7 @@ from backend.services.cache_service import get_vehicles_cached
 def register_routes(app: Flask) -> None:
     @app.route("/tankowania", methods=["GET", "POST"], endpoint="fuel")
     @login_required
-    def fuel() -> Response:
+    def fuel() -> ResponseReturnValue:
         vehicles = get_vehicles_cached()
 
         if request.method == "POST":
@@ -95,7 +96,7 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/tankowania/<int:eid>/edytuj", methods=["GET", "POST"], endpoint="fuel_edit")
     @login_required
-    def fuel_edit(eid: int) -> Response:
+    def fuel_edit(eid: int) -> ResponseReturnValue:
         entry = GetFuelByIdUseCase.execute(eid)
         if not entry:
             flash("Nie znaleziono wpisu tankowania.", "error")
@@ -142,7 +143,7 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/tankowania/<int:eid>/usun", methods=["POST"], endpoint="fuel_delete")
     @login_required
-    def fuel_delete(eid: int) -> Response:
+    def fuel_delete(eid: int) -> ResponseReturnValue:
         cmd = DeleteFuelCommand(
             entry_id=eid,
             requester=session["username"],

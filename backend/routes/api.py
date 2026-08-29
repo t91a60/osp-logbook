@@ -6,6 +6,7 @@ from contextlib import suppress
 from datetime import date
 
 from flask import Flask, Response, current_app, jsonify, request, session
+from flask.typing import ResponseReturnValue
 
 from backend.application import (
     AddFuelCommand,
@@ -39,7 +40,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/vehicle/<int:vid>/last_km", endpoint="api_vehicle_last_km")
     @login_required
     @limiter.limit("30 per minute")
-    def api_vehicle_last_km(vid: int) -> Response:
+    def api_vehicle_last_km(vid: int) -> ResponseReturnValue:
         cache_key = f"api:last_km:{vid}"
         vehicle_repo = UseCaseFactory.get_vehicle_repo()
         km, dt = get_or_set(
@@ -49,9 +50,10 @@ def register_routes(app: Flask) -> None:
         )
 
         days_ago = None
-        if dt:
+        iso = normalize_iso_date(dt) if dt else None
+        if iso:
             with suppress(TypeError, ValueError):
-                days_ago = (date.today() - date.fromisoformat(normalize_iso_date(dt))).days
+                days_ago = (date.today() - date.fromisoformat(iso)).days
 
         return jsonify({"km": km, "date": dt, "days_ago": days_ago})
 
@@ -60,7 +62,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/drivers", endpoint="api_drivers")
     @login_required
     @limiter.limit("30 per minute")
-    def api_drivers() -> Response:
+    def api_drivers() -> ResponseReturnValue:
         vehicle_repo = UseCaseFactory.get_vehicle_repo()
         drivers = get_or_set(
             "api:drivers:90d",
@@ -74,7 +76,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/trips", methods=["POST"], endpoint="api_add_trip")
     @login_required
     @limiter.limit("30 per minute")
-    def api_add_trip() -> Response:
+    def api_add_trip() -> ResponseReturnValue:
         f = request.form
 
         # Resolve purpose — UI-specific select + custom field logic
@@ -117,7 +119,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/fuel", methods=["POST"], endpoint="api_add_fuel")
     @login_required
     @limiter.limit("30 per minute")
-    def api_add_fuel() -> Response:
+    def api_add_fuel() -> ResponseReturnValue:
         f = request.form
 
         cmd = AddFuelCommand(
@@ -145,7 +147,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/maintenance", methods=["POST"], endpoint="api_add_maintenance")
     @login_required
     @limiter.limit("30 per minute")
-    def api_add_maintenance() -> Response:
+    def api_add_maintenance() -> ResponseReturnValue:
         f = request.form
 
         cmd = AddMaintenanceCommand(
@@ -175,7 +177,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/quick-status", endpoint="api_quick_status")
     @login_required
     @limiter.limit("60 per minute")
-    def api_quick_status() -> Response:
+    def api_quick_status() -> ResponseReturnValue:
         """Return quick status for all vehicles: last trip, last fuel, overdue maintenance."""
         vehicle_repo = UseCaseFactory.get_vehicle_repo()
         dashboard_repo = UseCaseFactory.get_dashboard_repo()
@@ -212,7 +214,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/quick-fuel", methods=["POST"], endpoint="api_quick_fuel")
     @login_required
     @limiter.limit("30 per minute")
-    def api_quick_fuel() -> Response:
+    def api_quick_fuel() -> ResponseReturnValue:
         """Quick add fuel entry with minimal fields."""
         vehicle_id = request.form.get("vehicle_id")
         liters = request.form.get("liters")
@@ -249,7 +251,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/quick-maintenance", methods=["POST"], endpoint="api_quick_maintenance")
     @login_required
     @limiter.limit("30 per minute")
-    def api_quick_maintenance() -> Response:
+    def api_quick_maintenance() -> ResponseReturnValue:
         """Quick add maintenance entry with minimal fields."""
         vehicle_id = request.form.get("vehicle_id")
         description = request.form.get("description")
@@ -286,7 +288,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/search", endpoint="api_search")
     @login_required
     @limiter.limit("30 per minute")
-    def api_search() -> Response:
+    def api_search() -> ResponseReturnValue:
         """Full-text search across trips, fuel, maintenance by notes/driver/purpose."""
         query = request.args.get("q", "").strip()
         if len(query) < 2:
@@ -364,7 +366,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/history/<string:table>/<int:record_id>", endpoint="api_history")
     @login_required
     @limiter.limit("30 per minute")
-    def api_history(table: str, record_id: int) -> Response:
+    def api_history(table: str, record_id: int) -> ResponseReturnValue:
         """Return audit log entries for a specific record."""
         allowed_tables = {"trips": "Wyjazd", "fuel": "Tankowanie", "maintenance": "Serwis"}
         if table not in allowed_tables:
@@ -397,7 +399,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/api/import/csv", methods=["POST"], endpoint="api_import_csv")
     @login_required
     @limiter.limit("10 per minute")
-    def api_import_csv() -> Response:
+    def api_import_csv() -> ResponseReturnValue:
         """Import fuel entries from CSV file."""
         if "file" not in request.files:
             return _json_error("Brak pliku CSV.", 400)

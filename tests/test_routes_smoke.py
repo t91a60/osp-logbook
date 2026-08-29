@@ -28,6 +28,6 @@ def test_critical_endpoints_registered():
 def test_template_url_builders_do_not_break():
     with app.test_request_context():
         assert url_for("delete_vehicle", vid=1) == "/pojazdy/1/usun"
-        assert url_for("delete_entry", kind="wyjazd", eid=10) == "/usun/wyjazd/10"
+        assert url_for("fuel_delete", eid=10) == "/tankowania/10/usun"
         assert url_for("report") == "/raport"
         assert url_for("logs.logs_list") == "/logs"

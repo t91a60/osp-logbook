@@ -89,11 +89,11 @@ def cached(
     return decorator
 
 
-def get_vehicles_cached() -> list[dict]:
+def get_vehicles_cached() -> list[dict[str, Any]]:
     """Zwraca listę pojazdów, keszowaną na 300 s."""
     from backend.db import get_cursor, get_db
 
-    def _load() -> list[dict]:
+    def _load() -> list[dict[str, Any]]:
         conn = get_db()
         cur = get_cursor(conn)
         try:

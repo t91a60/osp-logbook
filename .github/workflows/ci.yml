@@ -50,6 +50,11 @@ jobs:
           pip install ruff
           ruff check backend tests app.py run.py
 
+      - name: Type check with pyright
+        run: |
+          pip install pyright
+          pyright
+
       - name: Apply schema
         env:
           PGHOST: 127.0.0.1

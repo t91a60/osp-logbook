@@ -160,8 +160,8 @@ class TestLoginRoute:
 
 class TestLogoutRoute:
     def test_logout_clears_session(self, authenticated_client):
-        """GET /logout clears the session and redirects to login."""
-        response = authenticated_client.get("/logout")
+        """Logging out clears the session and redirects to login."""
+        response = authenticated_client.post("/logout", data={"_csrf_token": "valid-csrf-token"})
         assert response.status_code == 302
         assert "/login" in response.headers.get("Location", "")
 
@@ -171,6 +171,6 @@ class TestLogoutRoute:
 
     def test_logout_when_not_logged_in(self, client):
         """Logging out without a session still redirects to login."""
-        response = client.get("/logout")
+        response = client.post("/logout")
         assert response.status_code == 302
         assert "/login" in response.headers.get("Location", "")

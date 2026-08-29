@@ -5,7 +5,7 @@ import os
 import time
 from collections import OrderedDict
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import redis
 
@@ -15,12 +15,12 @@ MISSING = object()  # sentinel for cache misses
 
 
 class CustomJSONEncoder(json.JSONEncoder):
-    def default(self, obj: Any) -> Any:
-        if isinstance(obj, (datetime.date, datetime.datetime)):
-            return obj.isoformat()
-        if isinstance(obj, Decimal):
-            return float(obj)
-        return super().default(obj)
+    def default(self, o: Any) -> Any:
+        if isinstance(o, (datetime.date, datetime.datetime)):
+            return o.isoformat()
+        if isinstance(o, Decimal):
+            return float(o)
+        return super().default(o)
 
 
 class RedisCache:
@@ -33,7 +33,7 @@ class RedisCache:
         self.url = url or os.environ.get("REDIS_URL")
         self.redis: redis.Redis | None = None
         self._in_memory: OrderedDict[str, dict[str, Any]] = OrderedDict()
-        self._MAX_SIZE = 1024
+        self._MAX_SIZE: int = 1024
 
         if self.url:
             try:
@@ -47,7 +47,7 @@ class RedisCache:
     def get(self, key: str) -> Any:
         if self.redis:
             try:
-                val = self.redis.get(key)
+                val = cast(str | None, self.redis.get(key))
                 return json.loads(val) if val else MISSING
             except redis.ConnectionError:
                 pass
@@ -110,7 +110,7 @@ class RedisCache:
 
                 for tag in tags:
                     tag_key = f"tag:{tag}"
-                    keys = self.redis.smembers(tag_key)
+                    keys: set[str] = cast(set, self.redis.smembers(tag_key))
                     if keys:
                         keys_to_delete.update(keys)
                     pipe.delete(tag_key)
@@ -138,11 +138,15 @@ class RedisCache:
             try:
                 cursor = 0
                 while True:
-                    cursor, keys = self.redis.scan(cursor=cursor, match=f"{prefix}*", count=100)
+                    new_cursor, keys = cast(
+                        tuple[int, list],
+                        self.redis.scan(cursor=cursor, match=f"{prefix}*", count=100),
+                    )
                     if keys:
                         self.redis.delete(*keys)
-                    if cursor == 0:
+                    if new_cursor == 0:
                         break
+                    cursor = new_cursor
                 return
             except redis.ConnectionError:
                 pass

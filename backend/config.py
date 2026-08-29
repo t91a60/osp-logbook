@@ -6,6 +6,7 @@ class Config:
     SECRET_KEY: str | None = os.environ.get("SECRET_KEY")
     DATABASE_URL: str | None = os.environ.get("DATABASE_URL")
 
+    DEBUG: bool = False
     USE_HTTPS: bool = os.environ.get("OSP_USE_HTTPS", "0") == "1"
     SESSION_COOKIE_NAME: str = os.environ.get("SESSION_COOKIE_NAME", "osp_logbook_session")
     SESSION_COOKIE_HTTPONLY: bool = True

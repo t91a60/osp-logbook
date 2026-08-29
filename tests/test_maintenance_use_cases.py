@@ -7,6 +7,7 @@ CompleteMaintenanceUseCase, CreateNextMaintenanceUseCase.
 All tests use injected mock repositories — no Flask test client, no DB.
 """
 
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -26,8 +27,8 @@ from backend.application.maintenance import (
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 
 
-def _valid_add_cmd(**overrides):
-    defaults = dict(
+def _valid_add_cmd(**overrides: Any):
+    defaults: dict[str, Any] = dict(
         vehicle_id="1",
         date_val="2026-05-12",
         description="Wymiana oleju",
@@ -43,8 +44,8 @@ def _valid_add_cmd(**overrides):
     return AddMaintenanceCommand(**defaults)
 
 
-def _valid_edit_cmd(**overrides):
-    defaults = dict(
+def _valid_edit_cmd(**overrides: Any):
+    defaults: dict[str, Any] = dict(
         entry_id=1,
         vehicle_id="1",
         date_val="2026-05-12",
@@ -366,6 +367,7 @@ class TestGetMaintenanceByIdUseCase:
         mock_maintenance_repo.get_by_id.return_value = {"id": 1, "description": "Serwis"}
         uc = GetMaintenanceByIdUseCase(maintenance_repo=mock_maintenance_repo)
         result = uc.execute_instance(1)
+        assert result is not None
         assert result["id"] == 1
 
     def test_get_by_id_returns_none_when_not_found(self, mock_maintenance_repo):

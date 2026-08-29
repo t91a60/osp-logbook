@@ -41,4 +41,4 @@ class AuditService:
             logger.error("Nie udało się zapisać audytu: %s", e)
         finally:
             if conn is not None:
-                pool.putconn(conn, close=conn.closed)
+                pool.putconn(conn, close=bool(conn.closed))

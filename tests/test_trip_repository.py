@@ -168,8 +168,9 @@ class TestTripRepositoryDelete:
 
         repo.delete(1, requester="jan", is_admin=False)
 
-        assert mock_cur.execute.call_count == 2
+        assert mock_cur.execute.call_count == 3
         assert "SET deleted_at = CURRENT_TIMESTAMP" in mock_cur.execute.call_args_list[1].args[0]
+        assert "UPDATE trip_equipment" in mock_cur.execute.call_args_list[2].args[0]
         mock_conn.commit.assert_called_once()
         mock_invalidate.assert_any_call("dashboard:")
         mock_invalidate.assert_any_call("api:last_km:7")
