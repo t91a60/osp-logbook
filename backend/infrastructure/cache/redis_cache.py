@@ -73,6 +73,7 @@ class RedisCache:
         return MISSING
 
     def set(self, key: str, value: Any, ttl_seconds: int, tags: list[str] | None = None) -> None:
+        ttl_seconds = max(1, int(ttl_seconds))
         tags = tags or []
         if self.redis:
             try:
@@ -99,7 +100,7 @@ class RedisCache:
 
         self._in_memory[key] = {
             "value": val_to_store,
-            "expires_at": time.monotonic() + max(1, ttl_seconds),
+            "expires_at": time.monotonic() + ttl_seconds,
             "tags": tags,
         }
         self._in_memory.move_to_end(key)

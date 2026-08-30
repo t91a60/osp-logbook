@@ -2,7 +2,25 @@
 
 from unittest.mock import patch
 
+import pytest
+
 from backend.services import cache_service
+
+
+@pytest.fixture(autouse=True)
+def _force_in_memory_and_clear():
+    """Force in-memory mode and clear state before/after each test.
+
+    Unit tests must not depend on an ambient Redis connection — Redis
+    behaviour is covered by integration tests instead.
+    """
+    cache = cache_service.cache
+    previous_redis = cache.redis
+    cache.redis = None
+    cache._in_memory.clear()
+    yield
+    cache._in_memory.clear()
+    cache.redis = previous_redis
 
 
 class TestGetVehiclesCached:

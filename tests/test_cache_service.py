@@ -10,10 +10,19 @@ from backend.services import cache_service
 
 @pytest.fixture(autouse=True)
 def _clear_cache():
-    """Ensure the global cache is empty before and after each test."""
-    cache_service.cache._in_memory.clear()
+    """Force in-memory mode and clear state before/after each test.
+
+    Unit tests must not depend on an ambient Redis connection (CI runner,
+    REDIS_URL set globally etc.) — Redis behaviour is covered by integration
+    tests instead.
+    """
+    cache = cache_service.cache
+    previous_redis = cache.redis
+    cache.redis = None
+    cache._in_memory.clear()
     yield
-    cache_service.cache._in_memory.clear()
+    cache._in_memory.clear()
+    cache.redis = previous_redis
 
 
 class TestGetOrSet:
