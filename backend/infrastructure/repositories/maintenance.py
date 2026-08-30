@@ -303,8 +303,8 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
         """Clone a maintenance entry into a new pending one due 90 days later.
 
         The new entry is attributed to ``added_by`` when provided; otherwise the
-        original entry's author is preserved.  Returns the original row, or None
-        if the entry does not exist.
+        original entry's author is preserved.  Returns the newly created entry,
+        or None if the source entry does not exist.
         """
         conn = get_db()
         cur = get_cursor(conn)
@@ -337,6 +337,7 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
                     (vehicle_id, date, odometer, description, cost,
                      notes, added_by, status, priority, due_date)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING *
             """,
                 (
                     row["vehicle_id"],
@@ -351,20 +352,10 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
                     next_due,
                 ),
             )
+            # D.5: return the newly created entry (not the source)
+            new_row = cur.fetchone()
             conn.commit()
-            # Return the newly created entry
-            new_id_result = cur.fetchone()
-            if new_id_result:
-                cur2 = get_cursor(conn)
-                try:
-                    cur2.execute(
-                        "SELECT * FROM maintenance WHERE id = %s",
-                        (new_id_result["id"],),
-                    )
-                    return cur2.fetchone()
-                finally:
-                    cur2.close()
-            return row
+            return new_row
         except Exception:
             conn.rollback()
             raise

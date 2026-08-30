@@ -391,21 +391,26 @@ class CreateNextMaintenanceUseCase:
         self._maintenance_repo = maintenance_repo
 
     def execute_instance(self, cmd: CreateNextMaintenanceCommand) -> dict:
-        """Clone entry. Returns original row.
+        """Clone entry. Returns the newly created entry (not the source).
 
         Raises:
             NotFoundError:  if source entry does not exist.
             ForbiddenError: if requester is neither owner nor admin.
         """
-        row = self._maintenance_repo.create_next(cmd.entry_id, added_by=cmd.added_by)
-        if not row:
+        # ── 1. Existence & ownership check (on the SOURCE row) ─────────
+        entry = self._maintenance_repo.get_by_id(cmd.entry_id)
+        if not entry:
             raise NotFoundError("Nie znaleziono wpisu serwisowego.")
-        if not cmd.is_admin and row.get("added_by") != cmd.requester:
+        if not cmd.is_admin and entry.get("added_by") != cmd.requester:
             raise ForbiddenError("Brak uprawnień.")
+        # ── 2. Clone ───────────────────────────────────────────────────
+        new_row = self._maintenance_repo.create_next(cmd.entry_id, added_by=cmd.added_by)
+        if not new_row:
+            raise NotFoundError("Nie znaleziono wpisu serwisowego.")
         AuditService.log(
             "Duplikacja", "Serwis", f"Źródło ID: {cmd.entry_id}", username=cmd.requester
         )
-        return row
+        return new_row
 
     @classmethod
     def execute(cls, cmd: CreateNextMaintenanceCommand) -> dict:

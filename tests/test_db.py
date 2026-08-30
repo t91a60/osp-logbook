@@ -105,3 +105,70 @@ class TestCreatePool:
         db_module._create_pool()
         call_kwargs = mock_pool_cls.call_args[1]
         assert call_kwargs["maxconn"] >= call_kwargs["minconn"]
+
+
+class TestPoolResetAndCloseConcurrency:
+    """D.7 — reset_pool() vs checked-out connections / close_db() reference read."""
+
+    def test_close_db_falls_back_to_direct_close_when_pool_replaced(self, app):
+        """Replaced/closed pool → putconn raises → connection closed directly."""
+        pool = MagicMock()
+        pool.putconn.side_effect = Exception("pool was reset")
+        mock_conn = MagicMock()
+        mock_conn.closed = False
+        with patch.object(db_module, "_db_pool", new=pool), app.test_request_context():
+            from flask import g
+
+            g.db = mock_conn
+            db_module.close_db(None)
+        assert mock_conn.close.called
+
+    def test_reset_pool_and_close_db_concurrent_no_deadlock(self, app, monkeypatch):
+        """Parallel reset_pool() + close_db() terminate without deadlock."""
+        import threading
+
+        created: list = []
+
+        def fake_create():
+            pool = MagicMock()
+            created.append(pool)
+            return pool
+
+        monkeypatch.setattr(db_module, "_create_pool", fake_create)
+        monkeypatch.setattr(db_module, "_db_pool", None)
+
+        errors: list = []
+
+        def resetter():
+            try:
+                for _ in range(40):
+                    db_module.reset_pool()
+            except Exception as exc:  # pragma: no cover - guard for test failures
+                errors.append(exc)
+
+        def db_worker():
+            try:
+                for _ in range(40):
+                    mock_conn = MagicMock()
+                    mock_conn.closed = False
+                    with app.test_request_context():
+                        from flask import g
+
+                        g.db = mock_conn
+                        db_module.close_db(None)
+            except Exception as exc:  # pragma: no cover - guard for test failures
+                errors.append(exc)
+
+        threads = []
+        for _ in range(4):
+            threads.append(threading.Thread(target=resetter))
+            threads.append(threading.Thread(target=db_worker))
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=20)
+
+        assert not errors
+        assert all(not t.is_alive() for t in threads)
+        assert db_module._db_pool is not None
+        assert len(created) >= 1

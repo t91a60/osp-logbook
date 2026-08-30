@@ -197,6 +197,36 @@ def register_routes(app: Flask) -> None:
                         )
                         conn.commit()
                         flash("Haslo zmienione.", "success")
+                elif action == "reset_2fa":
+                    uid = request.form.get("uid")
+                    try:
+                        uid_int = int(uid) if uid else 0
+                    except (TypeError, ValueError):
+                        uid_int = 0
+                    if uid_int <= 0:
+                        flash("Nieprawidłowe ID użytkownika.", "error")
+                        return redirect(url_for("users"))
+
+                    cur.execute("SELECT username FROM users WHERE id = %s", (uid_int,))
+                    target = cur.fetchone()
+                    if not target:
+                        flash("Użytkownik nie istnieje.", "error")
+                        return redirect(url_for("users"))
+
+                    cur.execute(
+                        "UPDATE users SET totp_secret = NULL, totp_enabled = FALSE WHERE id = %s",
+                        (uid_int,),
+                    )
+                    conn.commit()
+                    AuditService.log(
+                        "Reset 2FA",
+                        "Użytkownik",
+                        f"Zresetowano MFA dla {target['username']} (ID {uid_int}).",
+                        user_id=session.get("user_id"),
+                        username=session.get("username"),
+                    )
+                    flash("Weryfikacja dwuetapowa została zresetowana.", "success")
+                    return redirect(url_for("users"))
                 elif action == "delete":
                     uid = request.form.get("uid")
                     if not uid:
@@ -239,7 +269,8 @@ def register_routes(app: Flask) -> None:
                 return redirect(url_for("users"))
 
             cur.execute(
-                "SELECT id, username, display_name, is_admin FROM users ORDER BY display_name"
+                "SELECT id, username, display_name, is_admin, totp_enabled"
+                " FROM users ORDER BY display_name"
             )
             all_users = cur.fetchall()
         finally:

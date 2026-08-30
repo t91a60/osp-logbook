@@ -174,7 +174,9 @@ def register_routes(app: Flask) -> None:
             CompleteMaintenanceUseCase.execute(cmd)
             flash("Oznaczono jako wykonane.", "success")
         except NotFoundError:
-            flash("Nie znaleziono wpisu serwisowego.", "error")
+            # complete() returns None when the entry was deleted or already
+            # completed — no audit is written for that non-change (D.2)
+            flash("Wpis został usunięty lub już ukończony.", "error")
         except ForbiddenError:
             abort(403)
         return redirect(url_for("maintenance"))

@@ -38,6 +38,36 @@ class TestTripRepositoryAdd:
 
     @patch("backend.infrastructure.repositories.trips.get_cursor")
     @patch("backend.infrastructure.repositories.trips.get_db")
+    def test_add_skips_nonexistent_equipment(self, mock_get_db, mock_get_cursor):
+        """Nonexistent/deleted equipment is skipped, not a raw FK violation (D.4)."""
+        repo = TripRepository()
+        mock_conn = MagicMock()
+        mock_get_db.return_value = mock_conn
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.__enter__ = MagicMock(return_value=mock_cur)
+        mock_cur.__exit__ = MagicMock(return_value=False)
+        # 1st fetchone: trip RETURNING id; 2nd fetchone: equipment SELECT -> missing
+        mock_cur.fetchone.side_effect = [{"id": 42}, None]
+
+        trip_id = repo.add(
+            vehicle_id="1",
+            date_val="2024-01-01",
+            driver="Jan",
+            odo_start="100",
+            odo_end="150",
+            purpose="Test",
+            notes="",
+            added_by="admin",
+            equipment_used=[{"equipment_id": 999, "quantity_used": 1, "minutes_used": 20}],
+        )
+
+        assert trip_id == 42
+        mock_cur.executemany.assert_not_called()
+        mock_conn.commit.assert_called_once()
+
+    @patch("backend.infrastructure.repositories.trips.get_cursor")
+    @patch("backend.infrastructure.repositories.trips.get_db")
     def test_add_rolls_back_on_error(self, mock_get_db, mock_get_cursor):
         repo = TripRepository()
         mock_conn = MagicMock()

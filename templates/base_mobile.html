@@ -39,6 +39,7 @@
     </script>
   </head>
   <body data-endpoint="{{ request.endpoint or '' }}">
+    <a href="#main-content" class="skip-link">Przejdź do treści</a>
     <header class="topbar">
       <a href="{{ url_for('dashboard') }}" class="topbar-brand"
         >OSP Logbook</a
@@ -67,7 +68,7 @@
     </script>
     {% endwith %}
 
-    <main class="container page">{% block content %}{% endblock %}</main>
+    <main class="container page" id="main-content">{% block content %}{% endblock %}</main>
 
     {% if session.user_id %}
     <nav class="bottom-nav" aria-label="Nawigacja">

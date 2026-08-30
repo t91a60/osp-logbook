@@ -150,7 +150,7 @@ def register_security_headers(app: Flask) -> None:
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
         response.headers["Content-Security-Policy"] = (
             f"default-src 'self'; {script_src}; "
-            "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
+            "style-src 'self'; img-src 'self' data:; connect-src 'self'; "
             "base-uri 'self'; frame-ancestors 'none';"
         )
         try:

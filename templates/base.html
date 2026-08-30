@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="{{ asset_url('main.css') }}">
 </head>
 <body data-endpoint="{{ request.endpoint or '' }}">
+<a href="#main-content" class="skip-link">Przejdź do treści</a>
 
 <!-- Top Bar -->
 <header class="topbar">
@@ -54,7 +55,7 @@
 {% endwith %}
 
 <!-- Main Content -->
-<main class="container">
+<main class="container" id="main-content">
   {% block content %}{% endblock %}
 </main>
 

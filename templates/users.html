@@ -35,6 +35,9 @@
   <div class="entry">
     <div class="entry-header">
       <div class="entry-vehicle">{{ u.display_name }}</div>
+      {% if u.totp_enabled %}
+      <span class="badge success">2FA</span>
+      {% endif %}
     </div>
     <div class="entry-main">
       <div class="entry-meta">
@@ -60,6 +63,14 @@
             </form>
           </div>
         </details>
+        {% if u.totp_enabled %}
+        <form method="POST" action="{{ url_for('users') }}" class="user-reset2fa-form">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="reset_2fa" />
+          <input type="hidden" name="uid" value="{{ u.id }}" />
+          <button type="submit" class="btn btn-secondary mt-0">Reset 2FA</button>
+        </form>
+        {% endif %}
         <form method="POST" action="{{ url_for('users') }}"
               class="user-delete-form">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
@@ -91,6 +102,11 @@ document.addEventListener('DOMContentLoaded', function() {
   document.querySelectorAll('.user-delete-form').forEach(function(f) {
     f.addEventListener('submit', function(e) {
       if (!confirm('Czy na pewno chcesz usunac tego uzytkownika? Tej operacji nie mozna cofnac.')) e.preventDefault();
+    });
+  });
+  document.querySelectorAll('.user-reset2fa-form').forEach(function(f) {
+    f.addEventListener('submit', function(e) {
+      if (!confirm('Zresetowac weryfikacje dwuetapowa tego uzytkownika? Bedzie on mogl sie zalogowac tylko haslem.')) e.preventDefault();
     });
   });
 });

@@ -611,7 +611,7 @@ textarea {
   animation: shimmer 1.5s infinite ease-in-out;
 }
 
-.skeleton-line { width: 100%; height: 14px; }
+.skeleton-line { display: block; width: 100%; height: 14px; }
 
 @keyframes shimmer { to { background-position: -200% 0; } }
 
@@ -845,4 +845,24 @@ a.list-row:link, a.list-row:visited {
   .fab:active {
     transform: none !important;
   }
+}
+
+/* Accessibility: skip link (visible on focus) */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 9999;
+  transform: translateY(-300%);
+  background: var(--accent);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.2s ease;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
 }

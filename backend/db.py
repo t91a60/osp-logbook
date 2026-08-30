@@ -49,7 +49,19 @@ def get_pool() -> ThreadedConnectionPool:
 
 
 def reset_pool() -> ThreadedConnectionPool:
-    """Close idle connections and create a fresh pool."""
+    """Close idle connections and create a fresh pool.
+
+    D.7 decision note:
+    ``ThreadedConnectionPool.closeall()`` also closes connections that are
+    currently checked out by other request threads.  This is acceptable here
+    because ``reset_pool()`` is only invoked from ``get_db()`` after a
+    connection attempt has already failed (OperationalError/InterfaceError):
+    with the DB unreachable, every in-flight request using this pool is failing
+    anyway, so tearing the pool down cannot make a healthy request worse.
+    ``reset_pool()`` holds ``_db_pool_lock`` while closing only the *old* pool
+    object; ``close_db()`` never waits on that lock (it reads a plain reference),
+    so no deadlock is possible between the two.
+    """
     global _db_pool
     with _db_pool_lock:
         if _db_pool is not None:
@@ -94,6 +106,10 @@ def close_db(e: BaseException | None = None) -> None:
             if not db.closed:
                 with suppress(Exception):
                     db.rollback()
+            # D.7: reading the module-global reference without _db_pool_lock is
+            # an atomic reference read in CPython.  If the pool was replaced /
+            # reset meanwhile, putconn() below raises and we fall back to a
+            # direct db.close() — the request still releases its connection.
             pool = _db_pool
             if pool is not None:
                 try:

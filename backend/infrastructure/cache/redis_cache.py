@@ -132,6 +132,38 @@ class RedisCache:
         for k in keys_to_delete:
             self._in_memory.pop(k, None)
 
+    def delete(self, key: str) -> None:
+        """Usuwa klucz z cache (Redis lub in-memory)."""
+        if self.redis:
+            try:
+                self.redis.delete(key)
+                return
+            except redis.ConnectionError:
+                pass
+        self._in_memory.pop(key, None)
+
+    def increment(self, key: str, ttl_seconds: int = 900) -> int:
+        """Atomowy licznik z TTL (np. nieudane próby logowania).
+
+        Zwraca nową wartość. W Redis operacja jest atomowa (INCR + EXPIRE
+        przy pierwszym trafieniu); w trybie in-memory wystarcza na
+        pojedynczy proces (Flask dev / jeden worker) — przy wielu workerach
+        wymagany jest Redis (jest to wymuszane w produkcji).
+        """
+        if self.redis:
+            try:
+                new_value = cast(int, self.redis.incr(key))
+                if new_value == 1:
+                    self.redis.expire(key, ttl_seconds)
+                return int(new_value)
+            except redis.ConnectionError:
+                pass
+        entry = self._in_memory.get(key)
+        current = entry["value"] if entry and entry["expires_at"] > time.monotonic() else 0
+        new_value = int(current) + 1
+        self.set(key, new_value, ttl_seconds)
+        return new_value
+
     def invalidate_prefix(self, prefix: str) -> None:
         """Inwaliduje klucze po prefiksie (legacy)."""
         if self.redis:

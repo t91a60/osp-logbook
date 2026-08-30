@@ -19,6 +19,15 @@ class Config:
     # Default cache age for static files: 1 year (in seconds)
     SEND_FILE_MAX_AGE_DEFAULT: int = 31536000
 
+    # ── Login hardening (B.7) ─────────────────────────────────────────────
+    # Lockout: po N nieudanych próbach logowania konto jest blokowane na
+    # LOGIN_LOCKOUT_SECONDS. Licznik żyje w cache (Redis w prod, in-memory lokalnie).
+    LOGIN_MAX_FAILED_ATTEMPTS: int = int(os.environ.get("LOGIN_MAX_FAILED_ATTEMPTS", "5"))
+    LOGIN_LOCKOUT_SECONDS: int = int(os.environ.get("LOGIN_LOCKOUT_SECONDS", "900"))
+
+    # ── MFA / TOTP (B.8) ──────────────────────────────────────────────────
+    TOTP_ISSUER: str = os.environ.get("TOTP_ISSUER", "OSP Logbook")
+
     if USE_HTTPS:
         PREFERRED_URL_SCHEME: str = "https"
 

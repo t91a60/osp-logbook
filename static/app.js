@@ -29,27 +29,37 @@ function _toastIcon(type) {
 }
 
 // Toast System
+var _toastQueue = [];
+var _toastActive = 0;
+var _TOAST_MAX_VISIBLE = 3;
+var _TOAST_DISMISS_MS = 220;
+
 function showToast(message, type, duration) {
   if (duration === undefined) duration = type === "error" ? 3800 : 2600;
+  _toastQueue.push({ message: message, type: type || "info", duration: duration });
+  _drainToastQueue();
+}
+
+function _drainToastQueue() {
   var container = document.getElementById("toastContainer");
   if (!container) return;
+  while (_toastActive < _TOAST_MAX_VISIBLE && _toastQueue.length > 0) {
+    var item = _toastQueue.shift();
+    _showToastItem(container, item.message, item.type, item.duration);
+  }
+}
 
+function _showToastItem(container, message, type, duration) {
+  _toastActive += 1;
   var toast = document.createElement("div");
-  toast.className = "toast " + (type || "info");
+  toast.className = "toast " + type;
   toast.setAttribute("role", "alert");
   toast.innerHTML =
-    '<span class="toast-icon">' + _toastIcon(type || "info") + '</span>' +
+    '<span class="toast-icon">' + _toastIcon(type) + '</span>' +
     '<span class="toast-message">' + String(message || "") + '</span>' +
     '<div class="toast-progress"></div>';
 
   container.appendChild(toast);
-
-  if (container.children.length > 3) {
-    container.children[0].classList.add("dismiss");
-    setTimeout(function () {
-      if (container.children[0] && container.children[0].parentElement) container.children[0].remove();
-    }, 220);
-  }
 
   var progress = toast.querySelector(".toast-progress");
   if (progress && duration) {
@@ -76,10 +86,7 @@ function showToast(message, type, duration) {
 
   toast.addEventListener("touchend", function () {
     if (deltaY < -36) {
-      toast.classList.add("dismiss");
-      setTimeout(function () {
-        if (toast.parentElement) toast.remove();
-      }, 220);
+      _removeToast(toast);
       return;
     }
     toast.style.transform = "";
@@ -88,12 +95,20 @@ function showToast(message, type, duration) {
 
   if (duration) {
     setTimeout(function () {
-      toast.classList.add("dismiss");
-      setTimeout(function () {
-        if (toast.parentElement) toast.remove();
-      }, 220);
+      _removeToast(toast);
     }, duration);
   }
+}
+
+function _removeToast(toast) {
+  if (toast.__dismissing) return;
+  toast.__dismissing = true;
+  toast.classList.add("dismiss");
+  setTimeout(function () {
+    if (toast.parentElement) toast.parentElement.removeChild(toast);
+    _toastActive = Math.max(0, _toastActive - 1);
+    _drainToastQueue();
+  }, _TOAST_DISMISS_MS);
 }
 
 function _setButtonLoading(btn) {
@@ -324,7 +339,7 @@ function calculateKm() {
 }
 
 function _skeletonLine() {
-  return '<span class="skeleton skeleton-line" style="display:block;height:12px;"></span>';
+  return '<span class="skeleton skeleton-line"></span>';
 }
 
 // Last-km hint

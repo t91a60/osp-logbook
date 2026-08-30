@@ -209,10 +209,10 @@ Drugi pass ujawnił **28 nowych problemów** (16 backend, 12 frontend/SW), z cze
 | L-2 | LOW | NEW | `db.py:71` | Retry łapie tylko `OperationalError`/`InterfaceError` |
 | L-3 | LOW | NEW | `app.js:283` | Odo hint nie pokazuje gdy start=0 |
 | L-4 | LOW | NEW | `app.js:604-613` | Corrupted localStorage nie jest czyszczony |
-| L-5 | LOW | NEW | `app.js:872` | `loadEquipment` nie istnieje — ReferenceError |
+| L-5 | LOW | FIXED 2026-08-30 | `app.js:872` | `loadEquipment` nie istnieje — ReferenceError (usunięte wywołanie; funkcja zdefiniowana w `trips.html:426` i używana wyłącznie tam) |
 | L-6 | LOW | NEW | `app.js:256` | Auto-save na `change` — missed keystroke-only changes |
-| L-7 | LOW | NEW | `sw.js:47` | Fallback dla CSS/JS zwraca manifest.json |
-| L-8 | LOW | NEW | `sw.js:65` | Navigation fallback może zwrócić undefined |
+| L-7 | LOW | FIXED 2026-08-30 | `sw.js:47` | Fallback dla CSS/JS zwraca manifest.json (teraz `offlineAssetFallback` wg typu + match kopii bez `?v=`) |
+| L-8 | LOW | FIXED 2026-08-30 | `sw.js:65` | Navigation fallback może zwrócić undefined (fallback do `/static/offline.html`, precache) |
 | L-9 | LOW | NEW | `auth.py:67-74` | Brak regeneracji session ID (session fixation) |
 | L-10 | LOW | NEW | `auth.py:17-20` | Brak per-account lockout |
 | L-11 | LOW | NEW | `maintenance.py:345` | `create_next()` zwraca oryginalny wiersz |
@@ -254,7 +254,7 @@ Drugi pass ujawnił **28 nowych problemów** (16 backend, 12 frontend/SW), z cze
 | U-3 | MEDIUM | Offline queue traci dane przy wygaśnięciu sesji |
 | U-4 | MEDIUM | Multi-tab queue corruption |
 | U-5 | LOW | Odo hint nie pokazuje gdy start=0 |
-| U-6 | LOW | Toast stacking race |
+| U-6 | LOW | FIXED 2026-08-30 | Toast stacking race (kolejka `_toastQueue`, maks. 3 widoczne, brak podwójnego usuwania) |
 | U-7 | LOW | Auto-save nie łapie keystroke-only changes |
 
 ---
@@ -264,8 +264,8 @@ Drugi pass ujawnił **28 nowych problemów** (16 backend, 12 frontend/SW), z cze
 | # | Priorytet | Opis |
 |---|-----------|------|
 | A-1 | LOW | `user-scalable=no` usunięte (NAPRAWIONE w poprzednim audycie) |
-| A-2 | LOW | Brak skip-to-content link |
-| A-3 | LOW | Focus states mogłyby być wyraźniejsze |
+| A-2 | LOW | FIXED 2026-08-30 | Brak skip-to-content link (dodany w `base.html`/`base_mobile.html` + style `.skip-link`) |
+| A-3 | LOW | FIXED 2026-08-30 | Focus states mogłyby być wyraźniejsze (dodany globalny `:focus-visible`) |
 
 ---
 
@@ -273,9 +273,9 @@ Drugi pass ujawnił **28 nowych problemów** (16 backend, 12 frontend/SW), z cze
 
 | # | Priorytet | Opis |
 |---|-----------|------|
-| P-1 | MEDIUM | `flushQueue` w SW nie awaituje client notification |
-| P-2 | LOW | Static asset cache-first nie aktualizuje po deployu |
-| P-3 | LOW | Auto-refresh starej karty może dostać nowy HTML z starym JS |
+| P-1 | MEDIUM | FIXED 2026-08-30 | `flushQueue` w SW nie awaituje client notification (`await notifyClients(...)`) |
+| P-2 | LOW | FIXED 2026-08-30 | Static asset cache-first nie aktualizuje po deployu (cache-busting: `asset_url`/`sw_url` + `CACHE_NAME` z mtimes assetów) |
+| P-3 | LOW | FIXED 2026-08-30 | Auto-refresh starej karty może dostać nowy HTML z starym JS (wersjonowane assety + rotacja cache name) |
 
 ---
 

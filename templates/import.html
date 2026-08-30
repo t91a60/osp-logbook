@@ -10,7 +10,7 @@
 
   <div class="card mt-16">
     <div class="card-title">Importuj tankowania z pliku CSV</div>
-    <p class="text-muted" style="margin-bottom:1rem;">
+    <p class="text-muted mb-1">
       Format: <code>date,vehicle_id,liters,cost,driver,notes</code><br>
       Przykład: <code>2026-01-15,1,45.5,280.00,Jan Kowalski,Diesel</code>
     </p>
@@ -26,7 +26,7 @@
       </button>
     </form>
 
-    <div id="importResult" class="hidden" style="margin-top:1rem;"></div>
+    <div id="importResult" class="hidden mt-1"></div>
   </div>
 
   <script nonce="{{ csp_nonce() }}">
@@ -56,10 +56,10 @@
         var result = document.getElementById('importResult');
         result.classList.remove('hidden');
         if (data.success) {
-          result.innerHTML = '<div class="card" style="border-color:var(--success);">' +
+          result.innerHTML = '<div class="card card-ok">' +
             '<strong>✓ ' + data.message + '</strong></div>';
         } else {
-          result.innerHTML = '<div class="card" style="border-color:var(--danger);">' +
+          result.innerHTML = '<div class="card card-err">' +
             '<strong>✗ ' + (data.message || 'Błąd importu') + '</strong></div>';
         }
         btn.disabled = false;
