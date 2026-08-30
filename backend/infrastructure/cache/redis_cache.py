@@ -35,6 +35,14 @@ class RedisCache:
         self._in_memory: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._MAX_SIZE: int = 1024
 
+    @property
+    def _cache(self) -> OrderedDict[str, dict[str, Any]]:
+        return self._in_memory
+
+    @_cache.setter
+    def _cache(self, value: OrderedDict[str, dict[str, Any]]) -> None:
+        self._in_memory = value
+
         if self.url:
             try:
                 self.redis = redis.from_url(self.url, decode_responses=True)
@@ -43,6 +51,14 @@ class RedisCache:
             except redis.ConnectionError:
                 logger.warning("Brak połączenia z Redis, używam in-memory cache.")
                 self.redis = None
+
+    def has(self, key: str) -> bool:
+        if self.redis is not None:
+            try:
+                return bool(self.redis.exists(key))
+            except redis.ConnectionError:
+                pass
+        return key in self._in_memory
 
     def get(self, key: str) -> Any:
         if self.redis:
@@ -184,6 +200,9 @@ class RedisCache:
                 pass
 
         # In-memory fallback
-        keys_to_delete = [k for k in self._in_memory if k.startswith(prefix)]
+        keys_to_delete = [k for k in list(self._in_memory.keys()) if k.startswith(prefix)]
         for k in keys_to_delete:
             self._in_memory.pop(k, None)
+
+    def clear(self) -> None:
+        self._in_memory.clear()
