@@ -353,3 +353,44 @@ Drugi pass ujawnił **28 nowych problemów** (16 backend, 12 frontend/SW), z cze
 8. **Add autom przypomnienia serwisowe** — HIGH VALUE, medium effort
 9. **Dashboard "szybki dostęp"** — HIGH VALUE, medium effort
 10. **Eksport do PDF** — HIGH VALUE, higher effort
+
+---
+
+## Weryfikacja stanu dokumentu (2026-08-30)
+
+Wszystkie findings powyżej mają status "NEW" w oryginalnym zapisie z 2026-08-12. Poniższe mapowanie odzwierciedla stan kodu i planu (`PLAN_DOMKNIECIE_KODU.md`, sekcje F1–F3) na dzień weryfikacji. Kod domknięto w commitach `780ac66`, `a8a8c1e`, `bfcb203` (+ merge `7c43ca9`).
+
+### CRITICAL / HIGH — zamknięte (FIXED)
+
+| # | Priorytet | Zamknięte przez | Uwagi |
+|---|-----------|----------------|-------|
+| CRITICAL-1 | CRITICAL | B.1 | `admin_required` czyta `is_admin` z bazy przy każdym żądaniu — demotion działa natychmiast |
+| CRITICAL-2 | CRITICAL | D.1 | `complete()` atomowe + `rowcount==0 → None`, brak fałszywego sukcesu po `delete()` |
+| CRITICAL-3 | CRITICAL | D.2 / P.1 | `ActiveTrip.clear()` w catch — optimistic UI po odrzuceniu jest cofane |
+| CRITICAL-4 | CRITICAL | B.3 | Regeneracja sesji + rotacja CSRF po zalogowaniu |
+| HIGH-1 | HIGH | D.7 | `reset_pool()` zamyka także wypożyczone conns; wywoływany tylko przy awarii |
+| HIGH-2 | HIGH | D.1 | `complete()` idempotentny (podwójny complete → None) |
+| HIGH-3 | HIGH | D.5 | `create_next()` zwraca NOWY wiersz (`RETURNING *`); uprawnienia na wierszu źródłowym |
+| HIGH-4 | HIGH | B.13 | `AuditService` — szeroki `except Exception` + rollback, nie crashuje operacji głównej |
+| HIGH-5 | HIGH | B.5 | Offline queue: 401/403 nie kasuje wpisu, notyfikacja użytkownika, świeży token przed flush |
+| HIGH-6 | HIGH | B.6 | Web Locks (`navigator.locks.request`) — atomowy read-modify-write kolejki |
+| HIGH-7 | HIGH | B.2 | Dummy hash dla nieistniejącego użytkownika — brak enumeracji przez timing |
+| HIGH-8 | HIGH | B.12 (decyzja) | Wspólny pool dla auditu — decyzja udokumentowana w module; ryzyko akceptowane |
+
+### Tabele S / D / U / R / M / L — status
+
+- **S-1→B.1, S-2→B.3, S-3→B.2, S-4→B.4, S-5→B.9, S-6→B.10** — FIXED.
+- **D-1→D.1, D-2→D.3, D-3→D.5, D-4→D.4, D-5→D.8** — FIXED.
+- **U-1→D.2, U-2→P.3, U-3→B.5, U-4→B.6, U-5→D.6, U-6→P.8** — FIXED.
+- **R-1→D.7, R-2→D.7, R-3→D.7, R-4→D.7** — FIXED.
+- **M-1→D.7, M-2→D.7, M-3→D.4, M-4→D.3, M-5→D.1, M-6→B.4, M-7→B.9, M-8→P.3, M-9→P.2, M-10→D.6** — FIXED.
+- **L-1→D.7, L-3→D.6, L-5 (FIXED), L-7→P.4, L-8→P.5, L-9→B.3, L-10→B.7, L-11→D.5** — FIXED.
+
+### Pozostałe otwarte (LOW, nie blokują publikacji — do backlogu P4)
+
+| # | Priorytet | Zagadnienie | Plan |
+|---|-----------|-------------|------|
+| L-2 | LOW | `db.py` retry łapie wyłącznie `OperationalError`/`InterfaceError` | do rozszerzenia |
+| L-4 | LOW | Uszkodzony `localStorage` nie jest czyszczony | do rozszerzenia |
+| L-6 (= U-7) | LOW | Auto-save na `change` — nie łapie keystroke-only | do przemyślenia (samodzielny zapis button) |
+| L-12 | LOW | `conn.commit()` wewnątrz cursor context (`maintenance.py:54`) | kosmetyka |

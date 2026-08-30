@@ -101,7 +101,7 @@ Priorytety wg `RED_TEAM_AUDIT.md` (High VALUE):
 
 Zamknięcie F1–F3 + potwierdzone:
 
-- [ ] Zero otwartych CRITICAL/HIGH z `RED_TEAM_AUDIT.md` (weryfikacja stanu dokumentu)
+- [x] Zero otwartych CRITICAL/HIGH z `RED_TEAM_AUDIT.md` (weryfikacja stanu dokumentu — sekcja „Weryfikacja stanu dokumentu (2026-08-30)")
 - [ ] `pyright` 0 błędów, `ruff` czyste, coverage ≥ 85% (CI)
 - [ ] Unit + route + integracyjne zielone w CI (Postgres/Redis)
 - [ ] Ręczny test offline na realnym urządzeniu (Android Chrome + Safari iOS)
