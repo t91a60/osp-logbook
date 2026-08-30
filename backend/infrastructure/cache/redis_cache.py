@@ -35,14 +35,6 @@ class RedisCache:
         self._in_memory: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._MAX_SIZE: int = 1024
 
-    @property
-    def _cache(self) -> OrderedDict[str, dict[str, Any]]:
-        return self._in_memory
-
-    @_cache.setter
-    def _cache(self, value: OrderedDict[str, dict[str, Any]]) -> None:
-        self._in_memory = value
-
         if self.url:
             try:
                 self.redis = redis.from_url(self.url, decode_responses=True)
