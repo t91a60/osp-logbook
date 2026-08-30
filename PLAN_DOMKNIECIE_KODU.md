@@ -34,7 +34,7 @@
 | F0.1 | `[DONE]` | Pokrycie `coverage > 85%` (wg AGENTS.md). Dodać krok pomiaru i próg do CI. | Raport pokrycia + próg w CI zielony |
 | F0.2 | `[DONE]` | CI unifikowany do venv (`.venv` tworzone w jobie, deps + ruff + pyright instalowane w venv) — pyright widzi `.venv` deterministycznie (brak spadku na środowisko domyślne). Lokalnie `python -m pyright` nadal 0 błędów. | Zielony krok pyright w CI (push na gałąź testową) |
 | F0.3 | `[DONE]` | Krok pyright dodany do CI (`.github/workflows/ci.yml`), lokalnie 0 błędów | — |
-| F0.4 | `[DONE]` | Notatka licencyjna: `NOTATKA_LICENCJA.md` — decyzja: kod Proprietary, brak pliku `LICENSE`, BOM zależności przy wydaniu, powiązanie z F6 | Notatka w repo (`NOTATKA_LICENCJA.md`) |
+| F0.4 | `[DONE]` | Notatka licencyjna: `NOTATKA_LICENCJA.md` — decyzja 2026-08-30: **MIT** (plik `LICENSE` MIT © Nikodem), `pyproject` `license = {text = "MIT"}`, BOM zależności przy wydaniu, RODO/DPA i umowa wdrożeniowa w F6 | Notatka w repo (`NOTATKA_LICENCJA.md`) |
 
 ## F1 — Bezpieczeństwo `[W TOKU]`
 
@@ -121,6 +121,7 @@ Zamknięcie F1–F3 + potwierdzone:
    - prawo do usunięcia danych a integralność audit trail (ktoś musi zdecydować, jak ubzpieczona),
    - kopia zapasowa, odzyskiwanie, procedura incydentu.
 2. **Licencja** — `LICENSE` MIT (© Nikodem) vs `pyproject` „Proprietary": decyzja modelowa.
+   - **ROZSTRZYGNIĘTE 2026-08-30: MIT.** `LICENSE` MIT + `pyproject` `{text = "MIT"}` + NOTATKA (F0.4) zaktualizowane.
    - MIT pozwala sprzedawać, ale i rozpowszechniać za darmo; przy sprzedaży „wdrożenie + utrzymanie + hosting" bez ingerencji w licencję — OK,
    - bezpieczniejsze komercyjnie: umowa licencyjna komercyjna (płatna licencja per-OSP) przy zachowaniu kodu MIT osobom trzecim? — zgodność z MIT trzeba zachować,
    - SLA/odpowiedzialność — MIT = brak gwarancji; w umowie wdrożeniowej jasno o czasie reakcji, backupach, zmianach.
