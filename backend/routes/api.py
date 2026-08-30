@@ -35,6 +35,12 @@ def register_routes(app: Flask) -> None:
 
     limiter = get_limiter()
 
+    @app.route("/api/openapi.json", endpoint="api_openapi")
+    def api_openapi() -> ResponseReturnValue:
+        from backend.openapi import build_openapi
+
+        return jsonify(build_openapi())
+
     # ── Read-only API: last odometer reading ──────────────────────────────
 
     @app.route("/api/vehicle/<int:vid>/last_km", endpoint="api_vehicle_last_km")
