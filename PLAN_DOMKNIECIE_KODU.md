@@ -102,8 +102,8 @@ Priorytety wg `RED_TEAM_AUDIT.md` (High VALUE):
 Zamknięcie F1–F3 + potwierdzone:
 
 - [x] Zero otwartych CRITICAL/HIGH z `RED_TEAM_AUDIT.md` (weryfikacja stanu dokumentu — sekcja „Weryfikacja stanu dokumentu (2026-08-30)")
-- [ ] `pyright` 0 błędów, `ruff` czyste, coverage ≥ 85% (CI)
-- [ ] Unit + route + integracyjne zielone w CI (Postgres/Redis)
+- [x] `pyright` 0 błędów, `ruff` czyste, coverage ≥ 85% (CI) — CI run `33325968884`: **coverage 86.65%**, pyright 0/0, ruff clean
+- [x] Unit + route + integracyjne zielone w CI (Postgres/Redis) — **550 passed, 0 failed** (PR #37); docker-build ✓
 - [ ] Ręczny test offline na realnym urządzeniu (Android Chrome + Safari iOS)
 - [ ] Ręczny scenariusz: demotion admina, podwójny complete, odrzucenie quick-trip, utrata sesji
 - [ ] Audyt bezpieczeństwa pass 3 bez nowych CRITICAL/HIGH
@@ -133,5 +133,5 @@ Zamknięcie F1–F3 + potwierdzone:
 
 ## Zestawienie otwartych pozycji (szybki dostęp)
 
-**Blokery sprzedaży:** ⌁ B.1–B.13 ✓, sekcja D (D.1–D.8 ✓). Do domknięcia: F4 (backlog produktowy), F6 (prawo/RODO) — poza kodem, osobna sesja.
-**Bez ryzyka dla sprzedaży (dopieszczenie):** P.4–P.10 ✓, F0.1–F0.4 ✓, F5 (Definition of Done — do weryfikacji ręcznej i zielonego próg coverage w CI).
+**Blokery sprzedaży:** ⌁ B.1–B.13 ✓, sekcja D (D.1–D.8 ✓), F6.2 (licencja MIT) ✓. Do domknięcia: F4 (backlog produktowy), F6.1/F6.3–F6.5 (RODO/DPA, umowa wdrożeniowa, SLA, kontakt SECURITY) — poza kodem, osobna sesja.
+**Bez ryzyka dla sprzedaży (dopieszczenie):** P.4–P.10 ✓, F0.1–F0.4 ✓, F5: CI zielony (550 testów, coverage 86.65%, ruff+pyright+docker build), OpenAPI `/api/openapi.json` + lista endpointów w README. Zostały testy MANUALNE (offline na urządzeniach, scenariusze) i weryfikacja deploy/backup (hosting + klik w Render).
