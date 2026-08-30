@@ -11,8 +11,10 @@ application layer (no Flask).  The route itself remains thin:
 import hashlib
 import os
 from datetime import date
+from typing import Any
 
-from flask import Flask, Response, current_app, make_response, render_template, request
+from flask import Flask, current_app, make_response, render_template, request
+from flask.typing import ResponseReturnValue
 
 # Application layer — imported lazily inside the view to support mocking in
 # tests that patch get_db / get_cursor directly on this module (legacy mocks
@@ -24,7 +26,7 @@ from backend.services.cache_service import get_or_set
 
 def register_routes(app: Flask) -> None:
     @app.route("/sw.js", endpoint="sw")
-    def sw() -> Response:
+    def sw() -> ResponseReturnValue:
         static_root = os.path.realpath(os.path.join(current_app.root_path, "static"))
         cache_assets = ["main.css", "mobile.css", "login.css", "app.js", "manifest.json"]
         version_seed = []
@@ -49,10 +51,10 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/", endpoint="dashboard")
     @login_required
-    def dashboard() -> Response:
+    def dashboard() -> ResponseReturnValue:
         # get_or_set caches the DashboardResult for 20 s.
         # The loader returns a plain dict for cache serialisation compatibility.
-        def _loader() -> dict[str, object]:
+        def _loader() -> dict[str, Any]:
             result = GetDashboardUseCase.execute()
             # Convert frozen dataclasses to dicts for cache-layer compatibility
             # (the cache stores arbitrary Python objects in-process, so this is
@@ -123,7 +125,7 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/search", endpoint="search")
     @login_required
-    def search() -> Response:
+    def search() -> ResponseReturnValue:
         query = request.args.get("q", "").strip()
         results: list[dict] = []
         if len(query) >= 2:
@@ -169,5 +171,5 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/import", endpoint="import_csv")
     @login_required
-    def import_csv_page() -> Response:
+    def import_csv_page() -> ResponseReturnValue:
         return render_template("import.html")

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Weryfikacja dwuetapowa – OSP Logbook{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="section-header">
+    <span class="section-title">Weryfikacja dwuetapowa (2FA)</span>
+  </div>
+
+  {% if enabled %}
+  <div class="info-card">
+    <div class="info-card-title">Konto chronione</div>
+    <div class="info-card-body">Logowanie wymaga teraz kodu z aplikacji uwierzytelniającej.</div>
+  </div>
+  {% else %}
+  <div class="info-card">
+    <div class="info-card-title">Konto bez 2FA</div>
+    <div class="info-card-body">Zeskanuj kod QR aplikacją uwierzytelniającą (np. Google Authenticator, Microsoft Authenticator, Aegis), a następnie wpisz bieżący kod, aby włączyć weryfikację.</div>
+  </div>
+  {% endif %}
+
+  <div class="form-section">
+    <div class="form-section-title">Konfiguracja urządzenia</div>
+    <div class="otp-config">
+      <img class="otp-qr" src="{{ qr_data_uri }}" alt="Kod QR dla aplikacji uwierzytelniającej" width="200" height="200">
+      <div class="otp-secret">Klucz: <code>{{ otp_secret }}</code></div>
+      <a class="otp-link" href="{{ otp_uri }}">Otwórz link otpauth w aplikacji uwierzytelniającej</a>
+    </div>
+
+    {% if not enabled %}
+    <form method="POST" action="{{ url_for('two_fa') }}" autocomplete="off">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="enable" />
+      <div class="form-grid full">
+        <div class="form-field">
+          <label class="form-label">Kod weryfikacyjny *</label>
+          <input type="text" name="twofa_code" class="form-input" placeholder="6 cyfr" inputmode="numeric" required />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Włącz 2FA</button>
+    </form>
+    {% else %}
+    <form method="POST" action="{{ url_for('two_fa') }}" autocomplete="off">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="disable" />
+      <div class="form-grid full">
+        <div class="form-field">
+          <label class="form-label">Hasło (potwierdzenie) *</label>
+          <input type="password" name="password" class="form-input" autocomplete="current-password" required />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-secondary">Wyłącz 2FA</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="info-card">
+    <div class="info-card-body">Jeśli zgubisz telefon, administrator może zresetować 2FA w „Zarządzaniu użytkownikami”.</div>
+  </div>
+</div>
+{% endblock %}

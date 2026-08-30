@@ -4,7 +4,6 @@ from datetime import date
 
 from flask import (
     Flask,
-    Response,
     abort,
     flash,
     redirect,
@@ -13,6 +12,7 @@ from flask import (
     session,
     url_for,
 )
+from flask.typing import ResponseReturnValue
 from psycopg2 import IntegrityError
 
 from backend.application import (
@@ -38,7 +38,7 @@ from backend.services.cache_service import get_vehicles_cached
 def register_routes(app: Flask) -> None:
     @app.route("/serwis", methods=["GET", "POST"], endpoint="maintenance")
     @login_required
-    def maintenance() -> Response:
+    def maintenance() -> ResponseReturnValue:
         vehicles = get_vehicles_cached()
 
         if request.method == "POST":
@@ -115,7 +115,7 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/serwis/<int:eid>/edytuj", methods=["GET", "POST"], endpoint="maintenance_edit")
     @login_required
-    def maintenance_edit(eid: int) -> Response:
+    def maintenance_edit(eid: int) -> ResponseReturnValue:
         entry = GetMaintenanceByIdUseCase.execute(eid)
         if not entry:
             flash("Nie znaleziono wpisu serwisowego.", "error")
@@ -164,7 +164,7 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/serwis/<int:eid>/complete", methods=["POST"], endpoint="complete_maintenance")
     @login_required
-    def complete_maintenance_view(eid: int) -> Response:
+    def complete_maintenance_view(eid: int) -> ResponseReturnValue:
         cmd = CompleteMaintenanceCommand(
             entry_id=eid,
             requester=session["username"],
@@ -174,14 +174,16 @@ def register_routes(app: Flask) -> None:
             CompleteMaintenanceUseCase.execute(cmd)
             flash("Oznaczono jako wykonane.", "success")
         except NotFoundError:
-            flash("Nie znaleziono wpisu serwisowego.", "error")
+            # complete() returns None when the entry was deleted or already
+            # completed — no audit is written for that non-change (D.2)
+            flash("Wpis został usunięty lub już ukończony.", "error")
         except ForbiddenError:
             abort(403)
         return redirect(url_for("maintenance"))
 
     @app.route("/serwis/<int:eid>/next", methods=["POST"], endpoint="create_next_maintenance")
     @login_required
-    def create_next_maintenance_view(eid: int) -> Response:
+    def create_next_maintenance_view(eid: int) -> ResponseReturnValue:
         cmd = CreateNextMaintenanceCommand(
             entry_id=eid,
             added_by=session["username"],
@@ -199,7 +201,7 @@ def register_routes(app: Flask) -> None:
 
     @app.route("/serwis/<int:eid>/usun", methods=["POST"], endpoint="maintenance_delete")
     @login_required
-    def maintenance_delete(eid: int) -> Response:
+    def maintenance_delete(eid: int) -> ResponseReturnValue:
         cmd = DeleteMaintenanceCommand(
             entry_id=eid,
             requester=session["username"],

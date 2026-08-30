@@ -292,6 +292,25 @@ class TestMaintenanceMutationRoutes:
         assert response.status_code == 302
 
     @patch("backend.routes.maintenance.CompleteMaintenanceUseCase.execute")
+    def test_complete_removed_or_done_entry_flashes_friendly_message(
+        self, mock_complete, authenticated_client
+    ):
+        """complete() → None (deleted or already completed) flashes the D.2 message."""
+        mock_complete.side_effect = NotFoundError(
+            "Wpis serwisowy nie istnieje lub został już ukończony."
+        )
+
+        response = authenticated_client.post(
+            "/serwis/1/complete",
+            data={"_csrf_token": _csrf(authenticated_client)},
+        )
+
+        assert response.status_code == 302
+        with authenticated_client.session_transaction() as sess:
+            flashes = sess.get("_flashes", [])
+        assert ("error", "Wpis został usunięty lub już ukończony.") in flashes
+
+    @patch("backend.routes.maintenance.CompleteMaintenanceUseCase.execute")
     def test_complete_forbidden_returns_403(self, mock_complete, authenticated_client):
         mock_complete.side_effect = ForbiddenError("forbidden")
 

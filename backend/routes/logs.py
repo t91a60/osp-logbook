@@ -21,7 +21,8 @@ def logs_list() -> str:
     cur = get_cursor(conn)
     try:
         cur.execute("SELECT COUNT(*) AS count FROM audit_log")
-        total = cur.fetchone()["count"]
+        total_row = cur.fetchone()
+        total: int = total_row["count"] if total_row else 0
         total_pages = max(1, (total + page_size - 1) // page_size)
         page = min(page, total_pages)
         offset = (page - 1) * page_size

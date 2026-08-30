@@ -11,6 +11,15 @@ class TestValidationHelpers:
         assert status == 400
         assert response.get_json()["success"] is False
 
+    def test_openapi_document_is_served(self, client):
+        response = client.get("/api/openapi.json")
+        assert response.status_code == 200
+        payload = response.get_json()
+        assert payload["openapi"].startswith("3.")
+        assert payload["info"]["license"]["name"] == "MIT"
+        assert "/api/trips" in payload["paths"]
+        assert "/health" in payload["paths"]
+
     def test_parse_trip_equipment_form_valid(self):
         from backend.helpers import parse_trip_equipment_form
 

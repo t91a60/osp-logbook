@@ -58,20 +58,17 @@ def cached(
             bound_args.apply_defaults()
             call_args = bound_args.arguments
 
-            # Jeśli użytkownik podał key_prefix - formatujemy. Inaczej auto.
             if key_prefix:
                 formatted_prefix = key_prefix.format(**call_args)
             else:
                 formatted_prefix = f"{func.__module__}.{func.__qualname__}"
 
-            # Budowanie pełnego klucza z wartości argumentów
             key_parts = [formatted_prefix]
             for k, v in call_args.items():
                 if k not in ("self", "cls", "cur"):
                     key_parts.append(f"{k}={v}")
             cache_key = ":".join(key_parts)
 
-            # Formatowanie tagów z wartości argumentów (np. report:{vid} -> report:1)
             formatted_tags = []
             if tags:
                 for tag in tags:
@@ -89,11 +86,11 @@ def cached(
     return decorator
 
 
-def get_vehicles_cached() -> list[dict]:
+def get_vehicles_cached() -> list[dict[str, Any]]:
     """Zwraca listę pojazdów, keszowaną na 300 s."""
     from backend.db import get_cursor, get_db
 
-    def _load() -> list[dict]:
+    def _load() -> list[dict[str, Any]]:
         conn = get_db()
         cur = get_cursor(conn)
         try:

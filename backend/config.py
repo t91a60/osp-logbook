@@ -6,6 +6,7 @@ class Config:
     SECRET_KEY: str | None = os.environ.get("SECRET_KEY")
     DATABASE_URL: str | None = os.environ.get("DATABASE_URL")
 
+    DEBUG: bool = False
     USE_HTTPS: bool = os.environ.get("OSP_USE_HTTPS", "0") == "1"
     SESSION_COOKIE_NAME: str = os.environ.get("SESSION_COOKIE_NAME", "osp_logbook_session")
     SESSION_COOKIE_HTTPONLY: bool = True
@@ -17,6 +18,15 @@ class Config:
     TEMPLATES_AUTO_RELOAD: bool = True
     # Default cache age for static files: 1 year (in seconds)
     SEND_FILE_MAX_AGE_DEFAULT: int = 31536000
+
+    # ── Login hardening (B.7) ─────────────────────────────────────────────
+    # Lockout: po N nieudanych próbach logowania konto jest blokowane na
+    # LOGIN_LOCKOUT_SECONDS. Licznik żyje w cache (Redis w prod, in-memory lokalnie).
+    LOGIN_MAX_FAILED_ATTEMPTS: int = int(os.environ.get("LOGIN_MAX_FAILED_ATTEMPTS", "5"))
+    LOGIN_LOCKOUT_SECONDS: int = int(os.environ.get("LOGIN_LOCKOUT_SECONDS", "900"))
+
+    # ── MFA / TOTP (B.8) ──────────────────────────────────────────────────
+    TOTP_ISSUER: str = os.environ.get("TOTP_ISSUER", "OSP Logbook")
 
     if USE_HTTPS:
         PREFERRED_URL_SCHEME: str = "https"

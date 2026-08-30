@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from threading import Lock
+from typing import Any
 
 from backend.db import get_cursor, get_db
 from backend.domain.exceptions import ForbiddenError, NotFoundError
@@ -14,7 +15,7 @@ _vehicle_schema_lock = Lock()
 
 
 class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
-    def get_all(self) -> list[dict]:
+    def get_all(self) -> list[dict[str, Any]]:
         """All vehicles ordered by name."""
         conn = get_db()
         cur = get_cursor(conn)
@@ -27,6 +28,8 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
     def get_active(self, vehicle_id: str | int | None) -> dict | None:
         """Return vehicle row if it exists and is active, else None."""
         global _vehicles_has_active_column
+        if vehicle_id is None or vehicle_id == "":
+            return None
         try:
             vid = int(vehicle_id)
         except (TypeError, ValueError):
@@ -190,6 +193,7 @@ class VehicleRepository(BaseRepository, VehicleRepositoryProtocol):
                 "AND deleted_at IS NULL) AS count",
                 (vid, vid, vid),
             )
-            return cur.fetchone()["count"] > 0
+            row = cur.fetchone()
+            return row is not None and row["count"] > 0
         finally:
             cur.close()

@@ -2,8 +2,8 @@ import pathlib
 
 import psycopg2
 import pytest
-from testcontainers.community.postgres import PostgresContainer
-from testcontainers.community.redis import RedisContainer
+from testcontainers.postgres import PostgresContainer
+from testcontainers.redis import RedisContainer
 
 
 @pytest.fixture(scope="session")

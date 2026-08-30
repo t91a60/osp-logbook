@@ -59,7 +59,10 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                         time_end,
                     ),
                 )
-                trip_id = cur.fetchone()["id"]
+                trip_row = cur.fetchone()
+                if trip_row is None:
+                    raise RuntimeError("Nie udało się utworzyć wyjazdu.")
+                trip_id = trip_row["id"]
 
                 if equipment_used:
                     eq_rows: list[tuple] = []

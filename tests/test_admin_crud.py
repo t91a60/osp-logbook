@@ -197,9 +197,9 @@ class TestAdminUserManagement:
 
         # Target user is admin, but it's not the current user (uid=2)
         def fetchone_side_effect():
-            return fetchone_side_effect.results.pop(0)
+            return fetchone_side_effect.results.pop(0)  # type: ignore
 
-        fetchone_side_effect.results = [
+        fetchone_side_effect.results = [  # type: ignore
             {"id": 2, "username": "otheradmin", "is_admin": True},
             {"count": 0},  # No remaining admins
         ]

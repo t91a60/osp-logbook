@@ -9,6 +9,7 @@ GetTripsUseCase:
   - Thin delegation to TripRepository.get_page — verified via mock.
 """
 
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -26,8 +27,8 @@ from backend.domain.exceptions import ValidationError
 # ---------------------------------------------------------------------------
 
 
-def _valid_cmd(**overrides) -> AddTripCommand:
-    defaults = dict(
+def _valid_cmd(**overrides: Any) -> AddTripCommand:
+    defaults: dict[str, Any] = dict(
         vehicle_id="1",
         date_val="2026-05-12",
         driver="Jan Kowalski",

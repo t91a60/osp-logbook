@@ -111,10 +111,17 @@ class DashboardRepository(BaseRepository, DashboardRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    def _run_with_cursor(self, provided_cur: Any | None, func: Callable[[Any], Any]) -> Any:
+    def _run_with_cursor(
+        self,
+        provided_cur: Any | None,
+        func: Callable[[Any], Any],
+        *,
+        get_db_fn: Callable[[], Any] | None = None,
+        get_cursor_fn: Callable[[Any], Any] | None = None,
+    ) -> Any:
         return super()._run_with_cursor(
             provided_cur,
             func,
-            get_db_fn=get_db,
-            get_cursor_fn=get_cursor,
+            get_db_fn=get_db_fn if get_db_fn is not None else get_db,
+            get_cursor_fn=get_cursor_fn if get_cursor_fn is not None else get_cursor,
         )

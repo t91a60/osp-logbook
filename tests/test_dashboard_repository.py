@@ -9,7 +9,9 @@ class TestDashboardRepository:
         cur = MagicMock()
         cur.fetchall.return_value = [{"id": 1, "name": "GBA"}]
 
-        result = repo.get_vehicle_cards.__wrapped__(repo, cur=cur)
+        result = repo.get_vehicle_cards.__wrapped__(  # type: ignore
+            repo, cur=cur
+        )
 
         assert result == [{"id": 1, "name": "GBA"}]
         cur.execute.assert_called_once()
@@ -24,7 +26,9 @@ class TestDashboardRepository:
         cur.fetchall.return_value = [{"id": 11}]
         mock_get_cursor.return_value = cur
 
-        result = repo.get_recent_trips.__wrapped__(repo, limit=2, cur=None)
+        result = repo.get_recent_trips.__wrapped__(  # type: ignore
+            repo, limit=2, cur=None
+        )
 
         assert result == [{"id": 11}]
         assert "t.deleted_at IS NULL" in cur.execute.call_args.args[0]
@@ -36,7 +40,9 @@ class TestDashboardRepository:
         cur = MagicMock()
         cur.fetchall.return_value = [{"id": 21}]
 
-        result = repo.get_recent_fuel.__wrapped__(repo, limit=4, cur=cur)
+        result = repo.get_recent_fuel.__wrapped__(  # type: ignore
+            repo, limit=4, cur=cur
+        )
 
         assert result == [{"id": 21}]
         assert "f.deleted_at IS NULL" in cur.execute.call_args.args[0]
@@ -51,7 +57,9 @@ class TestDashboardRepository:
             "maint_count": None,
         }
 
-        result = repo.get_aggregate_stats.__wrapped__(repo, cur=cur)
+        result = repo.get_aggregate_stats.__wrapped__(  # type: ignore
+            repo, cur=cur
+        )
 
         assert result == {"trips": 0, "fuel": 3, "maintenance": 0}
         assert "deleted_at IS NULL" in cur.execute.call_args.args[0]

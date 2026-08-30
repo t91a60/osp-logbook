@@ -5,7 +5,7 @@ import os
 import time
 from collections import OrderedDict
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import redis
 
@@ -15,12 +15,12 @@ MISSING = object()  # sentinel for cache misses
 
 
 class CustomJSONEncoder(json.JSONEncoder):
-    def default(self, obj: Any) -> Any:
-        if isinstance(obj, (datetime.date, datetime.datetime)):
-            return obj.isoformat()
-        if isinstance(obj, Decimal):
-            return float(obj)
-        return super().default(obj)
+    def default(self, o: Any) -> Any:
+        if isinstance(o, (datetime.date, datetime.datetime)):
+            return o.isoformat()
+        if isinstance(o, Decimal):
+            return float(o)
+        return super().default(o)
 
 
 class RedisCache:
@@ -33,7 +33,7 @@ class RedisCache:
         self.url = url or os.environ.get("REDIS_URL")
         self.redis: redis.Redis | None = None
         self._in_memory: OrderedDict[str, dict[str, Any]] = OrderedDict()
-        self._MAX_SIZE = 1024
+        self._MAX_SIZE: int = 1024
 
         if self.url:
             try:
@@ -44,10 +44,18 @@ class RedisCache:
                 logger.warning("Brak połączenia z Redis, używam in-memory cache.")
                 self.redis = None
 
+    def has(self, key: str) -> bool:
+        if self.redis is not None:
+            try:
+                return bool(self.redis.exists(key))
+            except redis.ConnectionError:
+                pass
+        return key in self._in_memory
+
     def get(self, key: str) -> Any:
         if self.redis:
             try:
-                val = self.redis.get(key)
+                val = cast(str | None, self.redis.get(key))
                 return json.loads(val) if val else MISSING
             except redis.ConnectionError:
                 pass
@@ -65,6 +73,7 @@ class RedisCache:
         return MISSING
 
     def set(self, key: str, value: Any, ttl_seconds: int, tags: list[str] | None = None) -> None:
+        ttl_seconds = max(1, int(ttl_seconds))
         tags = tags or []
         if self.redis:
             try:
@@ -91,7 +100,7 @@ class RedisCache:
 
         self._in_memory[key] = {
             "value": val_to_store,
-            "expires_at": time.monotonic() + max(1, ttl_seconds),
+            "expires_at": time.monotonic() + ttl_seconds,
             "tags": tags,
         }
         self._in_memory.move_to_end(key)
@@ -110,7 +119,7 @@ class RedisCache:
 
                 for tag in tags:
                     tag_key = f"tag:{tag}"
-                    keys = self.redis.smembers(tag_key)
+                    keys: set[str] = cast(set, self.redis.smembers(tag_key))
                     if keys:
                         keys_to_delete.update(keys)
                     pipe.delete(tag_key)
@@ -132,22 +141,61 @@ class RedisCache:
         for k in keys_to_delete:
             self._in_memory.pop(k, None)
 
+    def delete(self, key: str) -> None:
+        """Usuwa klucz z cache (Redis lub in-memory)."""
+        if self.redis:
+            try:
+                self.redis.delete(key)
+                return
+            except redis.ConnectionError:
+                pass
+        self._in_memory.pop(key, None)
+
+    def increment(self, key: str, ttl_seconds: int = 900) -> int:
+        """Atomowy licznik z TTL (np. nieudane próby logowania).
+
+        Zwraca nową wartość. W Redis operacja jest atomowa (INCR + EXPIRE
+        przy pierwszym trafieniu); w trybie in-memory wystarcza na
+        pojedynczy proces (Flask dev / jeden worker) — przy wielu workerach
+        wymagany jest Redis (jest to wymuszane w produkcji).
+        """
+        if self.redis:
+            try:
+                new_value = cast(int, self.redis.incr(key))
+                if new_value == 1:
+                    self.redis.expire(key, ttl_seconds)
+                return int(new_value)
+            except redis.ConnectionError:
+                pass
+        entry = self._in_memory.get(key)
+        current = entry["value"] if entry and entry["expires_at"] > time.monotonic() else 0
+        new_value = int(current) + 1
+        self.set(key, new_value, ttl_seconds)
+        return new_value
+
     def invalidate_prefix(self, prefix: str) -> None:
         """Inwaliduje klucze po prefiksie (legacy)."""
         if self.redis:
             try:
                 cursor = 0
                 while True:
-                    cursor, keys = self.redis.scan(cursor=cursor, match=f"{prefix}*", count=100)
+                    new_cursor, keys = cast(
+                        tuple[int, list],
+                        self.redis.scan(cursor=cursor, match=f"{prefix}*", count=100),
+                    )
                     if keys:
                         self.redis.delete(*keys)
-                    if cursor == 0:
+                    if new_cursor == 0:
                         break
+                    cursor = new_cursor
                 return
             except redis.ConnectionError:
                 pass
 
         # In-memory fallback
-        keys_to_delete = [k for k in self._in_memory if k.startswith(prefix)]
+        keys_to_delete = [k for k in list(self._in_memory.keys()) if k.startswith(prefix)]
         for k in keys_to_delete:
             self._in_memory.pop(k, None)
+
+    def clear(self) -> None:
+        self._in_memory.clear()

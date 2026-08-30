@@ -184,11 +184,11 @@ class TestMaintenanceRepositoryComplete:
         mock_get_db.return_value = mock_conn
         mock_cur = MagicMock()
         mock_get_cursor.return_value = mock_cur
-        mock_cur.fetchone.return_value = {"id": 1, "added_by": "testuser"}
+        mock_cur.fetchone.return_value = {"id": 1, "added_by": "testuser", "status": "pending"}
 
         row = repo.complete(1)
 
-        assert row == {"id": 1, "added_by": "testuser"}
+        assert row == {"id": 1, "added_by": "testuser", "status": "pending"}
         assert "deleted_at IS NULL" in mock_cur.execute.call_args_list[0].args[0]
         assert "deleted_at IS NULL" in mock_cur.execute.call_args_list[1].args[0]
         mock_conn.commit.assert_called_once()
@@ -216,7 +216,7 @@ class TestMaintenanceRepositoryComplete:
         mock_get_db.return_value = mock_conn
         mock_cur = MagicMock()
         mock_get_cursor.return_value = mock_cur
-        mock_cur.fetchone.return_value = {"id": 1, "added_by": "testuser"}
+        mock_cur.fetchone.return_value = {"id": 1, "added_by": "testuser", "status": "pending"}
         mock_cur.execute.side_effect = [None, RuntimeError("db error")]
 
         with pytest.raises(RuntimeError):
@@ -228,13 +228,15 @@ class TestMaintenanceRepositoryComplete:
 class TestMaintenanceRepositoryCreateNext:
     @patch("backend.infrastructure.repositories.maintenance.get_cursor")
     @patch("backend.infrastructure.repositories.maintenance.get_db")
-    def test_create_next_returns_original_row(self, mock_get_db, mock_get_cursor):
+    def test_create_next_returns_new_row(self, mock_get_db, mock_get_cursor):
+        """create_next returns the newly created row, not the original (D.5)."""
         repo = MaintenanceRepository()
         mock_conn = MagicMock()
         mock_get_db.return_value = mock_conn
         mock_cur = MagicMock()
         mock_get_cursor.return_value = mock_cur
-        mock_cur.fetchone.return_value = {
+        source_row = {
+            "id": 1,
             "vehicle_id": 1,
             "odometer": 50000,
             "description": "Wymiana oleju",
@@ -242,12 +244,32 @@ class TestMaintenanceRepositoryCreateNext:
             "priority": "high",
             "due_date": "2024-03-01",
             "added_by": "testuser",
+            "status": "completed",
         }
+        created_row = {
+            "id": 99,
+            "vehicle_id": 1,
+            "odometer": 50000,
+            "description": "Wymiana oleju",
+            "notes": "",
+            "priority": "high",
+            "due_date": "2024-05-30",
+            "added_by": "testuser",
+            "status": "pending",
+        }
+        mock_cur.fetchone.side_effect = [source_row, created_row]
 
         row = repo.create_next(1)
 
-        assert row["description"] == "Wymiana oleju"
-        assert "deleted_at IS NULL" in mock_cur.execute.call_args_list[0].args[0]
+        assert row is not None
+        assert row == created_row
+        assert row["id"] == 99
+        assert row["status"] == "pending"
+        insert_call_args = next(
+            c for c in mock_cur.execute.call_args_list if "INSERT INTO maintenance" in c[0][0]
+        )
+        assert "RETURNING" in insert_call_args.args[0]
+        assert mock_cur.execute.call_args_list[0].args[0].count("deleted_at IS NULL") == 1
         mock_conn.commit.assert_called_once()
 
     @patch("backend.infrastructure.repositories.maintenance.get_cursor")
@@ -274,6 +296,7 @@ class TestMaintenanceRepositoryCreateNext:
         mock_cur = MagicMock()
         mock_get_cursor.return_value = mock_cur
         mock_cur.fetchone.return_value = {
+            "id": 1,
             "vehicle_id": 1,
             "odometer": 10000,
             "description": "Test",
@@ -287,7 +310,9 @@ class TestMaintenanceRepositoryCreateNext:
 
         assert row is not None
         mock_conn.commit.assert_called_once()
-        insert_call_args = mock_cur.execute.call_args_list[-1]
+        insert_call_args = next(
+            c for c in mock_cur.execute.call_args_list if "INSERT INTO maintenance" in c[0][0]
+        )
         # The inserted due_date should be today + 90 days
         expected_due = date.today().toordinal() + 90
         inserted_due = date.fromisoformat(insert_call_args[0][1][-1]).toordinal()
@@ -302,6 +327,7 @@ class TestMaintenanceRepositoryCreateNext:
         mock_cur = MagicMock()
         mock_get_cursor.return_value = mock_cur
         mock_cur.fetchone.return_value = {
+            "id": 1,
             "vehicle_id": 1,
             "odometer": None,
             "description": "Test",
@@ -334,6 +360,7 @@ class TestMaintenanceRepositoryGetById:
 
         result = repo.get_by_id(5)
 
+        assert result is not None
         assert result["id"] == 5
         assert result["effective_status"] == "pending"
         mock_cur.execute.assert_called_once()

@@ -7,7 +7,7 @@ name = "osp-logbook"
 version = "0.1.0"
 description = "OSP Logbook (Flask) — application factory, blueprints, alembic migrations"
 requires-python = ">=3.12"
-license = {text = "Proprietary"}
+license = {text = "MIT"}
 
 [tool.black]
 line-length = 100
@@ -21,6 +21,14 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = []
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+stubPath = "typings"
+venvPath = "."
+venv = ".venv"
+exclude = ["alembic", ".venv", "**/__pycache__"]
 
 [tool.mypy]
 python_version = "3.12"

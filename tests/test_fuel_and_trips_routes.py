@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from psycopg2 import IntegrityError
 
-from backend.domain.exceptions import ForbiddenError, NotFoundError
+from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 
 
 class TestTripsRoute:
@@ -86,6 +86,36 @@ class TestTripsRoute:
         )
 
         assert response.status_code == 302
+
+    @patch("backend.routes.trips.AddTripUseCase.execute")
+    @patch("backend.routes.trips.get_vehicles_cached")
+    def test_post_negative_odo_is_validation_error(
+        self, mock_vehicles, mock_execute, authenticated_client
+    ):
+        """Negative odometer must surface as a friendly validation error, not 500 (D.6)."""
+        mock_vehicles.return_value = [{"id": 1, "name": "GBA"}]
+        mock_execute.side_effect = ValidationError("Km start musi być większy od 0.")
+
+        with authenticated_client.session_transaction() as sess:
+            csrf = sess["_csrf_token"]
+
+        response = authenticated_client.post(
+            "/wyjazdy",
+            data={
+                "_csrf_token": csrf,
+                "vehicle_id": "1",
+                "date": "2024-01-01",
+                "driver": "Jan",
+                "purpose": "Ćwiczenia",
+                "odo_start": "-50",
+                "odo_end": "100",
+            },
+        )
+
+        assert response.status_code == 302
+        with authenticated_client.session_transaction() as sess:
+            flashes = sess.get("_flashes", [])
+        assert ("error", "Km start musi być większy od 0.") in flashes
 
     @patch("backend.routes.trips.AddTripUseCase.execute")
     @patch("backend.routes.trips.parse_trip_equipment_form")

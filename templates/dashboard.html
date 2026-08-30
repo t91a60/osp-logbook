@@ -46,7 +46,7 @@
     {% if overdue_vehicles %}
       <span class="text-muted"> — {{ overdue_vehicles|join(', ') }}</span>
     {% endif %}
-    <a href="{{ url_for('maintenance', status='overdue') }}" class="btn btn-sm" style="margin-left:0.5rem;">Pokaż</a>
+    <a href="{{ url_for('maintenance', status='overdue') }}" class="btn btn-sm mi-2">Pokaż</a>
   </div>
   {% endif %}
 

@@ -5,6 +5,7 @@ in backend/application/fuel.py.
 All tests use injected mock repositories — no Flask test client, no DB.
 """
 
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -20,8 +21,8 @@ from backend.application.fuel import (
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 
 
-def _valid_add_cmd(**overrides):
-    defaults = dict(
+def _valid_add_cmd(**overrides: Any):
+    defaults: dict[str, Any] = dict(
         vehicle_id="1",
         date_val="2026-05-12",
         driver="Jan Kowalski",
@@ -35,8 +36,8 @@ def _valid_add_cmd(**overrides):
     return AddFuelCommand(**defaults)
 
 
-def _valid_edit_cmd(**overrides):
-    defaults = dict(
+def _valid_edit_cmd(**overrides: Any):
+    defaults: dict[str, Any] = dict(
         entry_id=1,
         vehicle_id="1",
         date_val="2026-05-12",
@@ -245,6 +246,7 @@ class TestGetFuelByIdUseCase:
         mock_fuel_repo.get_by_id.return_value = {"id": 1, "liters": 40.0}
         uc = GetFuelByIdUseCase(fuel_repo=mock_fuel_repo)
         result = uc.execute_instance(1)
+        assert result is not None
         assert result["id"] == 1
 
     def test_get_by_id_returns_none_when_not_found(self, mock_fuel_repo):

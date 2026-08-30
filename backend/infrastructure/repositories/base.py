@@ -38,7 +38,7 @@ class BaseRepository:
         prefix = f"{alias}." if alias else ""
         return f"{prefix}deleted_at IS NULL"
 
-    def get_active(
+    def get_active_rows(
         self,
         table: str,
         *,
@@ -46,7 +46,7 @@ class BaseRepository:
     ) -> list[dict]:
         table = self._assert_sql_identifier(table)
         if table not in self._ACTIVE_TABLES:
-            raise ValueError("Table is not allowed for get_active.")
+            raise ValueError("Table is not allowed for get_active_rows.")
 
         def _execute(cursor: Any) -> list[dict]:
             cursor.execute(

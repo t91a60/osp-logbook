@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
-from flask import Flask, Response, abort, render_template, request
+from flask import Flask, abort, render_template, request
+from flask.typing import ResponseReturnValue
 
 from backend.application.report import _resolve_period
 from backend.db import get_cursor, get_db
@@ -31,7 +32,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/raport", endpoint="report")
     @login_required
     @limiter.limit("30 per minute")
-    def report() -> Response:
+    def report() -> ResponseReturnValue:
         conn = get_db()
         cur = get_cursor(conn)
         try:
@@ -92,7 +93,7 @@ def register_routes(app: Flask) -> None:
             total_km_params = [first_day, last_day]
             if vid:
                 total_km_where_parts.append("vehicle_id = %s")
-                total_km_params.append(vid)
+                total_km_params.append(str(vid))
             total_km_where = "WHERE " + " AND ".join(total_km_where_parts)
 
             cur.execute(
@@ -108,7 +109,8 @@ def register_routes(app: Flask) -> None:
                 + total_km_where,
                 total_km_params,
             )
-            total_km = cur.fetchone()["total_km"]
+            total_km_row = cur.fetchone()
+            total_km = total_km_row["total_km"] if total_km_row else 0
 
             trip_join_conditions = [
                 "t.vehicle_id = v.id",
@@ -118,7 +120,7 @@ def register_routes(app: Flask) -> None:
             trip_summary_params = [first_day, last_day]
             if vid:
                 trip_join_conditions.append("t.vehicle_id = %s")
-                trip_summary_params.append(vid)
+                trip_summary_params.append(str(vid))
 
             cur.execute(
                 """
@@ -207,7 +209,7 @@ def register_routes(app: Flask) -> None:
     @app.route("/report/print/<int:vehicle_id>/<path:period>", endpoint="report_print")
     @login_required
     @limiter.limit("30 per minute")
-    def report_print(vehicle_id: int, period: str) -> Response:
+    def report_print(vehicle_id: int, period: str) -> ResponseReturnValue:
         conn = get_db()
         cur = get_cursor(conn)
         try:
@@ -264,7 +266,7 @@ def register_routes(app: Flask) -> None:
                 (vehicle_id, first_day),
             )
             carry_row = cur.fetchone()
-            carry_over = carry_row["km"] or 0
+            carry_over = (carry_row["km"] or 0) if carry_row else 0
             period_total = carry_over + total_km
         finally:
             cur.close()

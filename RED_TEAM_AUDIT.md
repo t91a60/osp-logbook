@@ -209,10 +209,10 @@ Drugi pass ujawnił **28 nowych problemów** (16 backend, 12 frontend/SW), z cze
 | L-2 | LOW | NEW | `db.py:71` | Retry łapie tylko `OperationalError`/`InterfaceError` |
 | L-3 | LOW | NEW | `app.js:283` | Odo hint nie pokazuje gdy start=0 |
 | L-4 | LOW | NEW | `app.js:604-613` | Corrupted localStorage nie jest czyszczony |
-| L-5 | LOW | NEW | `app.js:872` | `loadEquipment` nie istnieje — ReferenceError |
+| L-5 | LOW | FIXED 2026-08-30 | `app.js:872` | `loadEquipment` nie istnieje — ReferenceError (usunięte wywołanie; funkcja zdefiniowana w `trips.html:426` i używana wyłącznie tam) |
 | L-6 | LOW | NEW | `app.js:256` | Auto-save na `change` — missed keystroke-only changes |
-| L-7 | LOW | NEW | `sw.js:47` | Fallback dla CSS/JS zwraca manifest.json |
-| L-8 | LOW | NEW | `sw.js:65` | Navigation fallback może zwrócić undefined |
+| L-7 | LOW | FIXED 2026-08-30 | `sw.js:47` | Fallback dla CSS/JS zwraca manifest.json (teraz `offlineAssetFallback` wg typu + match kopii bez `?v=`) |
+| L-8 | LOW | FIXED 2026-08-30 | `sw.js:65` | Navigation fallback może zwrócić undefined (fallback do `/static/offline.html`, precache) |
 | L-9 | LOW | NEW | `auth.py:67-74` | Brak regeneracji session ID (session fixation) |
 | L-10 | LOW | NEW | `auth.py:17-20` | Brak per-account lockout |
 | L-11 | LOW | NEW | `maintenance.py:345` | `create_next()` zwraca oryginalny wiersz |
@@ -254,7 +254,7 @@ Drugi pass ujawnił **28 nowych problemów** (16 backend, 12 frontend/SW), z cze
 | U-3 | MEDIUM | Offline queue traci dane przy wygaśnięciu sesji |
 | U-4 | MEDIUM | Multi-tab queue corruption |
 | U-5 | LOW | Odo hint nie pokazuje gdy start=0 |
-| U-6 | LOW | Toast stacking race |
+| U-6 | LOW | FIXED 2026-08-30 | Toast stacking race (kolejka `_toastQueue`, maks. 3 widoczne, brak podwójnego usuwania) |
 | U-7 | LOW | Auto-save nie łapie keystroke-only changes |
 
 ---
@@ -264,8 +264,8 @@ Drugi pass ujawnił **28 nowych problemów** (16 backend, 12 frontend/SW), z cze
 | # | Priorytet | Opis |
 |---|-----------|------|
 | A-1 | LOW | `user-scalable=no` usunięte (NAPRAWIONE w poprzednim audycie) |
-| A-2 | LOW | Brak skip-to-content link |
-| A-3 | LOW | Focus states mogłyby być wyraźniejsze |
+| A-2 | LOW | FIXED 2026-08-30 | Brak skip-to-content link (dodany w `base.html`/`base_mobile.html` + style `.skip-link`) |
+| A-3 | LOW | FIXED 2026-08-30 | Focus states mogłyby być wyraźniejsze (dodany globalny `:focus-visible`) |
 
 ---
 
@@ -273,9 +273,9 @@ Drugi pass ujawnił **28 nowych problemów** (16 backend, 12 frontend/SW), z cze
 
 | # | Priorytet | Opis |
 |---|-----------|------|
-| P-1 | MEDIUM | `flushQueue` w SW nie awaituje client notification |
-| P-2 | LOW | Static asset cache-first nie aktualizuje po deployu |
-| P-3 | LOW | Auto-refresh starej karty może dostać nowy HTML z starym JS |
+| P-1 | MEDIUM | FIXED 2026-08-30 | `flushQueue` w SW nie awaituje client notification (`await notifyClients(...)`) |
+| P-2 | LOW | FIXED 2026-08-30 | Static asset cache-first nie aktualizuje po deployu (cache-busting: `asset_url`/`sw_url` + `CACHE_NAME` z mtimes assetów) |
+| P-3 | LOW | FIXED 2026-08-30 | Auto-refresh starej karty może dostać nowy HTML z starym JS (wersjonowane assety + rotacja cache name) |
 
 ---
 
@@ -353,3 +353,44 @@ Drugi pass ujawnił **28 nowych problemów** (16 backend, 12 frontend/SW), z cze
 8. **Add autom przypomnienia serwisowe** — HIGH VALUE, medium effort
 9. **Dashboard "szybki dostęp"** — HIGH VALUE, medium effort
 10. **Eksport do PDF** — HIGH VALUE, higher effort
+
+---
+
+## Weryfikacja stanu dokumentu (2026-08-30)
+
+Wszystkie findings powyżej mają status "NEW" w oryginalnym zapisie z 2026-08-12. Poniższe mapowanie odzwierciedla stan kodu i planu (`PLAN_DOMKNIECIE_KODU.md`, sekcje F1–F3) na dzień weryfikacji. Kod domknięto w commitach `780ac66`, `a8a8c1e`, `bfcb203` (+ merge `7c43ca9`).
+
+### CRITICAL / HIGH — zamknięte (FIXED)
+
+| # | Priorytet | Zamknięte przez | Uwagi |
+|---|-----------|----------------|-------|
+| CRITICAL-1 | CRITICAL | B.1 | `admin_required` czyta `is_admin` z bazy przy każdym żądaniu — demotion działa natychmiast |
+| CRITICAL-2 | CRITICAL | D.1 | `complete()` atomowe + `rowcount==0 → None`, brak fałszywego sukcesu po `delete()` |
+| CRITICAL-3 | CRITICAL | D.2 / P.1 | `ActiveTrip.clear()` w catch — optimistic UI po odrzuceniu jest cofane |
+| CRITICAL-4 | CRITICAL | B.3 | Regeneracja sesji + rotacja CSRF po zalogowaniu |
+| HIGH-1 | HIGH | D.7 | `reset_pool()` zamyka także wypożyczone conns; wywoływany tylko przy awarii |
+| HIGH-2 | HIGH | D.1 | `complete()` idempotentny (podwójny complete → None) |
+| HIGH-3 | HIGH | D.5 | `create_next()` zwraca NOWY wiersz (`RETURNING *`); uprawnienia na wierszu źródłowym |
+| HIGH-4 | HIGH | B.13 | `AuditService` — szeroki `except Exception` + rollback, nie crashuje operacji głównej |
+| HIGH-5 | HIGH | B.5 | Offline queue: 401/403 nie kasuje wpisu, notyfikacja użytkownika, świeży token przed flush |
+| HIGH-6 | HIGH | B.6 | Web Locks (`navigator.locks.request`) — atomowy read-modify-write kolejki |
+| HIGH-7 | HIGH | B.2 | Dummy hash dla nieistniejącego użytkownika — brak enumeracji przez timing |
+| HIGH-8 | HIGH | B.12 (decyzja) | Wspólny pool dla auditu — decyzja udokumentowana w module; ryzyko akceptowane |
+
+### Tabele S / D / U / R / M / L — status
+
+- **S-1→B.1, S-2→B.3, S-3→B.2, S-4→B.4, S-5→B.9, S-6→B.10** — FIXED.
+- **D-1→D.1, D-2→D.3, D-3→D.5, D-4→D.4, D-5→D.8** — FIXED.
+- **U-1→D.2, U-2→P.3, U-3→B.5, U-4→B.6, U-5→D.6, U-6→P.8** — FIXED.
+- **R-1→D.7, R-2→D.7, R-3→D.7, R-4→D.7** — FIXED.
+- **M-1→D.7, M-2→D.7, M-3→D.4, M-4→D.3, M-5→D.1, M-6→B.4, M-7→B.9, M-8→P.3, M-9→P.2, M-10→D.6** — FIXED.
+- **L-1→D.7, L-3→D.6, L-5 (FIXED), L-7→P.4, L-8→P.5, L-9→B.3, L-10→B.7, L-11→D.5** — FIXED.
+
+### Pozostałe otwarte (LOW, nie blokują publikacji — do backlogu P4)
+
+| # | Priorytet | Zagadnienie | Plan |
+|---|-----------|-------------|------|
+| L-2 | LOW | `db.py` retry łapie wyłącznie `OperationalError`/`InterfaceError` | do rozszerzenia |
+| L-4 | LOW | Uszkodzony `localStorage` nie jest czyszczony | do rozszerzenia |
+| L-6 (= U-7) | LOW | Auto-save na `change` — nie łapie keystroke-only | do przemyślenia (samodzielny zapis button) |
+| L-12 | LOW | `conn.commit()` wewnątrz cursor context (`maintenance.py:54`) | kosmetyka |

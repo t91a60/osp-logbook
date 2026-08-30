@@ -122,6 +122,13 @@ body {
 }
 .form-input::placeholder { color: var(--text-dimmer); }
 
+.form-note {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  text-align: center;
+}
+
 .btn-primary {
   display: inline-flex;
   align-items: center;

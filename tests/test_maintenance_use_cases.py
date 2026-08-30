@@ -7,6 +7,7 @@ CompleteMaintenanceUseCase, CreateNextMaintenanceUseCase.
 All tests use injected mock repositories — no Flask test client, no DB.
 """
 
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -26,8 +27,8 @@ from backend.application.maintenance import (
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 
 
-def _valid_add_cmd(**overrides):
-    defaults = dict(
+def _valid_add_cmd(**overrides: Any):
+    defaults: dict[str, Any] = dict(
         vehicle_id="1",
         date_val="2026-05-12",
         description="Wymiana oleju",
@@ -43,8 +44,8 @@ def _valid_add_cmd(**overrides):
     return AddMaintenanceCommand(**defaults)
 
 
-def _valid_edit_cmd(**overrides):
-    defaults = dict(
+def _valid_edit_cmd(**overrides: Any):
+    defaults: dict[str, Any] = dict(
         entry_id=1,
         vehicle_id="1",
         date_val="2026-05-12",
@@ -158,10 +159,13 @@ class TestCompleteMaintenanceUseCase:
     def test_complete_nonexistent_raises_not_found(self, mock_maintenance_repo):
         mock_maintenance_repo.complete.return_value = None
         uc = CompleteMaintenanceUseCase(maintenance_repo=mock_maintenance_repo)
-        with pytest.raises(NotFoundError):
-            uc.execute_instance(
-                CompleteMaintenanceCommand(entry_id=999, requester="jan", is_admin=False)
-            )
+        with patch("backend.application.maintenance.AuditService") as mock_audit:
+            with pytest.raises(NotFoundError):
+                uc.execute_instance(
+                    CompleteMaintenanceCommand(entry_id=999, requester="jan", is_admin=False)
+                )
+            # No audit for an already-completed/deleted entry (D.2)
+            mock_audit.log.assert_not_called()
 
     def test_complete_by_non_owner_raises_forbidden(self, mock_maintenance_repo):
         mock_maintenance_repo.complete.return_value = {
@@ -191,6 +195,11 @@ class TestCompleteMaintenanceUseCase:
 
 class TestCreateNextMaintenanceUseCase:
     def test_create_next_duplicates_entry_with_new_date(self, mock_maintenance_repo):
+        mock_maintenance_repo.get_by_id.return_value = {
+            "id": 1,
+            "added_by": "jan",
+            "status": "completed",
+        }
         mock_maintenance_repo.create_next.return_value = {
             "id": 2,
             "status": "pending",
@@ -205,8 +214,31 @@ class TestCreateNextMaintenanceUseCase:
             )
         assert result["id"] == 2
         assert result["status"] == "pending"
+        mock_maintenance_repo.get_by_id.assert_called_once_with(1)
+        mock_maintenance_repo.create_next.assert_called_once_with(1, added_by="jan")
+
+    def test_create_next_uses_original_for_ownership_not_clone(self, mock_maintenance_repo):
+        """Ownership is checked against the SOURCE row, not the clone (D.5)."""
+        mock_maintenance_repo.get_by_id.return_value = {
+            "id": 1,
+            "added_by": "jan",
+        }
+        mock_maintenance_repo.create_next.return_value = {
+            "id": 2,
+            "status": "pending",
+            "added_by": "someone_else",
+        }
+        uc = CreateNextMaintenanceUseCase(maintenance_repo=mock_maintenance_repo)
+        with patch("backend.application.maintenance.AuditService"):
+            result = uc.execute_instance(
+                CreateNextMaintenanceCommand(
+                    entry_id=1, added_by="jan", requester="jan", is_admin=False
+                )
+            )
+        assert result["id"] == 2
 
     def test_create_next_nonexistent_raises_not_found(self, mock_maintenance_repo):
+        mock_maintenance_repo.get_by_id.return_value = None
         mock_maintenance_repo.create_next.return_value = None
         uc = CreateNextMaintenanceUseCase(maintenance_repo=mock_maintenance_repo)
         with pytest.raises(NotFoundError):
@@ -217,12 +249,19 @@ class TestCreateNextMaintenanceUseCase:
             )
 
     def test_create_next_by_non_owner_raises_forbidden(self, mock_maintenance_repo):
+        mock_maintenance_repo.get_by_id.return_value = {
+            "id": 1,
+            "added_by": "jan",
+        }
         mock_maintenance_repo.create_next.return_value = {
             "id": 2,
             "status": "pending",
             "added_by": "jan",
         }
         uc = CreateNextMaintenanceUseCase(maintenance_repo=mock_maintenance_repo)
+        mock_maintenance_repo.create_next.side_effect = AssertionError(
+            "create_next must not be reached for non-owner"
+        )
         with pytest.raises(ForbiddenError):
             uc.execute_instance(
                 CreateNextMaintenanceCommand(
@@ -366,6 +405,7 @@ class TestGetMaintenanceByIdUseCase:
         mock_maintenance_repo.get_by_id.return_value = {"id": 1, "description": "Serwis"}
         uc = GetMaintenanceByIdUseCase(maintenance_repo=mock_maintenance_repo)
         result = uc.execute_instance(1)
+        assert result is not None
         assert result["id"] == 1
 
     def test_get_by_id_returns_none_when_not_found(self, mock_maintenance_repo):

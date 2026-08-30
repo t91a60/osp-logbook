@@ -1,6 +1,5 @@
 from flask import (
     Blueprint,
-    Response,
     flash,
     jsonify,
     redirect,
@@ -9,6 +8,7 @@ from flask import (
     session,
     url_for,
 )
+from flask.typing import ResponseReturnValue
 
 from app import get_limiter
 from backend.db import get_cursor, get_db
@@ -99,7 +99,7 @@ DUCATO_EQUIPMENT = [
 
 @equipment_bp.route("/sprzet")
 @login_required
-def equipment_list() -> Response:
+def equipment_list() -> ResponseReturnValue:
     conn = get_db()
     cur = get_cursor(conn)
     try:
@@ -134,7 +134,7 @@ def equipment_list() -> Response:
 @equipment_bp.route("/sprzet/dodaj", methods=["POST"])
 @admin_required
 @limiter.limit("30 per minute")
-def equipment_add() -> Response:
+def equipment_add() -> ResponseReturnValue:
     from backend.schemas import EquipmentForm
 
     form = EquipmentForm.from_form(request.form)
@@ -146,7 +146,7 @@ def equipment_add() -> Response:
 
     category = form.category
     if category not in CATEGORIES:
-        category = "Pozostale"
+        category = "Pozostałe"
 
     conn = get_db()
     cur = get_cursor(conn)
@@ -159,12 +159,12 @@ def equipment_add() -> Response:
         conn.commit()
         AuditService.log(
             "Dodanie",
-            "Sprzet",
+            "Sprzęt",
             f"Pojazd ID: {form.vehicle_id}, Nazwa: {form.name}",
             user_id=session.get("user_id"),
             username=session.get("username"),
         )
-        flash("Sprzet dodany.", "success")
+        flash("Sprzęt dodany.", "success")
     finally:
         cur.close()
     return redirect(url_for("equipment.equipment_list", vehicle_id=form.vehicle_id))
@@ -173,7 +173,7 @@ def equipment_add() -> Response:
 @equipment_bp.route("/sprzet/<int:eid>/edytuj", methods=["GET", "POST"])
 @admin_required
 @limiter.limit("30 per minute")
-def equipment_edit(eid: int) -> Response:
+def equipment_edit(eid: int) -> ResponseReturnValue:
     conn = get_db()
     cur = get_cursor(conn)
     try:
@@ -233,7 +233,7 @@ def equipment_edit(eid: int) -> Response:
 @equipment_bp.route("/sprzet/<int:eid>/usun", methods=["POST"])
 @admin_required
 @limiter.limit("30 per minute")
-def equipment_delete(eid: int) -> Response:
+def equipment_delete(eid: int) -> ResponseReturnValue:
     conn = get_db()
     cur = get_cursor(conn)
     try:
@@ -261,7 +261,7 @@ def equipment_delete(eid: int) -> Response:
 @equipment_bp.route("/sprzet/<int:eid>/preload", methods=["POST"])
 @admin_required
 @limiter.limit("10 per minute")
-def equipment_preload(eid: int) -> Response:
+def equipment_preload(eid: int) -> ResponseReturnValue:
     """Wgrywa domyślny inwentarz Ducato dla pojazdu o podanym ID."""
     conn = get_db()
     cur = get_cursor(conn)
@@ -306,7 +306,7 @@ def equipment_preload(eid: int) -> Response:
 @equipment_bp.route("/api/vehicle/<int:vid>/equipment")
 @login_required
 @limiter.limit("30 per minute")
-def api_vehicle_equipment(vid: int) -> Response:
+def api_vehicle_equipment(vid: int) -> ResponseReturnValue:
     conn = get_db()
     cur = get_cursor(conn)
     try:

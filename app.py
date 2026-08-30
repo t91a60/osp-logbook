@@ -62,7 +62,7 @@ def create_app(config_class: object = None) -> Flask:
     if not ratelimit_storage_uri:
         ratelimit_storage_uri = "memory://"
 
-    setattr(app, "wsgi_app", ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1))
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     global _limiter
     _limiter = Limiter(

@@ -61,7 +61,7 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
             total_km_params = [first_day, last_day]
             if vid:
                 total_km_where_parts.append("vehicle_id = %s")
-                total_km_params.append(vid)
+                total_km_params.append(str(vid))
             total_km_where = "WHERE " + " AND ".join(total_km_where_parts)
 
             cursor.execute(
@@ -99,7 +99,7 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
             trip_params = [first_day, last_day]
             if vid:
                 join_conditions.append("t.vehicle_id = %s")
-                trip_params.append(vid)
+                trip_params.append(str(vid))
 
             cursor.execute(
                 """
@@ -186,10 +186,17 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    def _run_with_cursor(self, provided_cur: Any | None, func: Callable[[Any], Any]) -> Any:
+    def _run_with_cursor(
+        self,
+        provided_cur: Any | None,
+        func: Callable[[Any], Any],
+        *,
+        get_db_fn: Callable[[], Any] | None = None,
+        get_cursor_fn: Callable[[Any], Any] | None = None,
+    ) -> Any:
         return super()._run_with_cursor(
             provided_cur,
             func,
-            get_db_fn=get_db,
-            get_cursor_fn=get_cursor,
+            get_db_fn=get_db_fn if get_db_fn is not None else get_db,
+            get_cursor_fn=get_cursor_fn if get_cursor_fn is not None else get_cursor,
         )

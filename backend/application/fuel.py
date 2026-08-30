@@ -39,12 +39,12 @@ class AddFuelCommand:
     so that validation lives in the use case, not the route.
     """
 
-    vehicle_id: str
+    vehicle_id: str | int
     date_val: str
     driver: str
     odometer: str | None
-    liters: str | None
-    cost: str | None
+    liters: str | float | None
+    cost: str | float | None
     notes: str
     added_by: str
 
@@ -325,7 +325,7 @@ class GetFuelByIdUseCase:
 # ---------------------------------------------------------------------------
 
 
-def _to_float_field(value: str | None, field_name: str) -> float | None:
+def _to_float_field(value: str | float | None, field_name: str) -> float | None:
     """Parse optional float form field; raises ValueError with field name on bad input."""
     if value in (None, ""):
         return None

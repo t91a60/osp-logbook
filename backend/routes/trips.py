@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask.typing import ResponseReturnValue
 from psycopg2 import IntegrityError
 
 from backend.application import (
@@ -23,7 +24,7 @@ from backend.services.cache_service import get_vehicles_cached
 def register_routes(app: Flask) -> None:
     @app.route("/wyjazdy", methods=["GET", "POST"], endpoint="trips")
     @login_required
-    def trips() -> Response:
+    def trips() -> ResponseReturnValue:
         vehicles = get_vehicles_cached()
 
         if request.method == "POST":

@@ -1,0 +1,191 @@
+/* Vehicle log print form — moved out of <style> block in print_vehicle_log.html
+   (B.10: CSP style-src 'self', no unsafe-inline). */
+
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Times New Roman", Times, serif;
+  color: #000;
+  background: #fff;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.no-print {
+  margin: 12px;
+  display: flex;
+  gap: 10px;
+}
+
+.no-print button,
+.no-print a {
+  border: 1px solid #000;
+  background: #fff;
+  color: #000;
+  text-decoration: none;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sheet {
+  width: 100%;
+  margin: 0 auto;
+}
+
+.title {
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.subtitle {
+  text-align: center;
+  font-size: 11px;
+  margin-bottom: 8px;
+}
+
+.meta {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 8px;
+}
+
+.meta td {
+  border: 1px solid #000;
+  padding: 4px 6px;
+  vertical-align: top;
+}
+
+.meta .label {
+  width: 18%;
+  font-weight: 700;
+}
+
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.log-table th,
+.log-table td {
+  border: 1px solid #000;
+  padding: 3px 4px;
+  vertical-align: top;
+  word-wrap: break-word;
+}
+
+.log-table col:nth-child(1) { width: 5%; }
+.log-table col:nth-child(2) { width: 9%; }
+.log-table col:nth-child(3) { width: 15%; }
+.log-table col:nth-child(4) { width: 16%; }
+.log-table col:nth-child(5) { width: 8%; }
+.log-table col:nth-child(6) { width: 8%; }
+.log-table col:nth-child(7) { width: 8%; }
+.log-table col:nth-child(8) { width: 16%; }
+.log-table col:nth-child(9) { width: 15%; }
+
+.log-table th {
+  text-align: center;
+  font-weight: 700;
+  font-size: 10px;
+}
+
+.log-table .group-head {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.center {
+  text-align: center;
+}
+
+.empty-row td {
+  height: 21px;
+}
+
+.totals {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.totals td {
+  border: 1px solid #000;
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+.totals td:first-child {
+  font-weight: 700;
+}
+
+.totals .value {
+  width: 22%;
+  text-align: right;
+  font-weight: 700;
+}
+
+.signatures {
+  margin-top: 14mm;
+  display: flex;
+  gap: 10mm;
+  align-items: flex-end;
+}
+
+.signature-block {
+  flex: 1;
+  min-height: 28mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.signature-line {
+  border-top: 1px solid #000;
+  height: 0;
+  margin-bottom: 2mm;
+}
+
+.signature-label {
+  text-align: center;
+  font-size: 11px;
+}
+
+.stamp-block {
+  width: 55mm;
+  min-height: 28mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.stamp-box {
+  border: 1px solid #000;
+  height: 22mm;
+  margin-bottom: 2mm;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    margin: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

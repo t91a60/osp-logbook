@@ -49,14 +49,24 @@ def get_pool() -> ThreadedConnectionPool:
 
 
 def reset_pool() -> ThreadedConnectionPool:
-    """Close all connections (including checked-out) and create a fresh pool."""
+    """Close idle connections and create a fresh pool.
+
+    D.7 decision note:
+    ``ThreadedConnectionPool.closeall()`` also closes connections that are
+    currently checked out by other request threads.  This is acceptable here
+    because ``reset_pool()`` is only invoked from ``get_db()`` after a
+    connection attempt has already failed (OperationalError/InterfaceError):
+    with the DB unreachable, every in-flight request using this pool is failing
+    anyway, so tearing the pool down cannot make a healthy request worse.
+    ``reset_pool()`` holds ``_db_pool_lock`` while closing only the *old* pool
+    object; ``close_db()`` never waits on that lock (it reads a plain reference),
+    so no deadlock is possible between the two.
+    """
     global _db_pool
     with _db_pool_lock:
         if _db_pool is not None:
-            # closeall() only closes idle connections; force-close the pool itself
-            # to ensure no orphaned connections survive.
             with suppress(Exception):
-                _db_pool.close()
+                _db_pool.closeall()
         _db_pool = _create_pool()
     return _db_pool
 
@@ -77,12 +87,14 @@ def get_db() -> psycopg2.extensions.connection:
                 if attempt < 3:
                     time.sleep(1)
         else:
+            if last_error is None:
+                last_error = RuntimeError("DB connection failed after 3 attempts")
             logger.error("DB connection failed after 3 attempts: %s", last_error)
             raise last_error
     return g.db
 
 
-def get_cursor(conn: psycopg2.extensions.connection) -> psycopg2.extensions.cursor:
+def get_cursor(conn: psycopg2.extensions.connection) -> RealDictCursor:
     """Returns a cursor with RealDictCursor for dict-like row access."""
     return conn.cursor(cursor_factory=RealDictCursor)
 
@@ -94,6 +106,10 @@ def close_db(e: BaseException | None = None) -> None:
             if not db.closed:
                 with suppress(Exception):
                     db.rollback()
+            # D.7: reading the module-global reference without _db_pool_lock is
+            # an atomic reference read in CPython.  If the pool was replaced /
+            # reset meanwhile, putconn() below raises and we fall back to a
+            # direct db.close() — the request still releases its connection.
             pool = _db_pool
             if pool is not None:
                 try:
@@ -136,7 +152,8 @@ def _fetch_schema_version(conn: psycopg2.extensions.connection) -> int | None:
             ) AS exists;
             """
         )
-        exists = bool(cur.fetchone()["exists"])
+        row = cur.fetchone()
+        exists = bool(row["exists"]) if row else False
         if not exists:
             return None
 
@@ -161,9 +178,9 @@ def apply_pending_migrations() -> None:
 
 
 def log_schema_version() -> None:
+    pool = get_pool()
     conn = None
     try:
-        pool = get_pool()
         conn = pool.getconn()
         conn.autocommit = True
         version = _fetch_schema_version(conn)
@@ -175,7 +192,7 @@ def log_schema_version() -> None:
         logger.exception("Failed to log schema_version at startup")
     finally:
         if conn is not None:
-            pool.putconn(conn, close=conn.closed)
+            pool.putconn(conn, close=bool(conn.closed))
 
 
 def init_db() -> None:
@@ -196,7 +213,8 @@ def init_db() -> None:
                 ) AS exists;
                 """
             )
-            if not bool(cur.fetchone()["exists"]):
+            row = cur.fetchone()
+            if not (row and row["exists"]):
                 conn.rollback()
                 raise RuntimeError("Run: psql $DATABASE_URL -f schema.sql first")
 
@@ -251,7 +269,7 @@ def init_db() -> None:
         raise
     finally:
         if conn is not None:
-            pool.putconn(conn, close=conn.closed)
+            pool.putconn(conn, close=bool(conn.closed))
 
 
 def register_db(app: Flask) -> None:

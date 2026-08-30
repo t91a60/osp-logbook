@@ -1,10 +1,94 @@
-import secrets
-from datetime import UTC, datetime
+"""Autoryzacja.
 
-from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
-from werkzeug.security import check_password_hash
+Bezpieczeństwo:
+- B.2: dummy hash dla nieistniejącego użytkownika (Brak enum pewered out).
+- B.3: regeneracja sesji po zalogowaniu (session.clear() + nowy token/start).
+- B.7: lockout po N nieudanych próbach (licznik w cache, per-username).
+- B.8: MFA/TOTP (pyotp) — krok 2 logowania + self-service /konto/2fa.
+"""
+
+import secrets
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from typing import Any
+
+import pyotp
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask.typing import ResponseReturnValue
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.db import get_cursor, get_db
+from backend.helpers import login_required
+from backend.infrastructure.cache.redis_cache import MISSING
+from backend.services.audit_service import AuditService
+from backend.services.cache_service import cache
+
+_USER_SELECT = "id, username, password, display_name, is_admin, totp_secret, totp_enabled"
+
+
+def _lockout_key(username: str) -> str:
+    return f"login_fail:{username}"
+
+
+def _is_locked_out(app: Flask, username: str) -> bool:
+    max_attempts = app.config.get("LOGIN_MAX_FAILED_ATTEMPTS", 5)
+    value = cache.get(_lockout_key(username))
+    if value is MISSING:
+        return False
+    try:
+        return int(value) >= int(max_attempts)
+    except (TypeError, ValueError):
+        return False
+
+
+def _record_failed_login(app: Flask, username: str) -> None:
+    lockout_seconds = app.config.get("LOGIN_LOCKOUT_SECONDS", 900)
+    cache.increment(_lockout_key(username), int(lockout_seconds))
+
+
+def _totp_enabled_for(user: Mapping[str, Any]) -> bool:
+    return bool(user.get("totp_enabled")) and bool(user.get("totp_secret"))
+
+
+def _verify_totp(secret: str | None, code: str | None) -> bool:
+    if not secret or not code:
+        return False
+
+    try:
+        return bool(pyotp.TOTP(secret).verify(code.strip(), valid_window=1))
+    except Exception:
+        return False
+
+
+def _qr_data_uri(data: str) -> str:
+    import base64
+
+    import qrcode
+    import qrcode.image.svg
+
+    img = qrcode.make(data, image_factory=qrcode.image.svg.SvgPathImage)
+    svg_bytes = img.to_string()
+    return "data:image/svg+xml;base64," + base64.b64encode(svg_bytes).decode("ascii")
+
+
+def _finalize_login(app: Flask, user: Mapping[str, Any]) -> None:
+    """Ustanawia sesję po udanym logowaniu.
+
+    B.3 — regeneracja sesji: ``session.clear()`` niszczy cały stary stan
+    (w tym cookies wprowadzony przez atakującego przy session fixation),
+    a następnie zapisujemy zupełnie nowe wartości z nowym ``_csrf_token``
+    i ``session_started_at``. Dla sesji podpisywanych (cookie, Flask)
+    nowa zawartość = nowy identyfikator sesji.
+    """
+    session.clear()
+    session.modified = True
+    session["user_id"] = user["id"]
+    session["username"] = user["username"]
+    session["display_name"] = user["display_name"]
+    session["is_admin"] = bool(user["is_admin"])
+    session["_csrf_token"] = secrets.token_hex(32)
+    session["session_started_at"] = datetime.now(UTC).isoformat()
+    session.permanent = True
 
 
 def register_routes(app: Flask) -> None:
@@ -18,46 +102,211 @@ def register_routes(app: Flask) -> None:
         methods=["POST"],
         error_message="Zbyt wiele prób logowania. Spróbuj za chwilę.",
     )
-    def login() -> Response:
+    def login() -> ResponseReturnValue:
+        pending_uid = session.get("mfa_pending_uid")
+
+        # 2. krok MFA: użytkownik podał hasło, teraz weryfikujemy kod TOTP.
+        if request.method == "POST" and pending_uid and request.form.get("twofa_code"):
+            return _handle_mfa_step(app, pending_uid)
+
         if "user_id" in session:
             return redirect(url_for("dashboard"))
+
+        if request.method == "GET":
+            if pending_uid:
+                conn = get_db()
+                cur = get_cursor(conn)
+                try:
+                    cur.execute(f"SELECT {_USER_SELECT} FROM users WHERE id = %s", (pending_uid,))
+                    user = cur.fetchone()
+                finally:
+                    cur.close()
+                if user:
+                    return render_template("login.html", mfa_step=user)
+                session.pop("mfa_pending_uid", None)
+                session.modified = True
+            return render_template("login.html")
+
+        # POST — pierwszy krok: login + hasło, z dummy hashem anty-enum.
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            cur.execute(f"SELECT {_USER_SELECT} FROM users WHERE username = %s", (username,))
+            user = cur.fetchone()
+        finally:
+            cur.close()
+
+        # B.2 — Always call check_password_hash to prevent timing-based username
+        # enumeration. Use a dummy hash when user doesn't exist.
+        default_hash = generate_password_hash("dummy")
+        stored_hash = user["password"] if user else default_hash
+        password_ok = check_password_hash(stored_hash, password) and user is not None
+
+        if not password_ok:
+            # Liczymy tylko dla istniejących userów — unikamy zanieczyszczenia
+            # cache przez boty próbujące losowe loginy.
+            if user is not None:
+                _record_failed_login(app, username)
+            flash("Nieprawidłowy login lub hasło.", "error")
+            return render_template("login.html")
+
+        assert user is not None  # password_ok gwarantuje, że użytkownik istnieje
+
+        if _is_locked_out(app, username):
+            flash("Zbyt wiele nieudanych prób logowania. Spróbuj za chwilę.", "error")
+            return render_template("login.html")
+
+        cache.delete(_lockout_key(username))
+
+        if _totp_enabled_for(user):
+            session["mfa_pending_uid"] = user["id"]
+            session["mfa_pending_username"] = user["username"]
+            session.modified = True
+            return render_template("login.html", mfa_step=user)
+
+        _finalize_login(app, user)
+        return redirect(url_for("dashboard"))
+
+    def _handle_mfa_step(app: Flask, pending_uid: int | str) -> ResponseReturnValue:
+        code = request.form.get("twofa_code", "")
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            cur.execute(f"SELECT {_USER_SELECT} FROM users WHERE id = %s", (pending_uid,))
+            user = cur.fetchone()
+        finally:
+            cur.close()
+
+        if user is None:
+            session.pop("mfa_pending_uid", None)
+            session.modified = True
+            flash("Sesja logowania wygasła. Zaloguj się ponownie.", "error")
+            return render_template("login.html")
+
+        username = user["username"]
+
+        if _is_locked_out(app, username):
+            flash("Zbyt wiele nieudanych prób logowania. Spróbuj za chwilę.", "error")
+            return render_template("login.html", mfa_step=user)
+
+        if not _totp_enabled_for(user):
+            # 2FA wyłączone w trakcie logowania — kończymy normalnie.
+            cache.delete(_lockout_key(username))
+            _finalize_login(app, user)
+            return redirect(url_for("dashboard"))
+
+        if _verify_totp(user["totp_secret"], code):
+            cache.delete(_lockout_key(username))
+            session.pop("mfa_pending_uid", None)
+            session.pop("mfa_pending_username", None)
+            _finalize_login(app, user)
+            return redirect(url_for("dashboard"))
+
+        _record_failed_login(app, username)
+        flash("Nieprawidłowy kod weryfikacyjny.", "error")
+        return render_template("login.html", mfa_step=user)
+
+    @app.route("/logout", methods=["POST"], endpoint="logout")
+    def logout() -> ResponseReturnValue:
+        session.clear()
+        return redirect(url_for("login"))
+
+    @app.route("/konto/2fa", methods=["GET", "POST"], endpoint="two_fa")
+    @login_required
+    @limiter.limit("20 per minute")
+    def two_fa() -> ResponseReturnValue:
+        uid = session["user_id"]
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            cur.execute(f"SELECT {_USER_SELECT} FROM users WHERE id = %s", (uid,))
+            user = cur.fetchone()
+        finally:
+            cur.close()
+
+        if user is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        totp_secret = user.get("totp_secret")
+        totp_enabled = bool(user.get("totp_enabled"))
+
         if request.method == "POST":
-            username = request.form.get("username", "").strip()
-            password = request.form.get("password", "")
+            action = request.form.get("action")
+
+            if action == "enable":
+                code = request.form.get("twofa_code")
+                if totp_secret and _verify_totp(totp_secret, code):
+                    conn = get_db()
+                    cur = get_cursor(conn)
+                    try:
+                        cur.execute("UPDATE users SET totp_enabled = TRUE WHERE id = %s", (uid,))
+                        conn.commit()
+                    finally:
+                        cur.close()
+                    AuditService.log(
+                        "Włączenie 2FA",
+                        "Użytkownik",
+                        f"Włączono MFA dla {user['username']}.",
+                        user_id=uid,
+                        username=user["username"],
+                    )
+                    flash("Weryfikacja dwuetapowa włączona.", "success")
+                    return redirect(url_for("two_fa"))
+                flash("Nieprawidłowy kod weryfikacyjny.", "error")
+                return redirect(url_for("two_fa"))
+
+            if action == "disable":
+                password = request.form.get("password", "")
+                if check_password_hash(user["password"], password):
+                    conn = get_db()
+                    cur = get_cursor(conn)
+                    try:
+                        cur.execute(
+                            "UPDATE users SET totp_secret = NULL, totp_enabled = FALSE"
+                            " WHERE id = %s",
+                            (uid,),
+                        )
+                        conn.commit()
+                    finally:
+                        cur.close()
+                    AuditService.log(
+                        "Wyłączenie 2FA",
+                        "Użytkownik",
+                        f"Wyłączono MFA dla {user['username']}.",
+                        user_id=uid,
+                        username=user["username"],
+                    )
+                    flash("Weryfikacja dwuetapowa wyłączona.", "success")
+                    return redirect(url_for("two_fa"))
+                flash("Nieprawidłowe hasło.", "error")
+                return redirect(url_for("two_fa"))
+
+            return redirect(url_for("two_fa"))
+
+        # GET — zapewniamy istnienie sekretu (wygenenruj przy pierwszym wejściu).
+        if not totp_secret and not totp_enabled:
+            totp_secret = pyotp.random_base32()
             conn = get_db()
             cur = get_cursor(conn)
             try:
-                cur.execute(
-                    "SELECT id, username, password, display_name, is_admin"
-                    " FROM users WHERE username = %s",
-                    (username,),
-                )
-                user = cur.fetchone()
+                cur.execute("UPDATE users SET totp_secret = %s WHERE id = %s", (totp_secret, uid))
+                conn.commit()
             finally:
                 cur.close()
 
-            # Always call check_password_hash to prevent timing-based username
-            # enumeration. Use a dummy hash when user doesn't exist.
-            dummy_hash = "$2b$12$invalidhashformatpadding00000000000000000000000000"
-            stored_hash = user["password"] if user else dummy_hash
-            if check_password_hash(stored_hash, password) and user:
-                is_admin = bool(user["is_admin"])
-
-                session.clear()
-                session.modified = True
-                session["user_id"] = user["id"]
-                session["username"] = user["username"]
-                session["display_name"] = user["display_name"]
-                session["is_admin"] = is_admin
-                session["_csrf_token"] = secrets.token_hex(32)
-                session["session_started_at"] = datetime.now(UTC).isoformat()
-                session.permanent = True
-                return redirect(url_for("dashboard"))
-
-            flash("Nieprawidłowy login lub hasło.", "error")
-        return render_template("login.html")
-
-    @app.route("/logout", methods=["POST"], endpoint="logout")
-    def logout() -> Response:
-        session.clear()
-        return redirect(url_for("login"))
+        assert totp_secret is not None  # wygenerowany powyżej w GET albo pobrany z DB
+        issuer = app.config.get("TOTP_ISSUER", "OSP Logbook")
+        otp_uri = pyotp.TOTP(totp_secret).provisioning_uri(
+            name=user["username"], issuer_name=issuer
+        )
+        return render_template(
+            "2fa.html",
+            otp_uri=otp_uri,
+            otp_secret=totp_secret,
+            qr_data_uri=_qr_data_uri(otp_uri),
+            enabled=totp_enabled,
+        )

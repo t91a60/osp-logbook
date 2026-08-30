@@ -1,0 +1,115 @@
+/* Report page — moved out of <style> block in report.html (B.10: CSP style-src self). */
+
+.no-print { display: block; }
+.print-only { display: none; }
+
+.filter-min-160 { min-width: 160px; }
+.filter-min-180 { min-width: 180px; }
+.filter-min-150 { min-width: 150px; }
+.filter-min-170 { min-width: 170px; }
+.filter-min-110 { min-width: 110px; }
+.filter-min-120 { min-width: 120px; }
+
+.qr-caption { font-size: 0.8rem; }
+.print-input-lg { min-height: 48px; }
+.quarter-wrap {
+  display: none;
+  flex: 1;
+  min-width: 260px;
+  gap: 10px;
+  align-items: flex-end;
+}
+.print-hide { display: none; }
+
+.road-card-table th:nth-child(1) { width: 5%; }
+.road-card-table th:nth-child(2) { width: 10%; }
+.road-card-table th:nth-child(3) { width: 15%; }
+.road-card-table th:nth-child(4) { width: 30%; }
+.road-card-table th:nth-child(5) { width: 10%; }
+.road-card-table th:nth-child(6) { width: 20%; }
+.road-card-table th:nth-child(7) { width: 10%; }
+
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+
+  body { background: #fff !important; color: #000 !important; font-size: 9pt; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+  .road-card-print { color: #000; font-size: 9pt; }
+  .road-card-header {
+    border: 1px solid #000;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .road-card-header h1 {
+    font-size: 13pt;
+    margin: 6px 0 4px;
+    text-align: center;
+  }
+  .road-card-header p {
+    font-size: 9pt;
+    text-align: center;
+    margin: 0 0 6px;
+  }
+  .road-card-period,
+  .road-card-year {
+    font-size: 9pt;
+    line-height: 1.35;
+  }
+  .road-card-year {
+    text-align: right;
+    margin-bottom: 4px;
+  }
+  .road-card-vehicle {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 6px;
+  }
+  .road-card-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid #000;
+    font-size: 9pt;
+  }
+  .road-card-table th,
+  .road-card-table td {
+    border: 1px solid #000;
+    padding: 3px 5px;
+    vertical-align: top;
+  }
+  .road-card-table thead th {
+    background: #f0f0f0 !important;
+    text-align: center;
+    font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .road-card-table tbody tr:nth-child(even) {
+    background: #f9f9f9 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .road-card-table tbody td {
+    min-height: 22px;
+  }
+  .road-card-center {
+    text-align: center;
+  }
+  .road-card-footer {
+    margin-top: 10px;
+  }
+  .road-card-footer-box {
+    border: 1px solid #000;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .road-card-footer-box p {
+    margin: 0 0 6px;
+  }
+  .road-card-signature {
+    margin-top: 14px;
+  }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { color: #000 !important; }
+}

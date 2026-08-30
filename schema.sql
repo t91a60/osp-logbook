@@ -10,7 +10,9 @@ CREATE TABLE IF NOT EXISTS users (
     password TEXT NOT NULL,
     display_name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'user',
-    is_admin BOOLEAN NOT NULL DEFAULT FALSE
+    is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+    totp_secret TEXT,
+    totp_enabled BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS vehicles (
@@ -96,6 +98,7 @@ CREATE TABLE IF NOT EXISTS trip_equipment (
     quantity_used INTEGER NOT NULL DEFAULT 1,
     minutes_used INTEGER,
     notes TEXT NOT NULL DEFAULT '',
+    deleted_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (trip_id, equipment_id)
 );
@@ -128,6 +131,9 @@ CREATE INDEX IF NOT EXISTS idx_maint_status ON maintenance (status);
 CREATE INDEX IF NOT EXISTS idx_equipment_vehicle_id ON equipment (vehicle_id);
 CREATE INDEX IF NOT EXISTS idx_trip_equipment_trip_id ON trip_equipment (trip_id);
 CREATE INDEX IF NOT EXISTS idx_trip_equipment_equipment_id ON trip_equipment (equipment_id);
+CREATE INDEX IF NOT EXISTS idx_trip_equip_active
+    ON trip_equipment (trip_id, equipment_id)
+    WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_audit_log_created_at_desc ON audit_log (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_fuel_vehicle_date ON fuel (vehicle_id, date);
 CREATE INDEX IF NOT EXISTS idx_maintenance_vehicle_date ON maintenance (vehicle_id, date);
@@ -140,8 +146,9 @@ CREATE INDEX IF NOT EXISTS idx_trips_active_date_created_desc ON trips (date DES
 CREATE INDEX IF NOT EXISTS idx_fuel_active_date_created_desc ON fuel (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_maintenance_active_date_created_desc ON maintenance (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 
-INSERT INTO schema_version (version) VALUES (12);
--- version 12 = soft delete columns for trips/fuel/maintenance
+INSERT INTO schema_version (version) VALUES (13);
+-- version 12 = soft delete columns for trips/fuel/maintenance (migracja 0003)
+-- version 13 = soft delete for trip_equipment + idx_trip_equip_active (migracja 0004)
 
 INSERT INTO users (username, password, display_name, role, is_admin)
 VALUES ('admin', 'CHANGE_ME_RUN_FLASK_INIT', 'Administrator', 'admin', TRUE)

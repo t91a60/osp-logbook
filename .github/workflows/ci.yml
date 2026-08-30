@@ -40,15 +40,20 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
+      - name: Create virtualenv
+        run: python -m venv .venv
+
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-dev.txt
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
+          .venv/bin/pip install ruff pyright
 
       - name: Lint with ruff
-        run: |
-          pip install ruff
-          ruff check backend tests app.py run.py
+        run: .venv/bin/ruff check backend tests app.py run.py
+
+      - name: Type check with pyright
+        run: .venv/bin/pyright
 
       - name: Apply schema
         env:
@@ -60,8 +65,8 @@ jobs:
         run: |
           psql "$DATABASE_URL" -f schema.sql || true
 
-      - name: Run tests
-        run: pytest tests/ --no-header -q
+      - name: Run tests with coverage
+        run: .venv/bin/pytest tests/ --no-header -q --cov=backend --cov-report=term-missing --cov-fail-under=85
 
   docker-build:
     runs-on: ubuntu-latest

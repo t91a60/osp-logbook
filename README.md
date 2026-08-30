@@ -54,6 +54,29 @@ Integration tests require Docker (testcontainers). Run with:
 pytest tests/integration/ -v
 ```
 
+## API
+
+Interactive spec: **`/api/openapi.json`** (OpenAPI 3.0). JSON API (cookie session + CSRF via `X-CSRF-Token` header or `_csrf_token` form field):
+
+| Metoda | Ścieżka | Opis |
+|--------|---------|------|
+| GET | `/health` | Health check (bez auth) |
+| GET | `/api/openapi.json` | Spec OpenAPI (bez auth) |
+| GET | `/api/vehicle/<vid>/last_km` | Ostatni odczyt licznika pojazdu |
+| GET | `/api/vehicle/<vid>/equipment` | Sprzęt pojazdu |
+| GET | `/api/quick-status` | Status pojazdów dla pulpitu |
+| GET | `/api/drivers` | Słownik kierowców |
+| GET | `/api/search?q=...` | Wyszukiwanie w rejestrach |
+| GET | `/api/history/<table>/<record_id>` | Historia zmian rekordu |
+| POST | `/api/trips` | Dodaj wyjazd (JSON) |
+| POST | `/api/fuel` | Dodaj tankowanie (JSON) |
+| POST | `/api/maintenance` | Dodaj wpis serwisowy (JSON) |
+| POST | `/api/quick-fuel` | Szybkie tankowanie |
+| POST | `/api/quick-maintenance` | Szybki wpis serwisowy |
+| POST | `/api/import/csv` | Import CSV (multipart) |
+
+Interfejs użytkownika to strony serwerowe (session + CSRF). Wszystkie endpointy `/api/*` wymagają logowania i point-rate-limit (Flask-Limiter).
+
 ## Architecture
 
 ```

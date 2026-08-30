@@ -41,11 +41,11 @@ _VALID_STATUSES = frozenset({"pending", "completed"})
 class AddMaintenanceCommand:
     """Input DTO for AddMaintenanceUseCase — all raw strings from form/JSON."""
 
-    vehicle_id: str
+    vehicle_id: str | int
     date_val: str
     description: str
     odometer: str | None
-    cost: str | None
+    cost: str | float | None
     notes: str
     added_by: str
     status: str = "pending"
@@ -391,21 +391,26 @@ class CreateNextMaintenanceUseCase:
         self._maintenance_repo = maintenance_repo
 
     def execute_instance(self, cmd: CreateNextMaintenanceCommand) -> dict:
-        """Clone entry. Returns original row.
+        """Clone entry. Returns the newly created entry (not the source).
 
         Raises:
             NotFoundError:  if source entry does not exist.
             ForbiddenError: if requester is neither owner nor admin.
         """
-        row = self._maintenance_repo.create_next(cmd.entry_id, added_by=cmd.added_by)
-        if not row:
+        # ── 1. Existence & ownership check (on the SOURCE row) ─────────
+        entry = self._maintenance_repo.get_by_id(cmd.entry_id)
+        if not entry:
             raise NotFoundError("Nie znaleziono wpisu serwisowego.")
-        if not cmd.is_admin and row.get("added_by") != cmd.requester:
+        if not cmd.is_admin and entry.get("added_by") != cmd.requester:
             raise ForbiddenError("Brak uprawnień.")
+        # ── 2. Clone ───────────────────────────────────────────────────
+        new_row = self._maintenance_repo.create_next(cmd.entry_id, added_by=cmd.added_by)
+        if not new_row:
+            raise NotFoundError("Nie znaleziono wpisu serwisowego.")
         AuditService.log(
             "Duplikacja", "Serwis", f"Źródło ID: {cmd.entry_id}", username=cmd.requester
         )
-        return row
+        return new_row
 
     @classmethod
     def execute(cls, cmd: CreateNextMaintenanceCommand) -> dict:
@@ -420,7 +425,7 @@ class CreateNextMaintenanceUseCase:
 # ---------------------------------------------------------------------------
 
 
-def _to_float_field(value: str | None, field_name: str) -> float | None:
+def _to_float_field(value: str | float | None, field_name: str) -> float | None:
     """Parse optional float form field; raises ValueError with field name on bad input."""
     if value in (None, ""):
         return None

@@ -1,8 +1,28 @@
-"""Tests for backend/routes/auth.py — login/logout flows."""
+"""Tests for backend/routes/auth.py — login/logout, lockout (B.7) i MFA (B.8)."""
 
 from unittest.mock import MagicMock, patch
 
+import pyotp
 from werkzeug.security import generate_password_hash
+
+from backend.infrastructure.cache.redis_cache import MISSING
+from backend.services.cache_service import cache
+
+TEST_USER = {
+    "id": 42,
+    "username": "testuser",
+    "password": generate_password_hash("correct-password"),
+    "display_name": "Test User",
+    "is_admin": False,
+    "totp_secret": None,
+    "totp_enabled": False,
+}
+
+
+def _auth_user(**overrides):
+    user = dict(TEST_USER)
+    user.update(overrides)
+    return user
 
 
 class TestLoginRoute:
@@ -30,13 +50,7 @@ class TestLoginRoute:
         mock_get_db.return_value = mock_conn
         mock_cur = MagicMock()
         mock_get_cursor.return_value = mock_cur
-        mock_cur.fetchone.return_value = {
-            "id": 42,
-            "username": "testuser",
-            "password": generate_password_hash("correct-password"),
-            "display_name": "Test User",
-            "is_admin": False,
-        }
+        mock_cur.fetchone.return_value = _auth_user()
 
         response = client.post(
             "/login",
@@ -54,6 +68,37 @@ class TestLoginRoute:
             assert sess["display_name"] == "Test User"
             assert sess["is_admin"] is False
             assert "_csrf_token" in sess
+            assert "session_started_at" in sess
+
+    @patch("backend.routes.auth.get_cursor")
+    @patch("backend.routes.auth.get_db")
+    def test_session_is_regenerated_after_login(self, mock_get_db, mock_get_cursor, client):
+        """B.3 — login nie przejmuje starego stanu sesji (anti session fixation)."""
+        with client.session_transaction() as sess:
+            sess["_csrf_token"] = "token123"
+            sess["injected_marker"] = "attacker-value"
+
+        mock_conn = MagicMock()
+        mock_get_db.return_value = mock_conn
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.fetchone.return_value = _auth_user()
+
+        response = client.post(
+            "/login",
+            data={
+                "_csrf_token": "token123",
+                "username": "testuser",
+                "password": "correct-password",
+            },
+        )
+
+        assert response.status_code == 302
+        with client.session_transaction() as sess:
+            assert sess["user_id"] == 42
+            assert sess["_csrf_token"] != "token123"  # token przekręcony
+            assert "injected_marker" not in sess  # obcy stan usunięty
+            assert "session_started_at" in sess
 
     @patch("backend.routes.auth.get_cursor")
     @patch("backend.routes.auth.get_db")
@@ -66,13 +111,7 @@ class TestLoginRoute:
         mock_get_db.return_value = mock_conn
         mock_cur = MagicMock()
         mock_get_cursor.return_value = mock_cur
-        mock_cur.fetchone.return_value = {
-            "id": 1,
-            "username": "testuser",
-            "password": generate_password_hash("real-password"),
-            "display_name": "Test User",
-            "is_admin": False,
-        }
+        mock_cur.fetchone.return_value = _auth_user()
 
         response = client.post(
             "/login",
@@ -110,11 +149,16 @@ class TestLoginRoute:
 
         assert response.status_code == 200
 
+
+class TestAdminRepairRemoved:
+    """B.9 — user o nazwie 'admin' bez flagi is_admin NIE jest auto-proowane."""
+
     @patch("backend.routes.auth.AuditService.log")
     @patch("backend.routes.auth.get_cursor")
     @patch("backend.routes.auth.get_db")
-    def test_admin_auto_repair_flag(self, mock_get_db, mock_get_cursor, mock_audit_log, client):
-        """User named 'admin' without is_admin flag gets auto-repaired and logged."""
+    def test_admin_username_not_auto_promoted(
+        self, mock_get_db, mock_get_cursor, mock_audit_log, client
+    ):
         with client.session_transaction() as sess:
             sess["_csrf_token"] = "token123"
 
@@ -122,46 +166,204 @@ class TestLoginRoute:
         mock_get_db.return_value = mock_conn
         mock_cur = MagicMock()
         mock_get_cursor.return_value = mock_cur
-
-        # First call: SELECT user (is_admin=False for user named 'admin')
-        # Second call: UPDATE returning is_admin=True
-        mock_cur.fetchone.side_effect = [
-            {
-                "id": 1,
-                "username": "admin",
-                "password": generate_password_hash("adminpass"),
-                "display_name": "Admin",
-                "is_admin": False,
-            },
-            {"is_admin": True},  # UPDATE RETURNING result
-        ]
+        mock_cur.fetchone.return_value = _auth_user(
+            id=1, username="admin", display_name="Admin", is_admin=False
+        )
 
         response = client.post(
             "/login",
             data={
                 "_csrf_token": "token123",
                 "username": "admin",
-                "password": "adminpass",
+                "password": "correct-password",
             },
         )
 
         assert response.status_code == 302
         with client.session_transaction() as sess:
-            assert sess["is_admin"] is True
+            assert sess["is_admin"] is False
+        # Brak jakichkolwiek wpisów "Autonaprawa" i brak UPDATE na DB.
+        mock_audit_log.assert_not_called()
+        assert mock_cur.execute.call_count == 1  # tylko SELECT przez get_cursor
 
-        mock_audit_log.assert_called_once_with(
-            "Autonaprawa",
-            "Admin",
-            "Automatyczne przywrócenie is_admin=TRUE dla konta admin.",
-            user_id=1,
-            username="admin",
-        )
+
+class TestLoginLockout:
+    """B.7 — blokada konta po zbyt wielu nieudanych próbach."""
+
+    def _attempt(self, client, username, password, user, csrf="token123"):
+        with client.session_transaction() as sess:
+            sess["_csrf_token"] = csrf
+        with (
+            patch("backend.routes.auth.get_db") as mock_get_db,
+            patch("backend.routes.auth.get_cursor") as mock_get_cursor,
+        ):
+            mock_conn = MagicMock()
+            mock_get_db.return_value = mock_conn
+            mock_cur = MagicMock()
+            mock_get_cursor.return_value = mock_cur
+            mock_cur.fetchone.return_value = user
+            return client.post(
+                "/login",
+                data={
+                    "_csrf_token": csrf,
+                    "username": username,
+                    "password": password,
+                },
+            )
+
+    def test_account_locks_after_max_attempts(self, client, app):
+        username = "lockuser"
+        cache.delete(f"login_fail:{username}")
+
+        user = _auth_user(username=username)
+        # Wyczerpujemy limit nieudanych prób.
+        for _ in range(5):
+            resp = self._attempt(client, username, "wrong-password", user)
+            assert resp.status_code == 200
+
+        # Poprawne hasło nie pomaga — konto zablokowane.
+        resp = self._attempt(client, username, "correct-password", user)
+        assert resp.status_code == 200
+        assert not resp.headers.get("Location")
+        assert _lockout_count(username) >= 5
+
+        cache.delete(f"login_fail:{username}")
+
+    def test_successful_login_resets_lockout_counter(self, client, app):
+        username = "resetuser"
+        cache.delete(f"login_fail:{username}")
+
+        user = _auth_user(username=username)
+        # Trzy nieudane próby poniżej progu.
+        for _ in range(3):
+            self._attempt(client, username, "wrong-password", user)
+
+        # Poprawne hasło — sukces i wyczyszczenie licznika.
+        resp = self._attempt(client, username, "correct-password", user)
+        assert resp.status_code == 302
+        assert _lockout_count(username) == 0
+
+    def test_unknown_username_not_recorded_in_lockout(self, client):
+        """B.7 — boty próbujące nieistniejących userów nie zaśmiecają cache."""
+        username = "ghostuser"
+        cache.delete(f"login_fail:{username}")
+
+        for _ in range(3):
+            self._attempt(client, username, "whatever", None)
+
+        assert _lockout_count(username) == 0
+
+
+class TestMfaLogin:
+    """B.8 — dwuetapowe logowanie TOTP."""
+
+    def _setup_login(self, client, user, csrf="token123"):
+        with (
+            patch("backend.routes.auth.get_db") as mock_get_db,
+            patch("backend.routes.auth.get_cursor") as mock_get_cursor,
+        ):
+            mock_conn = MagicMock()
+            mock_get_db.return_value = mock_conn
+            mock_cur = MagicMock()
+            mock_get_cursor.return_value = mock_cur
+            mock_cur.fetchone.return_value = user
+            with client.session_transaction() as sess:
+                sess["_csrf_token"] = csrf
+            first = client.post(
+                "/login",
+                data={
+                    "_csrf_token": csrf,
+                    "username": user["username"],
+                    "password": "correct-password",
+                },
+            )
+        # Po udanym kroku 1 token CSRF jest rotowany w after_request — zwracamy nowy.
+        with client.session_transaction() as sess:
+            return first, sess["_csrf_token"]
+
+    def test_mfa_user_sees_second_step(self, client):
+        secret = pyotp.random_base32()
+        user = _auth_user(username="totpuser", totp_secret=secret, totp_enabled=True)
+
+        resp, _ = self._setup_login(client, user)
+
+        # Strona logowania (krok 2) zwrócona, bez ustanowionej sesji.
+        assert resp.status_code == 200
+        assert "twofa_code" in resp.get_data(as_text=True)
+        with client.session_transaction() as sess:
+            assert sess.get("mfa_pending_uid") == user["id"]
+            assert "user_id" not in sess
+
+    def test_mfa_valid_code_logs_in(self, client, app):
+        secret = pyotp.random_base32()
+        username = "totpok"
+        cache.delete(f"login_fail:{username}")
+        user = _auth_user(username=username, totp_secret=secret, totp_enabled=True)
+
+        _, fresh_csrf = self._setup_login(client, user)
+        code = pyotp.TOTP(secret).now()
+
+        # Krok 2 — poprawny kod.
+        with (
+            patch("backend.routes.auth.get_db") as mock_get_db,
+            patch("backend.routes.auth.get_cursor") as mock_get_cursor,
+        ):
+            mock_conn = MagicMock()
+            mock_get_db.return_value = mock_conn
+            mock_cur = MagicMock()
+            mock_get_cursor.return_value = mock_cur
+            mock_cur.fetchone.return_value = user
+            resp = client.post(
+                "/login",
+                data={"_csrf_token": fresh_csrf, "twofa_code": code},
+            )
+
+        assert resp.status_code == 302
+        with client.session_transaction() as sess:
+            assert sess["user_id"] == user["id"]
+            assert "mfa_pending_uid" not in sess
+        cache.delete(f"login_fail:{username}")
+
+    def test_mfa_wrong_code_keeps_password_session(self, client):
+        secret = pyotp.random_base32()
+        username = "totpbad"
+        cache.delete(f"login_fail:{username}")
+        user = _auth_user(username=username, totp_secret=secret, totp_enabled=True)
+
+        _, fresh_csrf = self._setup_login(client, user)
+
+        with (
+            patch("backend.routes.auth.get_db") as mock_get_db,
+            patch("backend.routes.auth.get_cursor") as mock_get_cursor,
+        ):
+            mock_conn = MagicMock()
+            mock_get_db.return_value = mock_conn
+            mock_cur = MagicMock()
+            mock_get_cursor.return_value = mock_cur
+            mock_cur.fetchone.return_value = user
+            resp = client.post(
+                "/login",
+                data={"_csrf_token": fresh_csrf, "twofa_code": "000000"},
+            )
+
+        assert resp.status_code == 200
+        with client.session_transaction() as sess:
+            assert sess.get("mfa_pending_uid") == user["id"]
+            assert "user_id" not in sess
+        # Nieprawidłowy kod podbija licznik blokady.
+        assert _lockout_count(username) >= 1
+        cache.delete(f"login_fail:{username}")
+
+
+def _lockout_count(username):
+    value = cache.get(f"login_fail:{username}")
+    return 0 if value is MISSING else int(value)
 
 
 class TestLogoutRoute:
     def test_logout_clears_session(self, authenticated_client):
-        """GET /logout clears the session and redirects to login."""
-        response = authenticated_client.get("/logout")
+        """Logging out clears the session and redirects to login."""
+        response = authenticated_client.post("/logout", data={"_csrf_token": "valid-csrf-token"})
         assert response.status_code == 302
         assert "/login" in response.headers.get("Location", "")
 
@@ -171,6 +373,6 @@ class TestLogoutRoute:
 
     def test_logout_when_not_logged_in(self, client):
         """Logging out without a session still redirects to login."""
-        response = client.get("/logout")
+        response = client.post("/logout")
         assert response.status_code == 302
         assert "/login" in response.headers.get("Location", "")

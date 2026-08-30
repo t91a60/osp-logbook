@@ -136,17 +136,42 @@
     localStorage.removeItem(LEGACY_QUEUE_KEY);
   }
 
+  function withQueueLock(mutator) {
+    // B.6 — Web Locks API: atomowy read-modify-write kolejki współdzielonej
+    // między zakładkami. Chroni przed utratą wpisu przy jednoczesnym zapisie
+    // w dwóch kartach (np. list + quick-trip). Brak wolnych karabinków →
+    // sekwencyjna obietnica + lokalny lock w saveQueue() (fallback dla Safari).
+    if (navigator.locks && typeof navigator.locks.request === 'function') {
+      return navigator.locks.request('osp_quick_queue_lock', { mode: 'exclusive' }, function () {
+        var queue = loadQueue();
+        mutator(queue);
+        saveQueue(queue);
+      });
+    }
+    return Promise.resolve().then(function () {
+      var queue = loadQueue();
+      mutator(queue);
+      saveQueue(queue);
+    });
+  }
+
   function enqueue(payload) {
-    var queue = loadQueue();
-    queue.push(payload);
-    saveQueue(queue);
+    return withQueueLock(function (queue) {
+      queue.push(payload);
+    });
   }
 
   function removeFromQueueById(localId) {
-    var queue = loadQueue().filter(function (item) {
-      return item && item.localId !== localId;
+    return withQueueLock(function (queue) {
+      var idx = 0;
+      while (idx < queue.length) {
+        if (queue[idx] && queue[idx].localId === localId) {
+          queue.splice(idx, 1);
+        } else {
+          idx += 1;
+        }
+      }
     });
-    saveQueue(queue);
   }
 
   function showUndoToast(localId) {
@@ -361,7 +386,26 @@
       }
     }
 
-    saveQueue(remaining);
+    // Atomic merge pod lockiem (B.6): bierzemy wpisy DODANE podczas flusha
+    // (nieobecne w snapshotcie `queue`) + wpisy, których nie udało się wysłać.
+    // Celowo pomijamy wpisy ze snapshotu wysłane pomyślnie — bez tego po
+    // ponownym enqueue spuściłyby się zduplikowane.
+    var snapshotIds = {};
+    queue.forEach(function (item) {
+      if (item && item.localId) snapshotIds[item.localId] = true;
+    });
+    await withQueueLock(function (current) {
+      var kept = {};
+      current.forEach(function (item) {
+        if (item && item.localId && !snapshotIds[item.localId]) {
+          kept[item.localId] = item;
+        }
+      });
+      remaining.forEach(function (item) {
+        if (item && item.localId) kept[item.localId] = item;
+      });
+      saveQueue(Object.keys(kept).map(function (key) { return kept[key]; }));
+    });
   }
 
   function queueForRetry(localId, payload) {
