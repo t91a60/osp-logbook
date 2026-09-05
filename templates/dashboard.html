@@ -1,13 +1,24 @@
-{% extends "base.html" %}
-{% block title %}Start – OSP Logbook{% endblock %}
-
-{% block content %}
+{% extends "base.html" %} {% block title %}Start – OSP Logbook{% endblock %} {%
+block nav_actions %} {% if vehicle_cards %}
+<button
+  id="quickTripFab"
+  class="nav-btn no-print"
+  type="button"
+  aria-label="Szybki wyjazd"
+  data-vehicle-id="{{ vehicle_cards[0].id }}"
+  data-vehicle-name="{{ vehicle_cards[0].name }}"
+  data-quick-trip-trigger="1"
+>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+    <path d="M12 5v14M5 12h14" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+</button>
+{% endif %} {% endblock %} {% block content %}
 <div class="page">
-
-<script nonce="{{ csp_nonce() }}">
-  document.body.setAttribute('data-autorefresh', 'true');
-  document.body.setAttribute('data-dashboard-loading', 'true');
-</script>
+  <script nonce="{{ csp_nonce() }}">
+    document.body.setAttribute("data-autorefresh", "true");
+    document.body.setAttribute("data-dashboard-loading", "true");
+  </script>
 
   <div class="dashboard-skeleton" aria-hidden="true">
     <span class="skeleton skeleton-line-w42"></span>
@@ -18,41 +29,57 @@
   </div>
 
   <div class="dashboard-content">
-
-  <!-- Active Trip Banner — shown via JS when localStorage has active trip -->
-  <div id="activeTripCard" class="active-trip-card hidden" aria-live="polite">
-    <div class="active-trip-pulse"></div>
-    <div class="active-trip-content">
-      <div class="active-trip-label">WYJAZD W TOKU</div>
-      <div class="active-trip-vehicle" id="activeTripVehicle">—</div>
-      <div class="active-trip-driver" id="activeTripDriver">—</div>
-      <div class="active-trip-purpose" id="activeTripPurpose">—</div>
-      <div class="active-trip-timer" id="activeTripTimer">00:00:00</div>
+    <!-- Active Trip Banner — shown via JS when localStorage has active trip -->
+    <div id="activeTripCard" class="active-trip-card hidden" aria-live="polite">
+      <div class="active-trip-pulse"></div>
+      <div class="active-trip-content">
+        <div class="active-trip-label">WYJAZD W TOKU</div>
+        <div class="active-trip-vehicle" id="activeTripVehicle">—</div>
+        <div class="active-trip-driver" id="activeTripDriver">—</div>
+        <div class="active-trip-purpose" id="activeTripPurpose">—</div>
+        <div class="active-trip-timer" id="activeTripTimer">00:00:00</div>
+      </div>
+      <div class="active-trip-actions">
+        <a
+          href="{{ url_for('trips', complete='1') }}"
+          class="btn btn-complete-trip secondary"
+          id="activeTripCompleteLink"
+        >
+          Uzupełnij dane
+        </a>
+        <a
+          href="{{ url_for('trips', complete='1') }}#trip_time_end"
+          class="btn btn-complete-trip"
+          id="activeTripFinishLink"
+        >
+          Zakończ wyjazd
+        </a>
+      </div>
     </div>
-    <div class="active-trip-actions">
-      <a href="{{ url_for('trips', complete='1') }}" class="btn btn-complete-trip secondary" id="activeTripCompleteLink">
-        Uzupełnij dane
-      </a>
-      <a href="{{ url_for('trips', complete='1') }}#trip_time_end" class="btn btn-complete-trip" id="activeTripFinishLink">
-        Zakończ wyjazd
-      </a>
-    </div>
-  </div>
 
-  <!-- Overdue Maintenance Alert -->
-  {% if total_overdue is defined and total_overdue > 0 %}
-  <div class="alert alert-warning mt-16" role="alert">
-    <strong>⚠ {{ total_overdue }} zaległych serwisów</strong>
-    {% if overdue_vehicles %}
+    <!-- Overdue Maintenance Alert -->
+    {% if total_overdue is defined and total_overdue > 0 %}
+    <div class="alert alert-warning mt-16" role="alert">
+      <strong>{{ total_overdue }} zaległych serwisów</strong>
+      {% if overdue_vehicles %}
       <span class="text-muted"> — {{ overdue_vehicles|join(', ') }}</span>
+      {% endif %}
+      <a
+        href="{{ url_for('maintenance', status='overdue') }}"
+        class="btn btn-secondary btn-sm"
+        >Pokaż</a
+      >
+    </div>
     {% endif %}
+<<<<<<< Updated upstream
     <a href="{{ url_for('maintenance', status='overdue') }}" class="btn btn-sm mi-2">Pokaż</a>
   </div>
   {% endif %}
+=======
+>>>>>>> Stashed changes
 
-  <!-- Quick Stats -->
-  <div class="card mt-16">
-    <div class="card-title">{{ today }}</div>
+    <!-- Quick Stats -->
+    <div class="section-title">{{ today }}</div>
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-value">{{ stats.trips }}</div>
@@ -67,239 +94,393 @@
         <div class="stat-label">Serwis</div>
       </div>
     </div>
-  </div>
 
-  <!-- Search Bar -->
-  <div class="card mt-16">
-    <form action="{{ url_for('search') }}" method="get" role="search" class="search-form">
-      <input type="search" name="q" placeholder="Szukaj w wyjazdach, tankowaniach, serwisie..."
-             aria-label="Wyszukiwanie" class="search-input" autocomplete="off">
-      <button type="submit" class="search-btn" aria-label="Szukaj">Szukaj</button>
+    <!-- Search Bar -->
+    <form
+      action="{{ url_for('search') }}"
+      method="get"
+      role="search"
+      class="search-form mt-16"
+    >
+      <input
+        type="search"
+        name="q"
+        placeholder="Szukaj w wyjazdach, tankowaniach, serwisie..."
+        aria-label="Wyszukiwanie"
+        class="search-input"
+        autocomplete="off"
+      />
+      <button type="submit" class="search-btn" aria-label="Szukaj">
+        Szukaj
+      </button>
     </form>
-  </div>
 
-  <!-- Vehicle Cards -->
-  {% if vehicle_cards %}
-  <h2 class="section-title">Pojazdy</h2>
-  <div role="list" aria-label="Lista pojazdów">
-  {% for vc in vehicle_cards %}
-  <div class="vehicle-card" role="listitem">
-    <a href="{{ url_for('trips', vehicle_id=vc.id) }}" class="block-link">
-      <div class="vehicle-card-name">
-        {% if vc.type %}<span class="vehicle-type">{{ vc.type }} </span>{% endif %}{{ vc.name }}
-        {% if vc.overdue_count is defined and vc.overdue_count > 0 %}
-          <span class="badge badge-error" aria-label="{{ vc.overdue_count }} zaległych serwisów">{{ vc.overdue_count }} serwis</span>
-        {% endif %}
-      </div>
-      </div>
-      <div class="vehicle-card-plate">{{ vc.plate or '—' }}</div>
-      <div class="vehicle-card-stats">
-        <span>
-          {% if vc.last_km %}
-            <strong class="text-strong">{{ "{:,}".format(vc.last_km).replace(",", " ") }} km</strong>
-          {% else %}
-            Brak danych km
-          {% endif %}
-        </span>
-        &nbsp;·&nbsp;
-        <span>
-          {% if vc.days_ago is not none %}
-            {% if vc.days_ago == 0 %}Wyjazd dzisiaj
-            {% elif vc.days_ago == 1 %}Wyjazd wczoraj
-            {% else %}Ostatni wyjazd {{ vc.days_ago }} dni temu{% endif %}
-          {% else %}
-            Brak wyjazdów
-          {% endif %}
-        </span>
-      </div>
-    </a>
-    <div class="vehicle-card-actions stack">
-      <button class="vehicle-card-btn primary xl" id="btn-trip-{{ vc.id }}"
-              data-vehicle-id="{{ vc.id }}"
-              data-vehicle-name="{{ vc.name }}"
-              aria-label="Szybki wyjazd dla {{ vc.name }}"
-              data-quick-trip-trigger="1" type="button">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        Szybki Wyjazd
-      </button>
-      <div class="flex-row">
-        <a href="{{ url_for('trips', vehicle_id=vc.id, add=1) }}" class="vehicle-card-btn flex-1">
-          Pełny formularz
+    <!-- Vehicle Cards -->
+    {% if vehicle_cards %}
+    <div class="section-title">Pojazdy</div>
+    <div role="list" aria-label="Lista pojazdów">
+      {% for vc in vehicle_cards %}
+      <div class="vehicle-cell" role="listitem">
+        <a
+          href="{{ url_for('trips', vehicle_id=vc.id) }}"
+          class="vehicle-cell-link"
+        >
+          <span class="vehicle-cell-icon">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 11l1.5-4.5A2 2 0 018.4 5h7.2a2 2 0 011.9 1.5L19 11" />
+              <path d="M4 11h16a1 1 0 011 1v4a1 1 0 01-1 1h-1" />
+              <circle cx="7" cy="17" r="2" />
+              <circle cx="17" cy="17" r="2" />
+            </svg>
+          </span>
+          <span class="vehicle-cell-body">
+            <!-- prettier-ignore -->
+            <span class="vehicle-cell-name">
+              {% if vc.type %}<span class="vehicle-type">{{ vc.type }}</span>{%
+              endif %}{{ vc.name }} {% if vc.overdue_count is defined and
+              vc.overdue_count > 0 %}
+              <span
+                class="badge badge-error"
+                aria-label="{{ vc.overdue_count }} zaległych serwisów"
+                >{{ vc.overdue_count }} serwis</span
+              >
+              {% endif %}
+            </span>
+            <span class="vehicle-cell-plate">{{ vc.plate or '—' }}</span>
+            <!-- prettier-ignore -->
+            <span class="vehicle-cell-stats">
+              {% if vc.last_km %}
+              <strong
+                >{{ "{:,}".format(vc.last_km).replace(",", " ") }} km</strong
+              >
+              {% else %} Brak danych km {% endif %} {% if vc.days_ago is not
+              none %} {% if vc.days_ago == 0 %}· Wyjazd dzisiaj {% elif
+              vc.days_ago == 1 %}· Wyjazd wczoraj {% else %}· Ostatni wyjazd {{
+              vc.days_ago }} dni temu{% endif %} {% else %} · Brak wyjazdów {%
+              endif %}
+            </span>
+          </span>
+          <span class="vehicle-cell-chevron" aria-hidden="true"></span>
         </a>
-        <a href="{{ url_for('fuel', vehicle_id=vc.id, add=1) }}" class="vehicle-card-btn flex-1" id="btn-fuel-{{ vc.id }}">
-          ⛽ Paliwo
-        </a>
+        <div class="vehicle-cell-actions cards-row">
+          <button
+            class="vehicle-cell-btn primary xl"
+            id="btn-trip-{{ vc.id }}"
+            data-vehicle-id="{{ vc.id }}"
+            data-vehicle-name="{{ vc.name }}"
+            aria-label="Szybki wyjazd dla {{ vc.name }}"
+            data-quick-trip-trigger="1"
+            type="button"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Szybki Wyjazd
+          </button>
+          <a
+            href="{{ url_for('trips', vehicle_id=vc.id, add=1) }}"
+            class="vehicle-cell-btn"
+          >
+            Pełny formularz
+          </a>
+          <a
+            href="{{ url_for('fuel', vehicle_id=vc.id, add=1) }}"
+            class="vehicle-cell-btn"
+            id="btn-fuel-{{ vc.id }}"
+          >
+            Paliwo
+          </a>
+        </div>
       </div>
+      {% endfor %}
     </div>
-  </div>
-  {% endfor %}
-  </div>
-  {% endif %}
+    {% endif %}
 
-  <!-- Recent Trips -->
-  {% if recent_trips %}
-  <div class="section-title">Ostatnie wyjazdy</div>
-  {% for t in recent_trips %}
-  <div class="entry">
-    <div class="entry-header">
-      <span class="entry-vehicle">{{ t.vname }}</span>
-      <span class="entry-date">{{ t.date }}</span>
+    <!-- Recent Trips -->
+    {% if recent_trips %}
+    <div class="section-title mt-16">Ostatnie wyjazdy</div>
+    <div role="list" aria-label="Ostatnie wyjazdy">
+      {% for t in recent_trips %}
+      <div class="entry" role="listitem">
+        <div class="entry-header">
+          <span class="entry-vehicle">{{ t.vname }}</span>
+          <span class="entry-date">{{ t.date }}</span>
+        </div>
+        <div class="entry-main">{{ t.purpose }}</div>
+        <div class="entry-meta">
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          {{ t.driver }} {% if t.odo_start and t.odo_end %}
+          <span class="badge">{{ t.odo_end - t.odo_start }} km</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
     </div>
-    <div class="entry-main">{{ t.purpose }}</div>
-    <div class="entry-meta">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      {{ t.driver }}
-      {% if t.odo_start and t.odo_end %}
-      <span class="badge">{{ t.odo_end - t.odo_start }} km</span>
+
+    {% if trips_total_pages and trips_total_pages > 1 %}
+    <nav class="pagination no-print" aria-label="Stronicowanie wyjazdów">
+      {% if trips_page > 1 %}
+      <a
+        href="{{ url_for('dashboard', trips_page=trips_page-1, fuel_page=fuel_page) }}"
+        aria-label="Poprzednia strona wyjazdów"
+        >Wcześniejsze ·</a
+      >
+      {% else %}
+      <span aria-disabled="true">Wcześniejsze ·</span>
       {% endif %}
-    </div>
-  </div>
-  {% endfor %}
+      <span aria-current="true"
+        >Strona {{ trips_page }} / {{ trips_total_pages }}</span
+      >
+      {% if trips_page < trips_total_pages %}
+      <a
+        href="{{ url_for('dashboard', trips_page=trips_page+1, fuel_page=fuel_page) }}"
+        aria-label="Następna strona wyjazdów"
+        >· Następne</a
+      >
+      {% else %}
+      <span aria-disabled="true">· Następne</span>
+      {% endif %}
+    </nav>
+    {% endif %} {% endif %}
 
-  {% if trips_total_pages and trips_total_pages > 1 %}
-  <nav class="pagination no-print" aria-label="Stronicowanie wyjazdów">
-    {% if trips_page > 1 %}
-    <a href="{{ url_for('dashboard', trips_page=trips_page-1, fuel_page=fuel_page) }}" aria-label="Poprzednia strona wyjazdów">← Wcześniejsze wyjazdy</a>
-    {% else %}
-    <span aria-disabled="true">← Wcześniejsze wyjazdy</span>
+    <!-- Recent Fuel -->
+    {% if recent_fuel %}
+    <div class="section-title mt-16">Ostatnie tankowania</div>
+    <div role="list" aria-label="Ostatnie tankowania">
+      {% for f in recent_fuel %}
+      <div class="entry" role="listitem">
+        <div class="entry-header">
+          <span class="entry-vehicle">{{ f.vname }}</span>
+          <span class="entry-date">{{ f.date }}</span>
+        </div>
+        <div class="entry-meta">
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          {{ f.driver }}
+          <span class="badge">{{ f.liters }} L</span>
+          {% if f.cost %}<span class="badge"
+            >{{ "%.2f"|format(f.cost) }} zł</span
+          >{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if fuel_total_pages and fuel_total_pages > 1 %}
+    <nav class="pagination no-print" aria-label="Stronicowanie tankowań">
+      {% if fuel_page > 1 %}
+      <a
+        href="{{ url_for('dashboard', trips_page=trips_page, fuel_page=fuel_page-1) }}"
+        aria-label="Poprzednia strona tankowań"
+        >Wcześniejsze ·</a
+      >
+      {% else %}
+      <span aria-disabled="true">Wcześniejsze ·</span>
+      {% endif %}
+      <span aria-current="true"
+        >Strona {{ fuel_page }} / {{ fuel_total_pages }}</span
+      >
+      {% if fuel_page < fuel_total_pages %}
+      <a
+        href="{{ url_for('dashboard', trips_page=trips_page, fuel_page=fuel_page+1) }}"
+        aria-label="Następna strona tankowań"
+        >· Następne</a
+      >
+      {% else %}
+      <span aria-disabled="true">· Następne</span>
+      {% endif %}
+    </nav>
+    {% endif %} {% endif %} {% if not recent_trips and not recent_fuel and not
+    vehicle_cards %}
+    <div class="empty-state mt-32">
+      <div class="empty-state-icon">
+        <svg
+          width="30"
+          height="30"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
+        </svg>
+      </div>
+      <p>Brak wpisów. Zacznij od dodania pojazdu.</p>
+      <div class="mt-16">
+        <a href="{{ url_for('vehicles') }}" class="btn btn-primary"
+          >Dodaj pojazd</a
+        >
+      </div>
+    </div>
     {% endif %}
-    <span aria-current="true">Strona {{ trips_page }} z {{ trips_total_pages }}</span>
-    {% if trips_page < trips_total_pages %}
-    <a href="{{ url_for('dashboard', trips_page=trips_page+1, fuel_page=fuel_page) }}" aria-label="Następna strona wyjazdów">Następne wyjazdy →</a>
-    {% else %}
-    <span aria-disabled="true">Następne wyjazdy →</span>
-    {% endif %}
-  </nav>
-  {% endif %}
-  {% endif %}
 
-  <!-- Recent Fuel -->
-  {% if recent_fuel %}
-  <div class="section-title">Ostatnie tankowania</div>
-  {% for f in recent_fuel %}
-  <div class="entry">
-    <div class="entry-header">
-      <span class="entry-vehicle">{{ f.vname }}</span>
-      <span class="entry-date">{{ f.date }}</span>
+    <div
+      id="quickTripSheet"
+      class="bottom-sheet hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Szybki Wyjazd"
+    >
+      <div class="bottom-sheet-handle"></div>
+      <div class="bottom-sheet-header">
+        <span class="bottom-sheet-title">Szybki Wyjazd</span>
+        <button
+          id="quickTripCloseBtn"
+          class="btn-close-sheet"
+          aria-label="Zamknij"
+          type="button"
+        >
+          &times;
+        </button>
+      </div>
+      <div class="bottom-sheet-body">
+        <div class="form-field mt-4">
+          <label class="form-label" for="quickVehicleSelect">Pojazd</label>
+          <select
+            id="quickVehicleSelect"
+            class="form-select xl"
+            aria-label="Pojazd do szybkiego wyjazdu"
+          >
+            {% for vc in vehicle_cards %} {% if loop.first %}
+            <option value="{{ vc.id }}" data-name="{{ vc.name }}" selected>
+              {% else %}
+            </option>
+
+            <option value="{{ vc.id }}" data-name="{{ vc.name }}">
+              {% endif %} {{ vc.name }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field mt-12">
+          <label class="form-label" for="quickDriverSelect"
+            >Kierowca (wybierz)</label
+          >
+          <select
+            id="quickDriverSelect"
+            class="form-select xl"
+            aria-label="Wybierz kierowcę"
+          >
+            <option value="{{ session.display_name }}" selected>
+              {{ session.display_name }}
+            </option>
+            <option value="__manual__">Inny — wpisz ręcznie</option>
+          </select>
+        </div>
+
+        <div class="form-field mt-12">
+          <label class="form-label" for="quickDriver">Kierowca</label>
+          <input
+            type="text"
+            id="quickDriver"
+            class="form-input xl"
+            value="{{ session.display_name }}"
+            autocomplete="name"
+            placeholder="Imię i nazwisko"
+          />
+        </div>
+
+        <div class="form-field mt-12">
+          <label class="form-label" for="quickTimeStart"
+            >Czas startu (opcjonalnie)</label
+          >
+          <input
+            type="time"
+            id="quickTimeStart"
+            class="form-input xl"
+            aria-label="Czas startu wyjazdu"
+          />
+        </div>
+
+        <div class="form-field mt-12">
+          <label class="form-label" for="quickPurposeInput"
+            >Cel wyjazdu *</label
+          >
+          <input
+            type="text"
+            id="quickPurposeInput"
+            class="form-input xl"
+            placeholder="Np. Akcja ratownicza"
+            required
+            aria-required="true"
+          />
+        </div>
+      </div>
+      <div class="bottom-sheet-footer">
+        <button
+          class="btn btn-primary btn-xl"
+          id="quickTripConfirmBtn"
+          type="button"
+        >
+          START — Wyjezdzam!
+        </button>
+      </div>
     </div>
-    <div class="entry-meta">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      {{ f.driver }}
-      <span class="badge">⛽ {{ f.liters }} L</span>
-      {% if f.cost %}<span class="badge">{{ "%.2f"|format(f.cost) }} zł</span>{% endif %}
-    </div>
+    <div class="bottom-sheet-backdrop hidden" id="quickTripBackdrop"></div>
   </div>
-  {% endfor %}
-
-  {% if fuel_total_pages and fuel_total_pages > 1 %}
-  <nav class="pagination no-print" aria-label="Stronicowanie tankowań">
-    {% if fuel_page > 1 %}
-    <a href="{{ url_for('dashboard', trips_page=trips_page, fuel_page=fuel_page-1) }}" aria-label="Poprzednia strona tankowań">← Wcześniejsze tankowania</a>
-    {% else %}
-    <span aria-disabled="true">← Wcześniejsze tankowania</span>
-    {% endif %}
-    <span aria-current="true">Strona {{ fuel_page }} z {{ fuel_total_pages }}</span>
-    {% if fuel_page < fuel_total_pages %}
-    <a href="{{ url_for('dashboard', trips_page=trips_page, fuel_page=fuel_page+1) }}" aria-label="Następna strona tankowań">Następne tankowania →</a>
-    {% else %}
-    <span aria-disabled="true">Następne tankowania →</span>
-    {% endif %}
-  </nav>
-  {% endif %}
-  {% endif %}
-
-  {% if not recent_trips and not recent_fuel and not vehicle_cards %}
-  <div class="empty-state mt-32">
-    <div class="empty-state-icon">📋</div>
-    <p>Brak wpisów. Zacznij od dodania pojazdu.</p>
-    <div class="mt-16">
-      <a href="{{ url_for('vehicles') }}" class="btn btn-primary">Dodaj pojazd</a>
-    </div>
-  </div>
-  {% endif %}
-
-  {% if vehicle_cards %}
-  <button
-    id="quickTripFab"
-    class="fab no-print"
-    type="button"
-    aria-label="Szybki wyjazd"
-    data-vehicle-id="{{ vehicle_cards[0].id }}"
-    data-vehicle-name="{{ vehicle_cards[0].name }}"
-    data-quick-trip-trigger="1"
-  >
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </button>
-  {% endif %}
-
-  <div id="quickTripSheet" class="bottom-sheet hidden" role="dialog" aria-modal="true" aria-label="Szybki Wyjazd">
-    <div class="bottom-sheet-handle"></div>
-    <div class="bottom-sheet-header">
-      <span>Szybki Wyjazd</span>
-      <button id="quickTripCloseBtn" class="btn-close-sheet" aria-label="Zamknij" type="button">&times;</button>
-    </div>
-    <div class="bottom-sheet-body">
-      <div class="form-field mt-8">
-        <label class="form-label" for="quickVehicleSelect">Pojazd</label>
-        <select id="quickVehicleSelect" class="form-select xl" aria-label="Pojazd do szybkiego wyjazdu">
-          {% for vc in vehicle_cards %}
-          <option value="{{ vc.id }}" data-name="{{ vc.name }}" {% if loop.first %}selected{% endif %}>{{ vc.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-
-      <div class="form-field mt-12">
-        <label class="form-label" for="quickDriverSelect">Kierowca (wybierz)</label>
-        <select id="quickDriverSelect" class="form-select xl" aria-label="Wybierz kierowcę">
-          <option value="{{ session.display_name }}" selected>{{ session.display_name }}</option>
-          <option value="__manual__">Inny — wpisz ręcznie</option>
-        </select>
-      </div>
-
-      <div class="form-field mt-12">
-        <label class="form-label" for="quickDriver">Kierowca</label>
-        <input type="text" id="quickDriver" class="form-input xl" value="{{ session.display_name }}" autocomplete="name" placeholder="Imię i nazwisko">
-      </div>
-
-      <div class="form-field mt-12">
-        <label class="form-label" for="quickTimeStart">Czas startu (opcjonalnie)</label>
-        <input type="time" id="quickTimeStart" class="form-input xl" aria-label="Czas startu wyjazdu">
-      </div>
-
-      <div class="form-field mt-12">
-        <label class="form-label" for="quickPurposeInput">Cel wyjazdu *</label>
-        <input type="text" id="quickPurposeInput" class="form-input xl" placeholder="Np. Akcja ratownicza" required aria-required="true">
-      </div>
-    </div>
-    <div class="bottom-sheet-footer">
-      <button class="btn btn-primary btn-xl" id="quickTripConfirmBtn" type="button">
-        START — Wyjezdzam!
-      </button>
-    </div>
-  </div>
-  <div class="bottom-sheet-backdrop hidden" id="quickTripBackdrop"></div>
-
-  </div>
-
 </div>
-
-  {% block extra_js %}
-    <script nonce="{{ csp_nonce() }}">
-      document.addEventListener('DOMContentLoaded', function () {
-        setTimeout(function () {
-          document.body.removeAttribute('data-dashboard-loading');
-        }, window.SKELETON_DISPLAY_DURATION_MS);
-      });
-    </script>
-    <script nonce="{{ csp_nonce() }}">
-      // Expose CSRF token and small config for the quick-trip JS
-      window.ospConfig = {
-        csrfToken: '{{ csrf_token() }}',
-        apiAddTrip: '{{ url_for("api_add_trip") }}',
-        currentUser: {{ (session.display_name or session.get("username", "")) | tojson }},
-      };
-    </script>
-    <script nonce="{{ csp_nonce() }}" src="{{ asset_url('js/osp-quicktrip.js') }}"></script>
-  {% endblock %}
-
-  {% endblock %}
+{% endblock %} {% block extra_js %}
+<script nonce="{{ csp_nonce() }}">
+  document.addEventListener("DOMContentLoaded", function () {
+    setTimeout(function () {
+      document.body.removeAttribute("data-dashboard-loading");
+    }, window.SKELETON_DISPLAY_DURATION_MS);
+  });
+</script>
+<script nonce="{{ csp_nonce() }}">
+  window.ospConfig = {
+    csrfToken: '{{ csrf_token() }}',
+    apiAddTrip: '{{ url_for("api_add_trip") }}',
+    currentUser: {{ (session.display_name or session.get("username", "")) | tojson }},
+  };
+</script>
+<script
+  nonce="{{ csp_nonce() }}"
+  src="{{ asset_url('js/osp-quicktrip.js') }}"
+></script>
+{% endblock %}

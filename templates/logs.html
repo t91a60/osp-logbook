@@ -1,9 +1,6 @@
-{% extends "base.html" %} {% block title %}Historia Zmian – OSP Logbook{% endblock %} {% block content %}
+{% extends "base.html" %} {% block title %}Historia Zmian – OSP Logbook{%
+endblock %} {% block content %}
 <div class="page">
-  <div class="section-header">
-    <span class="section-title">Logi Zdarzen{% if total is defined %} ({{ total }}){% endif %}</span>
-  </div>
-
   {% if logs %}
   <div class="table-wrap mb-24">
     <table class="data-table" role="table" aria-label="Logi zdarzeń">
@@ -33,19 +30,26 @@
   {% if total_pages is defined and total_pages > 1 %}
   <nav class="pagination" aria-label="Stronicowanie logów">
     {% if page > 1 %}
-    <a href="{{ url_for('logs.logs_list', page=page-1) }}" aria-label="Poprzednia strona">← Wczesniejsze</a>
+    <a
+      href="{{ url_for('logs.logs_list', page=page-1) }}"
+      aria-label="Poprzednia strona"
+      >← Wczesniejsze</a
+    >
     {% else %}
     <span aria-disabled="true">← Wczesniejsze</span>
     {% endif %}
     <span aria-current="true">Strona {{ page }} z {{ total_pages }}</span>
     {% if page < total_pages %}
-    <a href="{{ url_for('logs.logs_list', page=page+1) }}" aria-label="Nastepna strona">Nastepne →</a>
+    <a
+      href="{{ url_for('logs.logs_list', page=page+1) }}"
+      aria-label="Nastepna strona"
+      >Nastepne →</a
+    >
     {% else %}
     <span aria-disabled="true">Nastepne →</span>
     {% endif %}
   </nav>
-  {% endif %}
-  {% else %}
+  {% endif %} {% else %}
   <div class="empty-state">
     <p>Brak historii zmian.</p>
   </div>

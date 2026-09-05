@@ -11,13 +11,15 @@ from backend.application import (
     AddTripUseCase,
     GetTripsQuery,
     GetTripsUseCase,
+    UseCaseFactory,
 )
-from backend.domain.exceptions import ValidationError
+from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from backend.helpers import (
     login_required,
     parse_positive_int,
     parse_trip_equipment_form,
 )
+from backend.services.audit_service import AuditService
 from backend.services.cache_service import get_vehicles_cached
 
 
@@ -107,3 +109,26 @@ def register_routes(app: Flask) -> None:
             total=total,
             add_open=add_open,
         )
+
+    @app.route("/wyjazdy/<int:eid>/usun", methods=["POST"], endpoint="trip_delete")
+    @login_required
+    def trip_delete(eid: int) -> ResponseReturnValue:
+        repo = UseCaseFactory.get_trip_repo()
+        try:
+            repo.delete(
+                trip_id=eid,
+                requester=session["username"],
+                is_admin=bool(session.get("is_admin")),
+            )
+            AuditService.log(
+                "Usunięcie",
+                "Wyjazd",
+                f"ID: {eid}",
+                username=session["username"],
+            )
+            flash("Wyjazd usunięty.", "success")
+        except NotFoundError:
+            flash("Nie znaleziono wyjazdu.", "error")
+        except ForbiddenError:
+            flash("Brak uprawnień do usunięcia wyjazdu.", "error")
+        return redirect(request.referrer or url_for("trips"))

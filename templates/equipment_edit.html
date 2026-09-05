@@ -1,26 +1,52 @@
-{% extends "base.html" %}
-{% block title %}Edytuj sprzet – OSP Logbook{% endblock %}
-{% block content %}
+{% extends "base.html" %} {% block title %}Edytuj sprzet – OSP Logbook{%
+endblock %} {% block content %}
 <div class="page">
-  <div class="section-header">
-    <a href="{{ url_for('equipment.equipment_list', vehicle_id=item.vehicle_id) }}" class="back-link">← Powrót do sprzetu</a>
-    <span class="section-title">Edytuj sprzet</span>
-  </div>
+  <a
+    href="{{ url_for('equipment.equipment_list', vehicle_id=item.vehicle_id) }}"
+    class="back-link"
+  >
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+    Sprzęt
+  </a>
 
   <div class="form-section">
     <form method="POST">
-      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
       <div class="form-grid">
         <div class="form-field full">
           <label class="form-label">Pojazd</label>
-          <input type="text" class="form-input" value="{{ item.vname }}" disabled>
+          <input
+            type="text"
+            class="form-input"
+            value="{{ item.vname }}"
+            disabled
+          />
         </div>
         <div class="form-field full">
           <label class="form-label">Nazwa *</label>
-          <input type="text" name="name" class="form-input" required value="{{ item.name }}">
+          <input
+            type="text"
+            name="name"
+            class="form-input"
+            required
+            value="{{ item.name }}"
+          />
         </div>
         <div class="form-field">
           <label class="form-label">Kategoria</label>
+          <!-- prettier-ignore -->
           <select name="category" class="form-select">
             {% for cat in categories %}
             <option value="{{ cat }}" {% if cat == item.category %}selected{% endif %}>{{ cat }}</option>
@@ -29,15 +55,32 @@
         </div>
         <div class="form-field">
           <label class="form-label">Ilosc</label>
-          <input type="number" name="quantity" class="form-input" value="{{ item.quantity }}" min="1">
+          <input
+            type="number"
+            name="quantity"
+            class="form-input"
+            value="{{ item.quantity }}"
+            min="1"
+          />
         </div>
         <div class="form-field">
           <label class="form-label">Jednostka</label>
-          <input type="text" name="unit" class="form-input" value="{{ item.unit }}" placeholder="szt / m / l">
+          <input
+            type="text"
+            name="unit"
+            class="form-input"
+            value="{{ item.unit }}"
+            placeholder="szt / m / l"
+          />
         </div>
         <div class="form-field full">
           <label class="form-label">Notatki</label>
-          <input type="text" name="notes" class="form-input" value="{{ item.notes or '' }}">
+          <input
+            type="text"
+            name="notes"
+            class="form-input"
+            value="{{ item.notes or '' }}"
+          />
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Zapisz zmiany</button>

@@ -1,15 +1,27 @@
 // OSP Logbook - Core JS (iOS-style interactions)
 
 const Haptics = {
-  light: () => { if(navigator.vibrate) navigator.vibrate(5); },
-  success: () => { if(navigator.vibrate) navigator.vibrate([10, 30, 20]); },
-  error: () => { if(navigator.vibrate) navigator.vibrate([20, 40, 20, 40, 30]); },
-  longPress: () => { if(navigator.vibrate) navigator.vibrate(40); }
+  light: () => {
+    if (navigator.vibrate) navigator.vibrate(5);
+  },
+  success: () => {
+    if (navigator.vibrate) navigator.vibrate([10, 30, 20]);
+  },
+  error: () => {
+    if (navigator.vibrate) navigator.vibrate([20, 40, 20, 40, 30]);
+  },
+  longPress: () => {
+    if (navigator.vibrate) navigator.vibrate(40);
+  },
 };
 window.Haptics = Haptics;
 
-function _hapticSuccess() { Haptics.success(); }
-function _hapticError() { Haptics.error(); }
+function _hapticSuccess() {
+  Haptics.success();
+}
+function _hapticError() {
+  Haptics.error();
+}
 
 function _spinnerArcSVG() {
   return '<svg class="spinner-arc" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle></svg>';
@@ -21,9 +33,11 @@ function _checkmarkSVG() {
 
 function _toastIcon(type) {
   var map = {
-    success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>',
-    error: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18"></path><path d="M6 6l12 12"></path></svg>',
-    info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 10v6"></path><path d="M12 7h.01"></path></svg>'
+    success:
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>',
+    error:
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18"></path><path d="M6 6l12 12"></path></svg>',
+    info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 10v6"></path><path d="M12 7h.01"></path></svg>',
   };
   return map[type] || map.info;
 }
@@ -55,15 +69,35 @@ function _showToastItem(container, message, type, duration) {
   toast.className = "toast " + type;
   toast.setAttribute("role", "alert");
   toast.innerHTML =
+<<<<<<< Updated upstream
     '<span class="toast-icon">' + _toastIcon(type) + '</span>' +
     '<span class="toast-message">' + String(message || "") + '</span>' +
+=======
+    '<span class="toast-icon">' +
+    _toastIcon(type || "info") +
+    "</span>" +
+    '<span class="toast-message">' +
+    String(message || "") +
+    "</span>" +
+>>>>>>> Stashed changes
     '<div class="toast-progress"></div>';
 
   container.appendChild(toast);
 
+<<<<<<< Updated upstream
+=======
+  if (container.children.length > 3) {
+    container.children[0].classList.add("dismiss");
+    setTimeout(function () {
+      if (container.children[0] && container.children[0].parentElement)
+        container.children[0].remove();
+    }, 220);
+  }
+
+>>>>>>> Stashed changes
   var progress = toast.querySelector(".toast-progress");
   if (progress && duration) {
-    progress.style.setProperty('--toast-duration', duration + 'ms');
+    progress.style.setProperty("--toast-duration", duration + "ms");
     requestAnimationFrame(function () {
       progress.classList.add("running");
     });
@@ -71,19 +105,28 @@ function _showToastItem(container, message, type, duration) {
 
   var startY = 0;
   var deltaY = 0;
-  toast.addEventListener("touchstart", function (e) {
-    startY = e.touches[0].clientY;
-    deltaY = 0;
-  }, { passive: true });
+  toast.addEventListener(
+    "touchstart",
+    function (e) {
+      startY = e.touches[0].clientY;
+      deltaY = 0;
+    },
+    { passive: true },
+  );
 
-  toast.addEventListener("touchmove", function (e) {
-    deltaY = e.touches[0].clientY - startY;
-    if (deltaY < 0) {
-      toast.style.transform = "translateY(" + deltaY + "px)";
-      toast.style.opacity = String(Math.max(0.25, 1 + deltaY / 120));
-    }
-  }, { passive: true });
+  toast.addEventListener(
+    "touchmove",
+    function (e) {
+      deltaY = e.touches[0].clientY - startY;
+      if (deltaY < 0) {
+        toast.style.transform = "translateY(" + deltaY + "px)";
+        toast.style.opacity = String(Math.max(0.25, 1 + deltaY / 120));
+      }
+    },
+    { passive: true },
+  );
 
+<<<<<<< Updated upstream
   toast.addEventListener("touchend", function () {
     if (deltaY < -36) {
       _removeToast(toast);
@@ -92,6 +135,23 @@ function _showToastItem(container, message, type, duration) {
     toast.style.transform = "";
     toast.style.opacity = "";
   }, { passive: true });
+=======
+  toast.addEventListener(
+    "touchend",
+    function () {
+      if (deltaY < -36) {
+        toast.classList.add("dismiss");
+        setTimeout(function () {
+          if (toast.parentElement) toast.remove();
+        }, 220);
+        return;
+      }
+      toast.style.transform = "";
+      toast.style.opacity = "";
+    },
+    { passive: true },
+  );
+>>>>>>> Stashed changes
 
   if (duration) {
     setTimeout(function () {
@@ -146,7 +206,9 @@ var _submitFormLocks = {};
 function submitForm(formId, endpoint, onSuccess) {
   if (_submitFormLocks[formId]) return false;
   _submitFormLocks[formId] = true;
-  setTimeout(function() { _submitFormLocks[formId] = false; }, 2000);
+  setTimeout(function () {
+    _submitFormLocks[formId] = false;
+  }, 2000);
 
   var form = document.getElementById(formId);
   if (!form) return false;
@@ -158,54 +220,82 @@ function submitForm(formId, endpoint, onSuccess) {
   var csrfToken = csrfTokenMeta ? csrfTokenMeta.getAttribute("content") : "";
 
   // Background Sync / Offline Queue intercept
-  if (!navigator.onLine && 'serviceWorker' in navigator && 'SyncManager' in window) {
+  if (
+    !navigator.onLine &&
+    "serviceWorker" in navigator &&
+    "SyncManager" in window
+  ) {
     var formDataObj = {};
-    new FormData(form).forEach((value, key) => { formDataObj[key] = value; });
-    
+    new FormData(form).forEach((value, key) => {
+      formDataObj[key] = value;
+    });
+
     _saveToOfflineQueue({
       endpoint: endpoint,
       payload: formDataObj,
-      csrfToken: csrfToken
-    }).then(() => {
-      return navigator.serviceWorker.ready;
-    }).then(reg => {
-      return reg.sync.register('sync-logbook-entries');
-    }).then(() => {
-      showToast("Jesteś offline. Zapisano w kolejce. Wpis zsynchronizuje się automatycznie.", "info", 4500);
-      clearFormAutosave(formId);
-      form.reset();
-      _flashButtonSuccess(btn, function () { _resetSubmitButton(btn, original); });
-      if (typeof onSuccess === "function") onSuccess();
-    }).catch(() => {
-      showToast("Nie udało się zapisać offline.", "error");
-      _resetSubmitButton(btn, original);
-    });
+      csrfToken: csrfToken,
+    })
+      .then(() => {
+        return navigator.serviceWorker.ready;
+      })
+      .then((reg) => {
+        return reg.sync.register("sync-logbook-entries");
+      })
+      .then(() => {
+        showToast(
+          "Jesteś offline. Zapisano w kolejce. Wpis zsynchronizuje się automatycznie.",
+          "info",
+          4500,
+        );
+        clearFormAutosave(formId);
+        form.reset();
+        _flashButtonSuccess(btn, function () {
+          _resetSubmitButton(btn, original);
+        });
+        if (typeof onSuccess === "function") onSuccess();
+      })
+      .catch(() => {
+        showToast("Nie udało się zapisać offline.", "error");
+        _resetSubmitButton(btn, original);
+      });
     return false;
   }
 
   // Fallback: offline without SyncManager (Firefox/Safari)
   if (!navigator.onLine) {
     var formDataObj = {};
-    new FormData(form).forEach((value, key) => { formDataObj[key] = value; });
+    new FormData(form).forEach((value, key) => {
+      formDataObj[key] = value;
+    });
     _saveToOfflineQueue({
       endpoint: endpoint,
       payload: formDataObj,
-      csrfToken: csrfToken
-    }).then(() => {
-      showToast("Jesteś offline. Zapisano w kolejce. Zsynchronizuje się przy ponownym połączeniu.", "info", 5000);
-      clearFormAutosave(formId);
-      form.reset();
-      _flashButtonSuccess(btn, function () { _resetSubmitButton(btn, original); });
-      if (typeof onSuccess === "function") onSuccess();
-    }).catch(() => {
-      showToast("Nie udało się zapisać offline.", "error");
-      _resetSubmitButton(btn, original);
-    });
+      csrfToken: csrfToken,
+    })
+      .then(() => {
+        showToast(
+          "Jesteś offline. Zapisano w kolejce. Zsynchronizuje się przy ponownym połączeniu.",
+          "info",
+          5000,
+        );
+        clearFormAutosave(formId);
+        form.reset();
+        _flashButtonSuccess(btn, function () {
+          _resetSubmitButton(btn, original);
+        });
+        if (typeof onSuccess === "function") onSuccess();
+      })
+      .catch(() => {
+        showToast("Nie udało się zapisać offline.", "error");
+        _resetSubmitButton(btn, original);
+      });
     return false;
   }
 
   var controller = new AbortController();
-  var timeoutId = setTimeout(function () { controller.abort(); }, 15000);
+  var timeoutId = setTimeout(function () {
+    controller.abort();
+  }, 15000);
 
   fetch(endpoint, {
     method: "POST",
@@ -259,14 +349,17 @@ function submitForm(formId, endpoint, onSuccess) {
 // IndexedDB Helper for Offline Queue
 function _saveToOfflineQueue(item) {
   return new Promise((resolve, reject) => {
-    var req = indexedDB.open('osp-offline-db', 1);
-    req.onupgradeneeded = function(e) {
-      e.target.result.createObjectStore('sync-queue', { keyPath: 'id', autoIncrement: true });
+    var req = indexedDB.open("osp-offline-db", 1);
+    req.onupgradeneeded = function (e) {
+      e.target.result.createObjectStore("sync-queue", {
+        keyPath: "id",
+        autoIncrement: true,
+      });
     };
-    req.onsuccess = function() {
+    req.onsuccess = function () {
       var db = req.result;
-      var tx = db.transaction('sync-queue', 'readwrite');
-      var addReq = tx.objectStore('sync-queue').add(item);
+      var tx = db.transaction("sync-queue", "readwrite");
+      var addReq = tx.objectStore("sync-queue").add(item);
       addReq.onsuccess = () => resolve();
       addReq.onerror = () => reject();
     };
@@ -288,7 +381,12 @@ function setupAutoSave(formId) {
         var value = entry[1];
         var field = form.elements[name];
         if (!field) return;
-        if (field.type === "date" || field.type === "hidden" || String(name).startsWith("_")) return;
+        if (
+          field.type === "date" ||
+          field.type === "hidden" ||
+          String(name).startsWith("_")
+        )
+          return;
         field.value = value;
       });
     }
@@ -301,7 +399,8 @@ function setupAutoSave(formId) {
       var v = row[1];
       var f = form.elements[k];
       if (!f) continue;
-      if (f.type === "date" || f.type === "hidden" || String(k).startsWith("_")) continue;
+      if (f.type === "date" || f.type === "hidden" || String(k).startsWith("_"))
+        continue;
       obj[k] = v;
     }
     try {
@@ -318,7 +417,10 @@ function clearFormAutosave(formId) {
 
 // Odometer calc
 function calculateKm() {
-  var start = parseInt((document.getElementById("odo_start") || {}).value || 0, 10);
+  var start = parseInt(
+    (document.getElementById("odo_start") || {}).value || 0,
+    10,
+  );
   var end = parseInt((document.getElementById("odo_end") || {}).value || 0, 10);
   var hint = document.getElementById("kmHint");
   if (hint && start > 0 && end > 0) {
@@ -329,7 +431,7 @@ function calculateKm() {
       hint.textContent = "0 km";
       hint.className = "form-hint";
     } else {
-      hint.textContent = (end - start) + " km";
+      hint.textContent = end - start + " km";
       hint.className = "form-hint success";
     }
   } else if (hint) {
@@ -359,7 +461,12 @@ function loadLastKm(vehicleId, hintId) {
     .then(function (d) {
       if (d.km !== null && d.km !== undefined) {
         var kmFmt = Number(d.km).toLocaleString("pl-PL");
-        var daysTxt = d.days_ago === 0 ? "dzisiaj" : d.days_ago === 1 ? "wczoraj" : d.days_ago + " dni temu";
+        var daysTxt =
+          d.days_ago === 0
+            ? "dzisiaj"
+            : d.days_ago === 1
+              ? "wczoraj"
+              : d.days_ago + " dni temu";
         hint.textContent = "Ostatni odczyt: " + kmFmt + " km - " + daysTxt;
         hint.className = "form-hint info";
       } else {
@@ -450,36 +557,103 @@ document.addEventListener("DOMContentLoaded", function () {
 
   try {
     JSON.parse(el.textContent).forEach(function (pair) {
-      var type = pair[0] === "error" ? "error" : pair[0] === "success" ? "success" : "info";
+      var type =
+        pair[0] === "error"
+          ? "error"
+          : pair[0] === "success"
+            ? "success"
+            : "info";
       showToast(pair[1], type);
     });
   } catch (e) {}
 });
 
-function _setupTopbarShadow() {
-  var topbar = document.querySelector(".topbar");
-  if (!topbar) return;
+function _setupNavBarState() {
+  var navBar = document.querySelector(".nav-bar");
+  if (!navBar) return;
 
-  window.addEventListener("scroll", function () {
-    topbar.classList.toggle("scrolled", window.scrollY > 0);
-  }, { passive: true });
+  window.addEventListener(
+    "scroll",
+    function () {
+      navBar.classList.toggle("scrolled", window.scrollY > 6);
+    },
+    { passive: true },
+  );
+}
+
+function _setupSheetDrag() {
+  var sheet = document.getElementById("quickTripSheet");
+  if (!sheet) return;
+
+  var startY = 0;
+  var deltaY = 0;
+  var dragging = false;
+  var threshold = 104;
+  var DRAG_SCALE = 0.5;
+
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    sheet.classList.remove("dragging");
+    if (deltaY > threshold && typeof closeQuickSheet === "function") {
+      closeQuickSheet();
+    } else {
+      sheet.style.transform = "";
+    }
+    startY = 0;
+    deltaY = 0;
+  }
+
+  sheet.addEventListener(
+    "touchstart",
+    function (e) {
+      if (sheet.scrollTop > 0) return;
+      startY = e.touches[0].clientY;
+      deltaY = 0;
+      dragging = true;
+      sheet.classList.add("dragging");
+    },
+    { passive: true },
+  );
+
+  sheet.addEventListener(
+    "touchmove",
+    function (e) {
+      if (!dragging) return;
+      deltaY = Math.max(0, e.touches[0].clientY - startY);
+      sheet.style.transform = "translateY(" + deltaY * DRAG_SCALE + "px)";
+    },
+    { passive: true },
+  );
+
+  sheet.addEventListener("touchend", endDrag, { passive: true });
+  sheet.addEventListener("touchcancel", endDrag, { passive: true });
 }
 
 function _setupNavHaptics() {
   var links = document.querySelectorAll(".nav-link");
   links.forEach(function (link) {
-    link.addEventListener("click", function () {
-      _hapticSuccess();
-    }, { passive: true });
+    link.addEventListener(
+      "click",
+      function () {
+        _hapticSuccess();
+      },
+      { passive: true },
+    );
   });
 }
 
 function _setupCountUp() {
-  var candidates = document.querySelectorAll(".stat-number, .card div[style*='font-size:1.8rem']");
+  var candidates = document.querySelectorAll(".stat-value");
   if (!candidates.length) return;
 
   var animate = function (el) {
-    var target = parseInt(String(el.textContent || "").replace(/\s+/g, "").replace(/[^0-9-]/g, ""), 10);
+    var target = parseInt(
+      String(el.textContent || "")
+        .replace(/\s+/g, "")
+        .replace(/[^0-9-]/g, ""),
+      10,
+    );
     if (!Number.isFinite(target) || target < 0) return;
 
     var start = performance.now();
@@ -496,14 +670,17 @@ function _setupCountUp() {
     requestAnimationFrame(tick);
   };
 
-  var observer = new IntersectionObserver(function (entries, obs) {
-    entries.forEach(function (entry) {
-      if (entry.isIntersecting) {
-        animate(entry.target);
-        obs.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.35 });
+  var observer = new IntersectionObserver(
+    function (entries, obs) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          animate(entry.target);
+          obs.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.35 },
+  );
 
   candidates.forEach(function (el) {
     observer.observe(el);
@@ -511,7 +688,10 @@ function _setupCountUp() {
 }
 
 function _setupPullToRefresh() {
-  var refreshTarget = document.querySelector("main.container") || document.querySelector(".page") || document.body;
+  var refreshTarget =
+    document.querySelector("main.container") ||
+    document.querySelector(".page") ||
+    document.body;
 
   var indicator = document.createElement("div");
   indicator.className = "pull-indicator";
@@ -522,44 +702,56 @@ function _setupPullToRefresh() {
   var pull = 0;
   var armed = false;
 
-  document.body.addEventListener("touchstart", function (e) {
-    if (window.scrollY <= 0) {
-      startY = e.touches[0].clientY;
+  document.body.addEventListener(
+    "touchstart",
+    function (e) {
+      if (window.scrollY <= 0) {
+        startY = e.touches[0].clientY;
+        pull = 0;
+        armed = false;
+        refreshTarget.classList.add("pull-dragging");
+      }
+    },
+    { passive: true },
+  );
+
+  document.body.addEventListener(
+    "touchmove",
+    function (e) {
+      if (window.scrollY > 0 || !startY) return;
+      pull = (e.touches[0].clientY - startY) * 0.45; // Spring resistance
+      if (pull > 0) {
+        refreshTarget.style.transform = "translateY(" + pull + "px)";
+      }
+      if (pull > 8) indicator.classList.add("visible");
+      if (pull > 65) armed = true;
+    },
+    { passive: false },
+  );
+
+  document.body.addEventListener(
+    "touchend",
+    function () {
+      if (!startY) return;
+      refreshTarget.classList.remove("pull-dragging");
+      refreshTarget.classList.add("pull-snap-back");
+      refreshTarget.style.transform = "";
+
+      if (armed) {
+        indicator.classList.add("visible");
+        Haptics.success();
+        setTimeout(function () {
+          window.location.reload();
+        }, 500);
+      } else {
+        indicator.classList.remove("visible");
+      }
+      startY = 0;
       pull = 0;
       armed = false;
-      refreshTarget.classList.add("pull-dragging");
-    }
-  }, { passive: true });
-
-  document.body.addEventListener("touchmove", function (e) {
-    if (window.scrollY > 0 || !startY) return;
-    pull = (e.touches[0].clientY - startY) * 0.45; // Spring resistance
-    if (pull > 0) {
-      refreshTarget.style.transform = "translateY(" + pull + "px)";
-    }
-    if (pull > 8) indicator.classList.add("visible");
-    if (pull > 65) armed = true;
-  }, { passive: false });
-
-  document.body.addEventListener("touchend", function () {
-    if (!startY) return;
-    refreshTarget.classList.remove("pull-dragging");
-    refreshTarget.classList.add("pull-snap-back");
-    refreshTarget.style.transform = "";
-    
-    if (armed) {
-      indicator.classList.add("visible");
-      Haptics.success();
-      setTimeout(function () {
-        window.location.reload();
-      }, 500);
-    } else {
-      indicator.classList.remove("visible");
-    }
-    startY = 0;
-    pull = 0;
-    armed = false;
-  }, { passive: true });
+    },
+    { passive: true },
+  );
 }
 
 function _setupSwipeToDelete() {
@@ -567,48 +759,70 @@ function _setupSwipeToDelete() {
   var startX = 0;
   var deltaX = 0;
 
-  document.addEventListener("touchstart", function (e) {
-    var entry = e.target.closest(".entry");
-    if (!entry) return;
-    var deleteBtn = entry.querySelector(".btn-danger");
-    if (!deleteBtn) return;
-    activeEntry = entry;
-    startX = e.touches[0].clientX;
-    deltaX = 0;
-    entry.classList.add("swiping");
-  }, { passive: true });
+  document.addEventListener(
+    "touchstart",
+    function (e) {
+      var entry = e.target.closest(".entry");
+      if (!entry) return;
+      var deleteBtn = entry.querySelector(".btn-danger");
+      if (!deleteBtn) return;
+      activeEntry = entry;
+      startX = e.touches[0].clientX;
+      deltaX = 0;
+      entry.classList.add("swiping");
+    },
+    { passive: true },
+  );
 
-  document.addEventListener("touchmove", function (e) {
-    if (!activeEntry) return;
-    deltaX = e.touches[0].clientX - startX;
-    if (deltaX < 0) {
-      var x = Math.max(-88, deltaX);
-      activeEntry.style.transform = "translateX(" + x + "px)";
-    }
-  }, { passive: true });
+  document.addEventListener(
+    "touchmove",
+    function (e) {
+      if (!activeEntry) return;
+      deltaX = e.touches[0].clientX - startX;
+      if (deltaX < 0) {
+        var x = Math.max(-88, deltaX);
+        activeEntry.style.transform = "translateX(" + x + "px)";
+      }
+    },
+    { passive: true },
+  );
 
-  document.addEventListener("touchend", function () {
-    if (!activeEntry) return;
-    activeEntry.classList.remove("swiping");
-    if (deltaX < -80) {
-      activeEntry.classList.add("swiped");
-      _hapticError();
-    } else {
-      activeEntry.classList.remove("swiped");
-    }
-    activeEntry.style.transform = "";
-    activeEntry = null;
-    startX = 0;
-    deltaX = 0;
-  }, { passive: true });
+  document.addEventListener(
+    "touchend",
+    function () {
+      if (!activeEntry) return;
+      activeEntry.classList.remove("swiping");
+      if (deltaX < -80) {
+        activeEntry.classList.add("swiped");
+        _hapticError();
+      } else {
+        activeEntry.classList.remove("swiped");
+      }
+      activeEntry.style.transform = "";
+      activeEntry = null;
+      startX = 0;
+      deltaX = 0;
+    },
+    { passive: true },
+  );
 }
 
 function _formatLocalTime(now) {
-  return String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  return (
+    String(now.getHours()).padStart(2, "0") +
+    ":" +
+    String(now.getMinutes()).padStart(2, "0")
+  );
 }
 
 function _formatLocalDate(now) {
-  return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+  return (
+    now.getFullYear() +
+    "-" +
+    String(now.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(now.getDate()).padStart(2, "0")
+  );
 }
 
 function _formatElapsedHMS(totalSeconds) {
@@ -616,13 +830,19 @@ function _formatElapsedHMS(totalSeconds) {
   var h = Math.floor(elapsed / 3600);
   var m = Math.floor((elapsed % 3600) / 60);
   var s = elapsed % 60;
-  return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  return (
+    String(h).padStart(2, "0") +
+    ":" +
+    String(m).padStart(2, "0") +
+    ":" +
+    String(s).padStart(2, "0")
+  );
 }
 
 var CUSTOM_PURPOSE_VALUE = "__inne__";
 
 // Active Trip Module
-var ActiveTrip = window.ActiveTrip = {
+var ActiveTrip = (window.ActiveTrip = {
   STORAGE_KEY: "osp_active_trip",
   _timerInterval: null,
 
@@ -643,7 +863,9 @@ var ActiveTrip = window.ActiveTrip = {
       return null;
     } catch (e) {
       // Corrupted data — clean up
-      try { localStorage.removeItem(this.STORAGE_KEY); } catch (_e) {}
+      try {
+        localStorage.removeItem(this.STORAGE_KEY);
+      } catch (_e) {}
       return null;
     }
   },
@@ -703,7 +925,9 @@ var ActiveTrip = window.ActiveTrip = {
   },
 
   _bindQuickTripChips: function () {
-    var chipContainer = document.querySelector(".purpose-grid") || document.getElementById("quickTripSheet");
+    var chipContainer =
+      document.querySelector(".purpose-grid") ||
+      document.getElementById("quickTripSheet");
     if (!chipContainer) return;
     chipContainer.addEventListener("click", function (e) {
       var chip = e.target.closest(".purpose-chip");
@@ -722,8 +946,8 @@ var ActiveTrip = window.ActiveTrip = {
         if (input) input.value = "";
       }
     });
-  }
-};
+  },
+});
 
 function resetQuickTripPrefillState() {
   var banner = document.getElementById("activeTripRestoreBanner");
@@ -735,7 +959,7 @@ function resetQuickTripPrefillState() {
     "quickTagTimeStart",
     "quickTagDriver",
     "quickTagOdoStart",
-    "quickTagPurpose"
+    "quickTagPurpose",
   ].forEach(function (id) {
     var tag = document.getElementById(id);
     if (tag) tag.classList.add("hidden");
@@ -747,7 +971,7 @@ function resetQuickTripPrefillState() {
     "trip_time_start",
     "driver",
     "odo_start",
-    "purposeSelect"
+    "purposeSelect",
   ].forEach(function (id) {
     var el = document.getElementById(id);
     if (!el) return;
@@ -770,8 +994,10 @@ function startQuickTrip(btn) {
       vehicleSelect.value = vehicleId;
     }
     var selected = vehicleSelect.options[vehicleSelect.selectedIndex];
-    vehicleId = selected ? selected.value : (vehicleId || "");
-    vehicleName = selected ? (selected.dataset.name || selected.textContent || "") : (vehicleName || "");
+    vehicleId = selected ? selected.value : vehicleId || "";
+    vehicleName = selected
+      ? selected.dataset.name || selected.textContent || ""
+      : vehicleName || "";
   }
 
   sheet.dataset.vehicleId = vehicleId || "";
@@ -783,8 +1009,9 @@ function startQuickTrip(btn) {
   var quickDriverInput = document.getElementById("quickDriver");
   var quickDriverSelect = document.getElementById("quickDriverSelect");
   if (quickDriverInput && !quickDriverInput.value.trim()) {
-    var topbarName = document.querySelector(".topbar-user span");
-    quickDriverInput.value = topbarName ? topbarName.textContent.trim() : "";
+    var metaUser = document.querySelector('meta[name="current-user"]');
+    var userName = metaUser ? metaUser.getAttribute("content") : "";
+    quickDriverInput.value = userName || "";
   }
   if (quickDriverSelect && quickDriverInput && quickDriverInput.value.trim()) {
     var inputValue = String(quickDriverInput.value || "").trim();
@@ -792,12 +1019,18 @@ function startQuickTrip(btn) {
     var matchingOption = null;
     for (var i = 0; i < quickDriverSelect.options.length; i++) {
       var option = quickDriverSelect.options[i];
-      if (String(option.value || "").trim().toLowerCase() === inputValueLower) {
+      if (
+        String(option.value || "")
+          .trim()
+          .toLowerCase() === inputValueLower
+      ) {
         matchingOption = option;
         break;
       }
     }
-    quickDriverSelect.value = matchingOption ? String(matchingOption.value || "").trim() : "__manual__";
+    quickDriverSelect.value = matchingOption
+      ? String(matchingOption.value || "").trim()
+      : "__manual__";
     quickDriverSelect.dispatchEvent(new Event("change"));
   }
   if (purposeInput) purposeInput.value = "";
@@ -829,7 +1062,7 @@ window.closeQuickSheet = closeQuickSheet;
 // A stub is defined here so the onclick attribute never throws a ReferenceError
 // on pages where the dedicated script has not yet executed.
 function confirmQuickTrip() {
-  if (typeof window._ospQuickTripConfirm === 'function') {
+  if (typeof window._ospQuickTripConfirm === "function") {
     window._ospQuickTripConfirm();
   }
 }
@@ -844,7 +1077,10 @@ function prefillFromActiveTrip() {
     var startedEl = document.getElementById("activeTripStartedAt");
     var elapsedEl = document.getElementById("activeTripElapsed");
     var started = data.timeStartStr || "—";
-    var elapsedSec = Math.max(0, Math.floor((Date.now() - (data.timeStartMs || Date.now())) / 1000));
+    var elapsedSec = Math.max(
+      0,
+      Math.floor((Date.now() - (data.timeStartMs || Date.now())) / 1000),
+    );
     if (startedEl) startedEl.textContent = started;
     if (elapsedEl) elapsedEl.textContent = _formatElapsedHMS(elapsedSec);
     banner.classList.remove("hidden");
@@ -855,7 +1091,7 @@ function prefillFromActiveTrip() {
     trip_date: data.dateStr,
     trip_time_start: data.timeStartStr,
     driver: data.driver,
-    odo_start: data.odoStart
+    odo_start: data.odoStart,
   };
 
   Object.keys(fields).forEach(function (id) {
@@ -878,7 +1114,8 @@ function prefillFromActiveTrip() {
   });
 
   var timeEndEl = document.getElementById("trip_time_end");
-  if (timeEndEl && !timeEndEl.value) timeEndEl.value = _formatLocalTime(new Date());
+  if (timeEndEl && !timeEndEl.value)
+    timeEndEl.value = _formatLocalTime(new Date());
 
   var purposeSelect = document.getElementById("purposeSelect");
   if (purposeSelect && data.purpose) {
@@ -913,7 +1150,7 @@ function prefillFromActiveTrip() {
     "quickTagTimeStart",
     "quickTagDriver",
     "quickTagOdoStart",
-    "quickTagPurpose"
+    "quickTagPurpose",
   ].forEach(function (id) {
     var tag = document.getElementById(id);
     if (tag) tag.classList.remove("hidden");
@@ -922,7 +1159,8 @@ function prefillFromActiveTrip() {
   var endField = document.getElementById("odo_end");
   var endWrap = endField ? endField.closest(".form-field") : null;
   var grid = endWrap ? endWrap.parentElement : null;
-  if (grid && endWrap && grid.firstElementChild !== endWrap) grid.insertBefore(endWrap, grid.firstElementChild);
+  if (grid && endWrap && grid.firstElementChild !== endWrap)
+    grid.insertBefore(endWrap, grid.firstElementChild);
   if (endField) endField.classList.add("xl");
 
   loadLastKm(data.vehicleId, "lastKmHint");
@@ -931,7 +1169,8 @@ function prefillFromActiveTrip() {
 // Page init
 document.addEventListener("DOMContentLoaded", function () {
   var vp = document.querySelector('meta[name="viewport"]');
-  if (vp && vp.content.indexOf("viewport-fit") === -1) vp.content += ", viewport-fit=cover";
+  if (vp && vp.content.indexOf("viewport-fit") === -1)
+    vp.content += ", viewport-fit=cover";
 
   var wantsRefresh = document.body.getAttribute("data-autorefresh") === "true";
   var lastHidden = null;
@@ -939,33 +1178,52 @@ document.addEventListener("DOMContentLoaded", function () {
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") {
       lastHidden = Date.now();
-    } else if (document.visibilityState === "visible" && wantsRefresh && lastHidden) {
+    } else if (
+      document.visibilityState === "visible" &&
+      wantsRefresh &&
+      lastHidden
+    ) {
       if (Date.now() - lastHidden > 10000) window.location.reload();
     }
   });
 
-  _setupTopbarShadow();
+  _setupNavBarState();
   _setupNavHaptics();
   _setupCountUp();
   _setupPullToRefresh();
   _setupSwipeToDelete();
   ActiveTrip.bootstrap();
+  _setupSheetDrag();
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && typeof closeQuickSheet === "function")
+      closeQuickSheet();
+  });
   var QUICK_TRIP_SHORTCUT_DELAY_MS = 300;
-  if (new URLSearchParams(location.search).has("quick") && typeof startQuickTrip === "function") {
+  if (
+    new URLSearchParams(location.search).has("quick") &&
+    typeof startQuickTrip === "function"
+  ) {
     var fab = document.getElementById("quickTripFab");
-    if (fab) setTimeout(function () { startQuickTrip(fab); }, QUICK_TRIP_SHORTCUT_DELAY_MS);
+    if (fab)
+      setTimeout(function () {
+        startQuickTrip(fab);
+      }, QUICK_TRIP_SHORTCUT_DELAY_MS);
   }
   prefillFromActiveTrip();
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('message', function(event) {
-      if (event.data && event.data.type === 'SYNC_SUCCESS') {
-        showToast(event.data.message, 'success', 5000);
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", function (event) {
+      if (event.data && event.data.type === "SYNC_SUCCESS") {
+        showToast(event.data.message, "success", 5000);
         Haptics.success();
         // Optional: reload to show new entries
         setTimeout(() => window.location.reload(), 2000);
-      } else if (event.data && event.data.type === 'SYNC_SESSION_EXPIRED') {
-        showToast(event.data.message || 'Sesja wygasła. Zaloguj się ponownie.', 'error', 7000);
+      } else if (event.data && event.data.type === "SYNC_SESSION_EXPIRED") {
+        showToast(
+          event.data.message || "Sesja wygasła. Zaloguj się ponownie.",
+          "error",
+          7000,
+        );
         Haptics.error();
       }
     });

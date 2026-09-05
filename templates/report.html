@@ -1,26 +1,46 @@
+<<<<<<< Updated upstream
 {% extends "base.html" %}
 {% block title %}Raport miesięczny – OSP Logbook{% endblock %}
 
 {% block content %}
 <link rel="stylesheet" href="{{ asset_url('report.css') }}">
+=======
+{% extends "base.html" %} {% block title %}Raport miesięczny – OSP Logbook{%
+endblock %} {% block content %}
+>>>>>>> Stashed changes
 <div class="page">
-
-  <!-- Page Header -->
-  <div class="section-header">
-    <span class="section-title">Raporty</span>
-  </div>
-
   <!-- Controls (no-print) -->
   <div class="form-section no-print">
     <div class="form-section-title">Raport miesięczny</div>
+<<<<<<< Updated upstream
     <form method="GET" action="{{ url_for('report') }}" class="filter-bar" role="search" aria-label="Filtry raportu">
       <div class="filter-field filter-min-160">
+=======
+    <form
+      method="GET"
+      action="{{ url_for('report') }}"
+      class="filter-bar"
+      role="search"
+      aria-label="Filtry raportu"
+    >
+      <div class="filter-field" style="min-width: 160px">
+>>>>>>> Stashed changes
         <label class="form-label" for="report_month">Miesiac</label>
-        <input type="month" name="month" id="report_month" class="form-input"
-               value="{{ month_str }}">
+        <input
+          type="month"
+          name="month"
+          id="report_month"
+          class="form-input"
+          value="{{ month_str }}"
+        />
       </div>
+<<<<<<< Updated upstream
       <div class="filter-field filter-min-180">
+=======
+      <div class="filter-field" style="min-width: 180px">
+>>>>>>> Stashed changes
         <label class="form-label" for="report_vehicle">Pojazd</label>
+        <!-- prettier-ignore -->
         <select name="vehicle_id" id="report_vehicle" class="form-select">
           <option value="">Wszystkie pojazdy</option>
           {% for v in vehicles %}
@@ -35,8 +55,13 @@
   <div class="form-section no-print">
     <div class="form-section-title">Drukuj formularz pojazdu</div>
     <form id="printVehicleForm" class="filter-bar">
+<<<<<<< Updated upstream
       <div class="filter-field filter-min-180">
+=======
+      <div class="filter-field" style="min-width: 180px">
+>>>>>>> Stashed changes
         <label class="form-label" for="print_vehicle">Pojazd</label>
+        <!-- prettier-ignore -->
         <select id="print_vehicle" class="form-select" required>
           <option value="">Wybierz pojazd</option>
           {% for v in vehicles %}
@@ -45,7 +70,11 @@
         </select>
       </div>
 
+<<<<<<< Updated upstream
       <div class="form-field filter-min-150">
+=======
+      <div class="form-field" style="min-width: 150px">
+>>>>>>> Stashed changes
         <label class="form-label" for="print_period_mode">Tryb okresu</label>
         <select id="print_period_mode" class="form-select">
           <option value="month" selected>Miesiąc</option>
@@ -53,6 +82,7 @@
         </select>
       </div>
 
+<<<<<<< Updated upstream
       <div class="form-field filter-min-170" id="print_month_wrap">
         <label class="form-label" for="print_month">Miesiąc</label>
         <input type="month" id="print_month" class="form-input print-input-lg" value="{{ month_str }}" >
@@ -62,11 +92,49 @@
       {% set default_quarter = ((month_num - 1) // 3) + 1 %}
       <div id="print_quarter_wrap" class="quarter-wrap">
         <div class="form-field filter-min-110">
+=======
+      <div class="form-field" id="print_month_wrap" style="min-width: 170px">
+        <label class="form-label" for="print_month">Miesiąc</label>
+        <input
+          type="month"
+          id="print_month"
+          class="form-input"
+          value="{{ month_str }}"
+          style="min-height: 48px"
+        />
+      </div>
+
+      <!-- prettier-ignore -->
+      {% set month_num = (month_str[5:7]|int) if month_str and month_str|length >= 7 else 1 %}{% set default_quarter = ((month_num - 1) // 3) + 1 %}
+      <div
+        id="print_quarter_wrap"
+        style="
+          display: none;
+          flex: 1;
+          min-width: 260px;
+          gap: 10px;
+          align-items: flex-end;
+        "
+      >
+        <div class="form-field" style="min-width: 110px; flex: 1">
+>>>>>>> Stashed changes
           <label class="form-label" for="print_quarter_year">Rok</label>
-          <input type="number" id="print_quarter_year" class="form-input" min="2000" max="2100" value="{{ report_year or month_str[:4] or '' }}">
+          <input
+            type="number"
+            id="print_quarter_year"
+            class="form-input"
+            min="2000"
+            max="2100"
+            value="{{ report_year or month_str[:4] or '' }}"
+          />
         </div>
+<<<<<<< Updated upstream
         <div class="form-field filter-min-120">
+=======
+        <div class="form-field" style="min-width: 120px; flex: 1">
+>>>>>>> Stashed changes
           <label class="form-label" for="print_quarter">Kwartał</label>
+          <!-- prettier-ignore -->
           <select id="print_quarter" class="form-select">
             <option value="1" {% if default_quarter == 1 %}selected{% endif %}>Q1</option>
             <option value="2" {% if default_quarter == 2 %}selected{% endif %}>Q2</option>
@@ -76,18 +144,54 @@
         </div>
       </div>
 
-      <button type="submit" class="btn btn-secondary btn-print-form">Drukuj formularz pojazdu</button>
+      <button type="submit" class="btn btn-secondary btn-print-form">
+        Drukuj formularz pojazdu
+      </button>
     </form>
-    <div class="form-hint">Obsługiwane okresy: YYYY-MM (miesiąc) oraz YYYY-Q1..Q4 (kwartał).</div>
+    <div class="form-hint">
+      Obsługiwane okresy: YYYY-MM (miesiąc) oraz YYYY-Q1..Q4 (kwartał).
+    </div>
   </div>
 
   {% if report_vehicle and trip_entries %}
-  <div class="no-print mb-16">
+  <div class="form-section no-print">
+    <div class="form-section-title">Drukuj i udostępniaj</div>
     <button type="button" class="btn btn-secondary" id="printRoadCardBtn">
       Drukuj kartę drogową
     </button>
+    <div class="list-row">
+      <input
+        id="reportShareUrl"
+        class="form-input"
+        type="text"
+        value="{{ request.url }}"
+        readonly
+      />
+      <button type="button" class="btn btn-primary" id="copyShareLinkBtn">
+        Kopiuj
+      </button>
+    </div>
+    <p class="form-hint">Skopiuj link, aby udostępnić podgląd tego raportu.</p>
   </div>
+  <script nonce="{{ csp_nonce() }}">
+    (function () {
+      var btn = document.getElementById("copyShareLinkBtn");
+      var input = document.getElementById("reportShareUrl");
+      if (!btn || !input) return;
+      btn.addEventListener("click", function () {
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+        if (navigator.clipboard) navigator.clipboard.writeText(input.value);
+        var old = btn.textContent;
+        btn.textContent = "Skopiowano";
+        setTimeout(function () {
+          btn.textContent = old;
+        }, 1500);
+      });
+    })();
+  </script>
 
+<<<<<<< Updated upstream
   <!-- QR Code for sharing -->
   {% if report_vehicle %}
   <div class="no-print qr-center">
@@ -125,21 +229,33 @@
   {% endif %}
 
   {% if report_vehicle and trip_entries %}
+=======
+>>>>>>> Stashed changes
   <section class="print-only road-card-print">
     <div class="road-card-header">
-      <div class="road-card-period">OKRES ROZLICZENIOWY (miesiąc / kwartał): {{ period_label }}</div>
+      <div class="road-card-period">
+        OKRES ROZLICZENIOWY (miesiąc / kwartał): {{ period_label }}
+      </div>
       <div class="road-card-year">{{ last_day[:4] }} r</div>
       <h1>EWIDENCJA PRZEBIEGU POJAZDU</h1>
-      <p>WPIS OSOBY KIERUJĄCEJ POJAZDEM SAMOCHODOWYM, BĘDĄCEJ PRACOWNIKIEM PODATNIKA, DOTYCZĄCY KAŻDEGO WYKORZYSTANIA TEGO POJAZDU</p>
+      <p>
+        WPIS OSOBY KIERUJĄCEJ POJAZDEM SAMOCHODOWYM, BĘDĄCEJ PRACOWNIKIEM
+        PODATNIKA, DOTYCZĄCY KAŻDEGO WYKORZYSTANIA TEGO POJAZDU
+      </p>
       <div class="road-card-vehicle">
         <span><strong>Pojazd:</strong> {{ report_vehicle.name }}</span>
         <span><strong>Nr rej.:</strong> {{ report_vehicle.plate or '—' }}</span>
       </div>
     </div>
 
-    <table class="road-card-table" role="table" aria-label="Karta drogowa pojazdu">
+    <table
+      class="road-card-table"
+      role="table"
+      aria-label="Karta drogowa pojazdu"
+    >
       <thead>
         <tr>
+<<<<<<< Updated upstream
           <th class="nw">Kolejny numer wpisu</th>
           <th class="nw">Data wyjazdu</th>
           <th>Imię i nazwisko osoby kierującej pojazdem</th>
@@ -147,6 +263,17 @@
           <th class="nw">Liczba przejechanych kilometrów</th>
           <th>Stan licznika na dzień wyjazdu / powrotu pojazdu</th>
           <th>Uwagi</th>
+=======
+          <th style="width: 5%">Kolejny numer wpisu</th>
+          <th style="width: 10%">Data wyjazdu</th>
+          <th style="width: 15%">Imię i nazwisko osoby kierującej pojazdem</th>
+          <th style="width: 30%">Cel wyjazdu / Opis trasy (skąd - dokąd)</th>
+          <th style="width: 10%">Liczba przejechanych kilometrów</th>
+          <th style="width: 20%">
+            Stan licznika na dzień wyjazdu / powrotu pojazdu
+          </th>
+          <th style="width: 10%">Uwagi</th>
+>>>>>>> Stashed changes
         </tr>
       </thead>
       <tbody>
@@ -156,9 +283,15 @@
           <td>{{ trip.date.strftime('%d.%m.%Y') if trip.date else '' }}</td>
           <td>{{ trip.driver }}</td>
           <td>{{ trip.purpose }}</td>
-          <td class="road-card-center">{% if trip.odo_start is not none and trip.odo_end is not none %}{{ trip.odo_end - trip.odo_start }}{% endif %}</td>
+          <td class="road-card-center">
+            {% if trip.odo_start is not none and trip.odo_end is not none %}{{
+            trip.odo_end - trip.odo_start }}{% endif %}
+          </td>
           <td>
-            <div>{{ trip.odo_start if trip.odo_start is not none else '' }} - {{ trip.odo_end if trip.odo_end is not none else '' }}</div>
+            <div>
+              {{ trip.odo_start if trip.odo_start is not none else '' }} - {{
+              trip.odo_end if trip.odo_end is not none else '' }}
+            </div>
             <div>{{ trip.time_start or '' }} - {{ trip.time_end or '' }}</div>
           </td>
           <td>{{ trip.notes or '' }}</td>
@@ -175,16 +308,25 @@
         <div>Stan licznika na koniec okresu rozliczeniowego: _______ km</div>
       </div>
       <div class="road-card-footer-box">
-        <p>Potwierdzam autentyczność dokonanych przez kierującego pojazdem wpisów za bieżący okres rozliczeniowy.</p>
+        <p>
+          Potwierdzam autentyczność dokonanych przez kierującego pojazdem wpisów
+          za bieżący okres rozliczeniowy.
+        </p>
         <p>Stwierdzam ich zgodność ze stanem faktycznym.</p>
-        <div class="road-card-signature">Data i podpis podatnika: ____________________________</div>
+        <div class="road-card-signature">
+          Data i podpis podatnika: ____________________________
+        </div>
       </div>
     </div>
   </section>
   {% endif %}
 
   <!-- Print header (print only) -->
+<<<<<<< Updated upstream
   <div class="print-hide print-only">
+=======
+  <div style="display: none" class="print-only">
+>>>>>>> Stashed changes
     <h1 class="report-print-title">OSP Logbook – Raport miesięczny</h1>
     <p class="report-period">Okres: {{ first_day }} – {{ last_day }}</p>
   </div>
@@ -193,7 +335,11 @@
   {% if trip_summary %}
   <div class="section-title no-print">Podsumowanie pojazdow</div>
   <div class="no-print table-wrap">
-    <table id="summaryTable" class="data-table report-summary" aria-label="Podsumowanie pojazdów">
+    <table
+      id="summaryTable"
+      class="data-table report-summary"
+      aria-label="Podsumowanie pojazdów"
+    >
       <thead>
         <tr>
           <th>Pojazd</th>
@@ -204,21 +350,29 @@
         </tr>
       </thead>
       <tbody>
-        {% for row in trip_summary %}
-        {% set frow = fuel_by_vid.get(row.id) %}
+        {% for row in trip_summary %} {% set frow = fuel_by_vid.get(row.id) %}
         {% set mrow = maint_by_vid.get(row.id) %}
         <tr>
+<<<<<<< Updated upstream
           <td class="vehicle-cell">
             {{ row.name }}
             {% if row.plate %}        <span class="text-mute report-plate"> {{ row.plate }}</span>{% endif %}
+=======
+          <td style="font-weight: 600; padding: 10px 8px">
+            {{ row.name }} {% if row.plate %}
+            <span class="text-mute report-plate"> {{ row.plate }}</span>{% endif
+            %}
+>>>>>>> Stashed changes
           </td>
           <td class="mono right">{{ row.trip_count }}</td>
           <td class="mono right">{{ row.total_km or 0 }}</td>
           <td class="mono right">
-            {% if frow and frow.total_liters %}{{ "%.1f"|format(frow.total_liters) }}{% else %}–{% endif %}
+            {% if frow and frow.total_liters %}{{
+            "%.1f"|format(frow.total_liters) }}{% else %}–{% endif %}
           </td>
           <td class="mono right">
-            {% if mrow and mrow.total_cost %}{{ "%.2f"|format(mrow.total_cost) }}{% else %}–{% endif %}
+            {% if mrow and mrow.total_cost %}{{ "%.2f"|format(mrow.total_cost)
+            }}{% else %}–{% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -235,11 +389,19 @@
   <!-- Trip List -->
   {% if trip_entries %}
   <div class="section-title no-print">Lista wyjazdow</div>
+<<<<<<< Updated upstream
   <div class="no-print table-scroll">
     <table id="tripListTable" class="data-table" aria-label="Lista wyjazdów">
       <thead>
         <tr>
           <th class="nw">Data</th>
+=======
+  <div class="no-print" style="overflow-x: auto; margin-bottom: 24px">
+    <table id="tripListTable" class="data-table" aria-label="Lista wyjazdów">
+      <thead>
+        <tr>
+          <th style="white-space: nowrap">Data</th>
+>>>>>>> Stashed changes
           <th>Pojazd</th>
           <th>Kierowca</th>
           <th class="right">Km</th>
@@ -253,7 +415,8 @@
           <td class="accent">{{ t.vname }}</td>
           <td>{{ t.driver }}</td>
           <td class="mono right">
-            {% if t.odo_start and t.odo_end %}{{ t.odo_end - t.odo_start }}{% else %}–{% endif %}
+            {% if t.odo_start and t.odo_end %}{{ t.odo_end - t.odo_start }}{%
+            else %}–{% endif %}
           </td>
           <td class="text-dim">{{ t.purpose }}</td>
         </tr>
@@ -267,89 +430,237 @@
   {% if trip_summary or trip_entries %}
   <div class="no-print mb-16">
     <button type="button" class="btn btn-secondary mt-0" id="printBtn">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <polyline points="6 9 6 2 18 2 18 9" />
+        <path
+          d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"
+        />
+        <rect x="6" y="14" width="12" height="8" />
+      </svg>
       Drukuj / Zapisz PDF
     </button>
   </div>
   {% endif %}
-
 </div>
 
 <script nonce="{{ csp_nonce() }}">
-function togglePrintPeriodFields() {
-  const mode = document.getElementById('print_period_mode')?.value;
-  const monthWrap = document.getElementById('print_month_wrap');
-  const quarterWrap = document.getElementById('print_quarter_wrap');
-  if (!monthWrap || !quarterWrap) return;
+  function togglePrintPeriodFields() {
+    const mode = document.getElementById("print_period_mode")?.value;
+    const monthWrap = document.getElementById("print_month_wrap");
+    const quarterWrap = document.getElementById("print_quarter_wrap");
+    if (!monthWrap || !quarterWrap) return;
 
-  if (mode === 'quarter') {
-    monthWrap.style.display = 'none';
-    quarterWrap.style.display = 'flex';
-  } else {
-    monthWrap.style.display = 'block';
-    quarterWrap.style.display = 'none';
+    if (mode === "quarter") {
+      monthWrap.style.display = "none";
+      quarterWrap.style.display = "flex";
+    } else {
+      monthWrap.style.display = "block";
+      quarterWrap.style.display = "none";
+    }
   }
-}
 
-function openVehiclePrintForm() {
-  const vehicleId = document.getElementById('print_vehicle')?.value;
-  if (!vehicleId) {
-    alert('Wybierz pojazd do wydruku formularza.');
+  function openVehiclePrintForm() {
+    const vehicleId = document.getElementById("print_vehicle")?.value;
+    if (!vehicleId) {
+      alert("Wybierz pojazd do wydruku formularza.");
+      return false;
+    }
+
+    const mode = document.getElementById("print_period_mode")?.value || "month";
+    let period = "";
+
+    if (mode === "quarter") {
+      const year = (
+        document.getElementById("print_quarter_year")?.value || ""
+      ).trim();
+      const quarter = document.getElementById("print_quarter")?.value || "1";
+      if (!/^\d{4}$/.test(year)) {
+        alert("Podaj poprawny rok dla kwartału (YYYY).");
+        return false;
+      }
+      period = year + "-Q" + quarter;
+    } else {
+      const month = (
+        document.getElementById("print_month")?.value || ""
+      ).trim();
+      if (!/^\d{4}-\d{2}$/.test(month)) {
+        alert("Podaj poprawny miesiąc (YYYY-MM).");
+        return false;
+      }
+      period = month;
+    }
+
+    var printBase =
+      '{{ url_for("report_print", vehicle_id=0, period="__PH__") }}';
+    window.location.href = printBase
+      .replace("/0/", "/" + encodeURIComponent(vehicleId) + "/")
+      .replace("__PH__", encodeURIComponent(period));
     return false;
   }
 
-  const mode = document.getElementById('print_period_mode')?.value || 'month';
-  let period = '';
-
-  if (mode === 'quarter') {
-    const year = (document.getElementById('print_quarter_year')?.value || '').trim();
-    const quarter = document.getElementById('print_quarter')?.value || '1';
-    if (!/^\d{4}$/.test(year)) {
-      alert('Podaj poprawny rok dla kwartału (YYYY).');
-      return false;
-    }
-    period = year + '-Q' + quarter;
-  } else {
-    const month = (document.getElementById('print_month')?.value || '').trim();
-    if (!/^\d{4}-\d{2}$/.test(month)) {
-      alert('Podaj poprawny miesiąc (YYYY-MM).');
-      return false;
-    }
-    period = month;
-  }
-
-  var printBase = '{{ url_for("report_print", vehicle_id=0, period="__PH__") }}';
-  window.location.href = printBase.replace('/0/', '/' + encodeURIComponent(vehicleId) + '/').replace('__PH__', encodeURIComponent(period));
-  return false;
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-  togglePrintPeriodFields();
-
-  document.getElementById('printBtn')?.addEventListener('click', function() {
-    window.print();
-  });
-
-  document.getElementById('printRoadCardBtn')?.addEventListener('click', function() {
-    window.print();
-  });
-
-  document.getElementById('report_month')?.addEventListener('change', function() {
-    this.form.submit();
-  });
-
-  document.getElementById('report_vehicle')?.addEventListener('change', function() {
-    this.form.submit();
-  });
-
-  document.getElementById('print_period_mode')?.addEventListener('change', function() {
+  document.addEventListener("DOMContentLoaded", function () {
     togglePrintPeriodFields();
-  });
 
-  document.getElementById('printVehicleForm')?.addEventListener('submit', function(e) {
-    if (!openVehiclePrintForm()) e.preventDefault();
+    document.getElementById("printBtn")?.addEventListener("click", function () {
+      window.print();
+    });
+
+    document
+      .getElementById("printRoadCardBtn")
+      ?.addEventListener("click", function () {
+        window.print();
+      });
+
+    document
+      .getElementById("report_month")
+      ?.addEventListener("change", function () {
+        this.form.submit();
+      });
+
+    document
+      .getElementById("report_vehicle")
+      ?.addEventListener("change", function () {
+        this.form.submit();
+      });
+
+    document
+      .getElementById("print_period_mode")
+      ?.addEventListener("change", function () {
+        togglePrintPeriodFields();
+      });
+
+    document
+      .getElementById("printVehicleForm")
+      ?.addEventListener("submit", function (e) {
+        if (!openVehiclePrintForm()) e.preventDefault();
+      });
   });
-});
 </script>
 
+<<<<<<< Updated upstream
+=======
+<style>
+  .no-print {
+    display: block;
+  }
+  .print-only {
+    display: none;
+  }
+
+  @media print {
+    @page {
+      size: A4 portrait;
+      margin: 12mm;
+    }
+
+    body {
+      background: #fff !important;
+      color: #000 !important;
+      font-size: 9pt;
+    }
+    .no-print {
+      display: none !important;
+    }
+    .print-only {
+      display: block !important;
+    }
+    .road-card-print {
+      color: #000;
+      font-size: 9pt;
+    }
+    .road-card-header {
+      border: 1px solid #000;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .road-card-header h1 {
+      font-size: 13pt;
+      margin: 6px 0 4px;
+      text-align: center;
+    }
+    .road-card-header p {
+      font-size: 9pt;
+      text-align: center;
+      margin: 0 0 6px;
+    }
+    .road-card-period,
+    .road-card-year {
+      font-size: 9pt;
+      line-height: 1.35;
+    }
+    .road-card-year {
+      text-align: right;
+      margin-bottom: 4px;
+    }
+    .road-card-vehicle {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 6px;
+    }
+    .road-card-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #000;
+      font-size: 9pt;
+    }
+    .road-card-table th,
+    .road-card-table td {
+      border: 1px solid #000;
+      padding: 3px 5px;
+      vertical-align: top;
+    }
+    .road-card-table thead th {
+      background: #f0f0f0 !important;
+      text-align: center;
+      font-weight: 700;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .road-card-table tbody tr:nth-child(even) {
+      background: #f9f9f9 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .road-card-table tbody td {
+      min-height: 22px;
+    }
+    .road-card-center {
+      text-align: center;
+    }
+    .road-card-footer {
+      margin-top: 10px;
+    }
+    .road-card-footer-box {
+      border: 1px solid #000;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .road-card-footer-box p {
+      margin: 0 0 6px;
+    }
+    .road-card-signature {
+      margin-top: 14px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    th,
+    td {
+      color: #000 !important;
+    }
+  }
+</style>
+
+>>>>>>> Stashed changes
 {% endblock %}

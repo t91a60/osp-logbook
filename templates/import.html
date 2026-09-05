@@ -1,8 +1,7 @@
-{% extends "base.html" %}
-{% block title %}Import CSV – OSP Logbook{% endblock %}
-
-{% block content %}
+{% extends "base.html" %} {% block title %}Import – OSP Logbook{% endblock %} {%
+block content %}
 <div class="page">
+<<<<<<< Updated upstream
 
   <div class="section-header">
     <span class="section-title">Import CSV</span>
@@ -12,20 +11,33 @@
     <div class="card-title">Importuj tankowania z pliku CSV</div>
     <p class="text-muted mb-1">
       Format: <code>date,vehicle_id,liters,cost,driver,notes</code><br>
+=======
+  <div class="form-section">
+    <div class="form-section-title">Importuj tankowania z pliku CSV</div>
+    <p class="text-muted stack">
+      Format: <code>date,vehicle_id,liters,cost,driver,notes</code><br />
+>>>>>>> Stashed changes
       Przykład: <code>2026-01-15,1,45.5,280.00,Jan Kowalski,Diesel</code>
     </p>
 
     <form id="importForm" enctype="multipart/form-data" class="stack">
       <div class="form-field">
         <label class="form-label" for="csvFile">Plik CSV</label>
-        <input type="file" id="csvFile" accept=".csv" class="form-input" required
-               aria-label="Wybierz plik CSV do importu">
+        <input
+          type="file"
+          id="csvFile"
+          accept=".csv"
+          class="form-input"
+          required
+          aria-label="Wybierz plik CSV do importu"
+        />
       </div>
       <button type="submit" class="btn btn-primary" id="importBtn">
         Importuj
       </button>
     </form>
 
+<<<<<<< Updated upstream
     <div id="importResult" class="hidden mt-1"></div>
   </div>
 
@@ -73,5 +85,63 @@
     });
   </script>
 
+=======
+    <div id="importResult" class="hidden mt-16"></div>
+  </div>
+>>>>>>> Stashed changes
 </div>
+{% endblock %} {% block extra_js %}
+<script nonce="{{ csp_nonce() }}">
+  document.addEventListener("DOMContentLoaded", function () {
+    document
+      .getElementById("importForm")
+      .addEventListener("submit", function (e) {
+        e.preventDefault();
+        var fileInput = document.getElementById("csvFile");
+        var file = fileInput.files[0];
+        if (!file) return;
+
+        var btn = document.getElementById("importBtn");
+        btn.disabled = true;
+        btn.textContent = "Importowanie...";
+
+        var formData = new FormData();
+        formData.append("file", file);
+
+        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        var csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+        fetch('{{ url_for("api_import_csv") }}', {
+          method: "POST",
+          headers: { "X-CSRFToken": csrfToken },
+          body: formData,
+        })
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function (data) {
+            var result = document.getElementById("importResult");
+            result.classList.remove("hidden");
+            if (data.success) {
+              result.innerHTML =
+                '<div class="alert alert-success" role="status">✓ ' +
+                data.message +
+                "</div>";
+            } else {
+              result.innerHTML =
+                '<div class="alert alert-warning" role="alert">✗ ' +
+                (data.message || "Błąd importu") +
+                "</div>";
+            }
+            btn.disabled = false;
+            btn.textContent = "Importuj";
+          })
+          .catch(function () {
+            showToast("Błąd połączenia", "error");
+            btn.disabled = false;
+            btn.textContent = "Importuj";
+          });
+      });
+  });
+</script>
 {% endblock %}

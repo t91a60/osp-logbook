@@ -2,10 +2,6 @@
 {% block title %}Sprzet – OSP Logbook{% endblock %}
 {% block content %}
 <div class="page">
-  <div class="section-header">
-    <span class="section-title">Sprzet pojazdow</span>
-  </div>
-
   <div class="filter-chips" role="group" aria-label="Filtry pojazdów">
     <a href="{{ url_for('equipment.equipment_list') }}"
        class="chip {% if not selected_vehicle %}active{% endif %}">Wszystkie</a>
