@@ -156,22 +156,11 @@ body {
   box-shadow: 0 0 0 3px rgba(255, 94, 0, 0.3);
 }
 
-<<<<<<< Updated upstream
-.form-note {
-  margin-top: 10px;
-  font-size: 0.8rem;
-  color: var(--text-dim);
-  text-align: center;
-}
-
-.btn-primary {
-=======
 .login-input::placeholder {
   color: var(--label-3);
 }
 
 .login-btn {
->>>>>>> Stashed changes
   display: inline-flex;
   align-items: center;
   justify-content: center;

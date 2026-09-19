@@ -69,32 +69,16 @@ function _showToastItem(container, message, type, duration) {
   toast.className = "toast " + type;
   toast.setAttribute("role", "alert");
   toast.innerHTML =
-<<<<<<< Updated upstream
-    '<span class="toast-icon">' + _toastIcon(type) + '</span>' +
-    '<span class="toast-message">' + String(message || "") + '</span>' +
-=======
     '<span class="toast-icon">' +
     _toastIcon(type || "info") +
     "</span>" +
     '<span class="toast-message">' +
     String(message || "") +
     "</span>" +
->>>>>>> Stashed changes
     '<div class="toast-progress"></div>';
 
   container.appendChild(toast);
 
-<<<<<<< Updated upstream
-=======
-  if (container.children.length > 3) {
-    container.children[0].classList.add("dismiss");
-    setTimeout(function () {
-      if (container.children[0] && container.children[0].parentElement)
-        container.children[0].remove();
-    }, 220);
-  }
-
->>>>>>> Stashed changes
   var progress = toast.querySelector(".toast-progress");
   if (progress && duration) {
     progress.style.setProperty("--toast-duration", duration + "ms");
@@ -126,24 +110,11 @@ function _showToastItem(container, message, type, duration) {
     { passive: true },
   );
 
-<<<<<<< Updated upstream
-  toast.addEventListener("touchend", function () {
-    if (deltaY < -36) {
-      _removeToast(toast);
-      return;
-    }
-    toast.style.transform = "";
-    toast.style.opacity = "";
-  }, { passive: true });
-=======
   toast.addEventListener(
     "touchend",
     function () {
       if (deltaY < -36) {
-        toast.classList.add("dismiss");
-        setTimeout(function () {
-          if (toast.parentElement) toast.remove();
-        }, 220);
+        _removeToast(toast);
         return;
       }
       toast.style.transform = "";
@@ -151,7 +122,6 @@ function _showToastItem(container, message, type, duration) {
     },
     { passive: true },
   );
->>>>>>> Stashed changes
 
   if (duration) {
     setTimeout(function () {

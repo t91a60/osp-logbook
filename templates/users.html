@@ -49,25 +49,11 @@
 
   <h2 class="section-title">Uzytkownicy ({{ users|length }})</h2>
   {% if users %}
-<<<<<<< Updated upstream
-  {% for u in users %}
-  <div class="entry">
-    <div class="entry-header">
-      <div class="entry-vehicle">{{ u.display_name }}</div>
-      {% if u.totp_enabled %}
-      <span class="badge success">2FA</span>
-      {% endif %}
-    </div>
-    <div class="entry-main">
-      <div class="entry-meta">
-        <div class="entry-username">@{{ u.username }}</div>
-=======
   <div role="list" aria-label="Lista użytkowników">
     {% for u in users %}
     <div class="entry" role="listitem">
       <div class="entry-header">
         <div class="entry-vehicle">{{ u.display_name }}</div>
->>>>>>> Stashed changes
       </div>
       <div class="entry-main">
         <div class="entry-meta">
@@ -107,28 +93,6 @@
                     />
                   </div>
                 </div>
-<<<<<<< Updated upstream
-              </div>
-              <button type="submit" class="btn btn-primary">Zmień haslo</button>
-            </form>
-          </div>
-        </details>
-        {% if u.totp_enabled %}
-        <form method="POST" action="{{ url_for('users') }}" class="user-reset2fa-form">
-          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
-          <input type="hidden" name="action" value="reset_2fa" />
-          <input type="hidden" name="uid" value="{{ u.id }}" />
-          <button type="submit" class="btn btn-secondary mt-0">Reset 2FA</button>
-        </form>
-        {% endif %}
-        <form method="POST" action="{{ url_for('users') }}"
-              class="user-delete-form">
-          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
-          <input type="hidden" name="action" value="delete" />
-          <input type="hidden" name="uid" value="{{ u.id }}" />
-          <button type="submit" class="btn btn-secondary error-border mt-0">Usun</button>
-        </form>
-=======
                 <button type="submit" class="btn btn-primary">
                   Zmień haslo
                 </button>
@@ -170,7 +134,6 @@
       <div class="info-card-body">
         Hasla nie moga byc odzyskane — tylko zmienione. Zapamietaj hasla lub
         zapisz je w bezpiecznym miejscu.
->>>>>>> Stashed changes
       </div>
     </div>
   </div>
@@ -188,18 +151,6 @@
         });
       });
     });
-<<<<<<< Updated upstream
-  });
-  document.querySelectorAll('.user-reset2fa-form').forEach(function(f) {
-    f.addEventListener('submit', function(e) {
-      if (!confirm('Zresetowac weryfikacje dwuetapowa tego uzytkownika? Bedzie on mogl sie zalogowac tylko haslem.')) e.preventDefault();
-    });
-  });
-});
-</script>
-{% endblock %}
-=======
   </script>
   {% endblock %}
 </div>
->>>>>>> Stashed changes

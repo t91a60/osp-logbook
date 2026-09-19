@@ -1,21 +1,9 @@
-<<<<<<< Updated upstream
-{% extends "base.html" %}
-{% block title %}Raport miesięczny – OSP Logbook{% endblock %}
-
-{% block content %}
-<link rel="stylesheet" href="{{ asset_url('report.css') }}">
-=======
 {% extends "base.html" %} {% block title %}Raport miesięczny – OSP Logbook{%
 endblock %} {% block content %}
->>>>>>> Stashed changes
 <div class="page">
   <!-- Controls (no-print) -->
   <div class="form-section no-print">
     <div class="form-section-title">Raport miesięczny</div>
-<<<<<<< Updated upstream
-    <form method="GET" action="{{ url_for('report') }}" class="filter-bar" role="search" aria-label="Filtry raportu">
-      <div class="filter-field filter-min-160">
-=======
     <form
       method="GET"
       action="{{ url_for('report') }}"
@@ -24,7 +12,6 @@ endblock %} {% block content %}
       aria-label="Filtry raportu"
     >
       <div class="filter-field" style="min-width: 160px">
->>>>>>> Stashed changes
         <label class="form-label" for="report_month">Miesiac</label>
         <input
           type="month"
@@ -34,11 +21,7 @@ endblock %} {% block content %}
           value="{{ month_str }}"
         />
       </div>
-<<<<<<< Updated upstream
-      <div class="filter-field filter-min-180">
-=======
       <div class="filter-field" style="min-width: 180px">
->>>>>>> Stashed changes
         <label class="form-label" for="report_vehicle">Pojazd</label>
         <!-- prettier-ignore -->
         <select name="vehicle_id" id="report_vehicle" class="form-select">
@@ -55,11 +38,7 @@ endblock %} {% block content %}
   <div class="form-section no-print">
     <div class="form-section-title">Drukuj formularz pojazdu</div>
     <form id="printVehicleForm" class="filter-bar">
-<<<<<<< Updated upstream
-      <div class="filter-field filter-min-180">
-=======
       <div class="filter-field" style="min-width: 180px">
->>>>>>> Stashed changes
         <label class="form-label" for="print_vehicle">Pojazd</label>
         <!-- prettier-ignore -->
         <select id="print_vehicle" class="form-select" required>
@@ -70,11 +49,7 @@ endblock %} {% block content %}
         </select>
       </div>
 
-<<<<<<< Updated upstream
-      <div class="form-field filter-min-150">
-=======
       <div class="form-field" style="min-width: 150px">
->>>>>>> Stashed changes
         <label class="form-label" for="print_period_mode">Tryb okresu</label>
         <select id="print_period_mode" class="form-select">
           <option value="month" selected>Miesiąc</option>
@@ -82,17 +57,6 @@ endblock %} {% block content %}
         </select>
       </div>
 
-<<<<<<< Updated upstream
-      <div class="form-field filter-min-170" id="print_month_wrap">
-        <label class="form-label" for="print_month">Miesiąc</label>
-        <input type="month" id="print_month" class="form-input print-input-lg" value="{{ month_str }}" >
-      </div>
-
-      {% set month_num = (month_str[5:7]|int) if month_str and month_str|length >= 7 else 1 %}
-      {% set default_quarter = ((month_num - 1) // 3) + 1 %}
-      <div id="print_quarter_wrap" class="quarter-wrap">
-        <div class="form-field filter-min-110">
-=======
       <div class="form-field" id="print_month_wrap" style="min-width: 170px">
         <label class="form-label" for="print_month">Miesiąc</label>
         <input
@@ -117,7 +81,6 @@ endblock %} {% block content %}
         "
       >
         <div class="form-field" style="min-width: 110px; flex: 1">
->>>>>>> Stashed changes
           <label class="form-label" for="print_quarter_year">Rok</label>
           <input
             type="number"
@@ -128,11 +91,7 @@ endblock %} {% block content %}
             value="{{ report_year or month_str[:4] or '' }}"
           />
         </div>
-<<<<<<< Updated upstream
-        <div class="form-field filter-min-120">
-=======
         <div class="form-field" style="min-width: 120px; flex: 1">
->>>>>>> Stashed changes
           <label class="form-label" for="print_quarter">Kwartał</label>
           <!-- prettier-ignore -->
           <select id="print_quarter" class="form-select">
@@ -191,46 +150,6 @@ endblock %} {% block content %}
     })();
   </script>
 
-<<<<<<< Updated upstream
-  <!-- QR Code for sharing -->
-  {% if report_vehicle %}
-  <div class="no-print qr-center">
-    <canvas id="qrCode" width="120" height="120" aria-label="Kod QR z linkiem do raportu"></canvas>
-    <p class="text-muted qr-caption">Zeskanuj aby otworzyć raport</p>
-    <script nonce="{{ csp_nonce() }}">
-      (function() {
-        var url = window.location.href;
-        var canvas = document.getElementById('qrCode');
-        if (!canvas) return;
-        var ctx = canvas.getContext('2d');
-        var size = 120;
-        var modules = 21;
-        var moduleSize = Math.floor(size / modules);
-        // Simple QR-like pattern (placeholder — real QR needs a library)
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, size, size);
-        ctx.fillStyle = '#000';
-        // Draw a simple data matrix pattern from URL hash
-        var hash = 0;
-        for (var i = 0; i < url.length; i++) hash = ((hash << 5) - hash + url.charCodeAt(i)) | 0;
-        for (var y = 0; y < modules; y++) {
-          for (var x = 0; x < modules; x++) {
-            if (x === 0 || y === 0 || x === modules-1 || y === modules-1 ||
-                (x < 7 && y < 7) || (x >= modules-7 && y < 7) || (x < 7 && y >= modules-7)) {
-              ctx.fillRect(x * moduleSize, y * moduleSize, moduleSize - 1, moduleSize - 1);
-            } else if (((hash >> ((x + y * modules) % 31)) & 1) === 1) {
-              ctx.fillRect(x * moduleSize, y * moduleSize, moduleSize - 1, moduleSize - 1);
-            }
-          }
-        }
-      })();
-    </script>
-  </div>
-  {% endif %}
-
-  {% if report_vehicle and trip_entries %}
-=======
->>>>>>> Stashed changes
   <section class="print-only road-card-print">
     <div class="road-card-header">
       <div class="road-card-period">
@@ -255,15 +174,6 @@ endblock %} {% block content %}
     >
       <thead>
         <tr>
-<<<<<<< Updated upstream
-          <th class="nw">Kolejny numer wpisu</th>
-          <th class="nw">Data wyjazdu</th>
-          <th>Imię i nazwisko osoby kierującej pojazdem</th>
-          <th>Cel wyjazdu / Opis trasy (skąd - dokąd)</th>
-          <th class="nw">Liczba przejechanych kilometrów</th>
-          <th>Stan licznika na dzień wyjazdu / powrotu pojazdu</th>
-          <th>Uwagi</th>
-=======
           <th style="width: 5%">Kolejny numer wpisu</th>
           <th style="width: 10%">Data wyjazdu</th>
           <th style="width: 15%">Imię i nazwisko osoby kierującej pojazdem</th>
@@ -273,7 +183,6 @@ endblock %} {% block content %}
             Stan licznika na dzień wyjazdu / powrotu pojazdu
           </th>
           <th style="width: 10%">Uwagi</th>
->>>>>>> Stashed changes
         </tr>
       </thead>
       <tbody>
@@ -322,11 +231,7 @@ endblock %} {% block content %}
   {% endif %}
 
   <!-- Print header (print only) -->
-<<<<<<< Updated upstream
-  <div class="print-hide print-only">
-=======
   <div style="display: none" class="print-only">
->>>>>>> Stashed changes
     <h1 class="report-print-title">OSP Logbook – Raport miesięczny</h1>
     <p class="report-period">Okres: {{ first_day }} – {{ last_day }}</p>
   </div>
@@ -353,16 +258,10 @@ endblock %} {% block content %}
         {% for row in trip_summary %} {% set frow = fuel_by_vid.get(row.id) %}
         {% set mrow = maint_by_vid.get(row.id) %}
         <tr>
-<<<<<<< Updated upstream
-          <td class="vehicle-cell">
-            {{ row.name }}
-            {% if row.plate %}        <span class="text-mute report-plate"> {{ row.plate }}</span>{% endif %}
-=======
           <td style="font-weight: 600; padding: 10px 8px">
             {{ row.name }} {% if row.plate %}
             <span class="text-mute report-plate"> {{ row.plate }}</span>{% endif
             %}
->>>>>>> Stashed changes
           </td>
           <td class="mono right">{{ row.trip_count }}</td>
           <td class="mono right">{{ row.total_km or 0 }}</td>
@@ -389,19 +288,11 @@ endblock %} {% block content %}
   <!-- Trip List -->
   {% if trip_entries %}
   <div class="section-title no-print">Lista wyjazdow</div>
-<<<<<<< Updated upstream
-  <div class="no-print table-scroll">
-    <table id="tripListTable" class="data-table" aria-label="Lista wyjazdów">
-      <thead>
-        <tr>
-          <th class="nw">Data</th>
-=======
   <div class="no-print" style="overflow-x: auto; margin-bottom: 24px">
     <table id="tripListTable" class="data-table" aria-label="Lista wyjazdów">
       <thead>
         <tr>
           <th style="white-space: nowrap">Data</th>
->>>>>>> Stashed changes
           <th>Pojazd</th>
           <th>Kierowca</th>
           <th class="right">Km</th>
@@ -546,8 +437,6 @@ endblock %} {% block content %}
   });
 </script>
 
-<<<<<<< Updated upstream
-=======
 <style>
   .no-print {
     display: block;
@@ -662,5 +551,4 @@ endblock %} {% block content %}
   }
 </style>
 
->>>>>>> Stashed changes
 {% endblock %}

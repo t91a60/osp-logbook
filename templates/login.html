@@ -104,50 +104,6 @@
             />
           </div>
 
-<<<<<<< Updated upstream
-    {% if mfa_step %}
-    <div class="form-field">
-      <label class="form-label" for="twofa_code">Kod weryfikacyjny — {{ mfa_step.username }}</label>
-      <input type="text" id="twofa_code" name="twofa_code" class="form-input"
-             placeholder="6 cyfr" autocomplete="one-time-code" inputmode="numeric"
-             pattern="[0-9]*" maxlength="8" required autofocus>
-    </div>
-
-    <button type="submit" class="btn-primary">
-      Zweryfikuj
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-    </button>
-
-    <div class="form-note">
-      Otwórz aplikację uwierzytelniającą na swoim telefonie i wpisz bieżący kod.
-    </div>
-    {% else %}
-    <div class="form-field">
-      <label class="form-label" for="username">Zaloguj się</label>
-      <input type="text" id="username" name="username" class="form-input"
-             placeholder="Login" 
-             autocomplete="username" 
-             autocapitalize="none"
-             required autofocus>
-    </div>
-
-    <div class="form-field">
-      <input type="password" id="password" name="password" class="form-input"
-             placeholder="Hasło" 
-             autocomplete="current-password"
-             required>
-    </div>
-
-    <button type="submit" class="btn-primary">
-      Dalej
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-    </button>
-    {% endif %}
-  </form>
-</div>
-
-</body>
-=======
           <div class="login-field">
             <label class="login-label" for="password">Hasło</label>
             <input
@@ -180,5 +136,4 @@
       </div>
     </div>
   </body>
->>>>>>> Stashed changes
 </html>

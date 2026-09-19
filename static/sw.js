@@ -1,23 +1,17 @@
 const CACHE_NAME = "__SW_CACHE_NAME__";
 const PRECACHE_URLS = [
-<<<<<<< Updated upstream
-  '/static/main.css',
-  '/static/mobile.css',
-  '/static/login.css',
-  '/static/report.css',
-  '/static/print_vehicle_log.css',
-  '/static/app.js',
-  '/static/manifest.json',
-  '/static/offline.html'
-=======
   "/static/main.css",
+  "/static/mobile.css",
+  "/static/login.css",
+  "/static/report.css",
+  "/static/print_vehicle_log.css",
   "/static/app.js",
   "/static/manifest.json",
+  "/static/offline.html",
   "/static/icons/flame.svg",
   "/static/icons/apple-touch-icon.png",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png",
->>>>>>> Stashed changes
 ];
 
 self.addEventListener("install", (event) => {
@@ -50,66 +44,51 @@ function isNavigationRequest(request) {
   );
 }
 
-<<<<<<< Updated upstream
-// Empty-but-valid fallback for an offline CSS/JS/JSON asset (a missing file
-// must never be replaced with a different MIME type such as the manifest).
 function offlineAssetFallback(url) {
   const pathname = new URL(url).pathname;
-  if (pathname.endsWith('.css')) {
-    return new Response('', { status: 200, headers: { 'Content-Type': 'text/css' } });
+  if (pathname.endsWith(".css")) {
+    return new Response("", { headers: { "Content-Type": "text/css" } });
   }
-  if (pathname.endsWith('.js')) {
-    return new Response('', { status: 200, headers: { 'Content-Type': 'application/javascript' } });
+  if (pathname.endsWith(".js")) {
+    return new Response("", {
+      headers: { "Content-Type": "application/javascript" },
+    });
   }
-  return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  if (pathname.endsWith(".json")) {
+    return new Response("{}", {
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+  return Response.error();
 }
 
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-
-  // Static assets: cache-first strategy (match versionless precached copy
-  // before hitting the network so ?v= cache-busting URLs work offline)
-  if (req.url.includes('/static/') && (req.url.endsWith('.css') || req.url.endsWith('.js') || req.url.endsWith('.json'))) {
-    event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        const pathname = new URL(req.url).pathname;
-        return caches.match(pathname).then((plain) => {
-          if (plain) return plain;
-          return fetch(req).then((res) => {
-=======
 self.addEventListener("fetch", (event) => {
   const req = event.request;
+  const pathname = new URL(req.url).pathname;
 
   // Static assets: cache-first strategy
   if (
-    req.url.includes("/static/") &&
-    (req.url.endsWith(".css") ||
-      req.url.endsWith(".js") ||
-      req.url.endsWith(".json") ||
-      req.url.endsWith(".png") ||
-      req.url.endsWith(".svg"))
+    pathname.startsWith("/static/") &&
+    (pathname.endsWith(".css") ||
+      pathname.endsWith(".js") ||
+      pathname.endsWith(".json") ||
+      pathname.endsWith(".png") ||
+      pathname.endsWith(".svg"))
   ) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
-        return fetch(req)
-          .then((res) => {
->>>>>>> Stashed changes
+        return caches.match(pathname).then((plain) => {
+          if (plain) return plain;
+          return fetch(req).then((res) => {
             if (res && res.ok) {
               const copy = res.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
             }
             return res;
-<<<<<<< Updated upstream
-          }).catch(() => offlineAssetFallback(req.url));
-        });
-      })
-=======
-          })
-          .catch(() => caches.match("/static/manifest.json"));
+          });
+        }).catch(() => offlineAssetFallback(req.url));
       }),
->>>>>>> Stashed changes
     );
     return;
   }
@@ -126,13 +105,11 @@ self.addEventListener("fetch", (event) => {
           }
           return networkResp;
         })
-<<<<<<< Updated upstream
-        .catch(() => caches.match(req).then((cached) => cached || caches.match('/static/offline.html')))
-=======
         .catch(() =>
-          caches.match(req).then((cached) => cached || caches.match("/")),
+          caches
+            .match(req)
+            .then((cached) => cached || caches.match("/static/offline.html")),
         ),
->>>>>>> Stashed changes
     );
     return;
   }
@@ -156,18 +133,13 @@ function openDB() {
   });
 }
 
-<<<<<<< Updated upstream
 async function notifyClients(type, message) {
   const clients = await self.clients.matchAll();
   clients.forEach((client) => client.postMessage({ type, message }));
 }
 
-self.addEventListener('sync', (event) => {
-  if (event.tag === 'sync-logbook-entries') {
-=======
 self.addEventListener("sync", (event) => {
   if (event.tag === "sync-logbook-entries") {
->>>>>>> Stashed changes
     event.waitUntil(flushQueue());
   }
 });
@@ -221,42 +193,20 @@ async function flushQueue() {
 
           if (response.ok) {
             await deleteQueueItem(db, item.id);
-<<<<<<< Updated upstream
-            // Notify client that the pending entry has been synced
-            await notifyClients('SYNC_SUCCESS', 'Zsynchronizowano zaległy wpis z bazy offline.');
-=======
-            // Notify client if available
-            self.clients.matchAll().then((clients) => {
-              clients.forEach((client) =>
-                client.postMessage({
-                  type: "SYNC_SUCCESS",
-                  message: "Zsynchronizowano zaległy wpis z bazy offline.",
-                }),
-              );
-            });
->>>>>>> Stashed changes
+            await notifyClients(
+              "SYNC_SUCCESS",
+              "Zsynchronizowano zaległy wpis z bazy offline.",
+            );
           } else if (response.status === 403 || response.status === 401) {
             // B.5 — NIE kasujemy wpisu przy wygasłej sesji: dane czekają w kolejce,
             // a po ponownym logowaniu kolejna synchronizacja (manualna albo 'sync')
             // spróbuje ponownie. Kasowanie oznaczałoby utratę danych ratownika.
             if (!sessionExpiredNotified) {
               sessionExpiredNotified = true;
-<<<<<<< Updated upstream
               await notifyClients(
-                'SYNC_SESSION_EXPIRED',
-                'Sesja wygasła. Zaloguj się ponownie, aby kontynuować synchronizację.'
+                "SYNC_SESSION_EXPIRED",
+                "Sesja wygasła. Zaloguj się ponownie, aby kontynuować synchronizację.",
               );
-=======
-              self.clients.matchAll().then((clients) => {
-                clients.forEach((client) =>
-                  client.postMessage({
-                    type: "SYNC_SESSION_EXPIRED",
-                    message:
-                      "Sesja wygasła. Zaloguj się ponownie, aby kontynuować synchronizację.",
-                  }),
-                );
-              });
->>>>>>> Stashed changes
             }
             allSuccess = false;
           } else {

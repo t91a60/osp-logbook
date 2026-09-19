@@ -1,33 +1,5 @@
 <!doctype html>
 <html lang="pl">
-<<<<<<< Updated upstream
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0f0f0f">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="OSP Logbook">
-<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
-<meta name="csrf-token" content="{{ csrf_token() }}">
-<title>{% block title %}OSP Logbook{% endblock %}</title>
-<script nonce="{{ csp_nonce() }}">
-  window.SKELETON_DISPLAY_DURATION_MS = 120;
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function() {
-      navigator.serviceWorker.register('{{ sw_url() }}').then(function(registration) {
-        console.log('ServiceWorker registration successful');
-      }, function(err) {
-        console.log('ServiceWorker registration failed: ', err);
-      });
-    });
-  }
-</script>
-<link rel="stylesheet" href="{{ asset_url('main.css') }}">
-</head>
-<body data-endpoint="{{ request.endpoint or '' }}">
-<a href="#main-content" class="skip-link">Przejdź do treści</a>
-=======
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -77,6 +49,8 @@
     <link rel="stylesheet" href="{{ asset_url('main.css') }}" />
   </head>
   <body data-endpoint="{{ request.endpoint or '' }}">
+    <a href="#main-content" class="skip-link">Przejdź do treści</a>
+
     <!-- Large-title navigation bar -->
     <header class="nav-bar" id="navBar">
       <!-- prettier-ignore -->
@@ -95,7 +69,6 @@
         {%- block nav_actions %}{% endblock -%}
       </div>
     </header>
->>>>>>> Stashed changes
 
     <!-- Toast Container -->
     <div
@@ -116,14 +89,8 @@
     {% endwith %}
 
     <!-- Main Content -->
-    <main class="container">{% block content %}{% endblock %}</main>
+    <main class="container" id="main-content">{% block content %}{% endblock %}</main>
 
-<<<<<<< Updated upstream
-<!-- Main Content -->
-<main class="container" id="main-content">
-  {% block content %}{% endblock %}
-</main>
-=======
     <!-- Bottom Navigation -->
     {% if session.user_id %}
     <nav class="bottom-nav" aria-label="Nawigacja">
@@ -240,7 +207,6 @@
           <circle cx="19" cy="19" r="2.5" />
           <path d="M6.5 12H16.5" />
           <path d="M19 7.5V16.5" />
-          <path d="M19 7.5V16.5" />
         </svg>
         <span>Więcej</span>
       </a>
@@ -272,7 +238,6 @@
       {% endif %}
     </nav>
     {% endif %}
->>>>>>> Stashed changes
 
     <script src="{{ asset_url('app.js') }}" defer></script>
 
