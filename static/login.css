@@ -160,6 +160,13 @@ body {
   color: var(--label-3);
 }
 
+.login-hint {
+  margin: -2px 4px 0;
+  color: var(--label-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .login-btn {
   display: inline-flex;
   align-items: center;
