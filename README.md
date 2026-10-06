@@ -1,103 +1,142 @@
 # OSP Logbook
 
-Internal vehicle logbook application for a volunteer fire brigade (OSP). Tracks trips, fuel, maintenance, and equipment for fire trucks.
+OSP Logbook to mobile-first, offline-capable elektroniczna książka ewidencji pojazdów i sprzętu OSP.
 
-## Requirements
+Pierwszym i referencyjnym wdrożeniem jest OSP Międzyrzecze. Projekt ma uprościć rejestrowanie wyjazdów, liczników, kierowców, użycia sprzętu, tankowań i serwisu oraz przygotowywanie późniejszych raportów.
+
+## Status projektu
+
+Projekt jest w fazie przygotowania do pilotażu produkcyjnego.
+
+Aktualny kod ma rozbudowane podstawy bezpieczeństwa, PWA/offline, PostgreSQL/Redis, CI i testy, ale przed codziennym użyciem muszą zostać domknięte kluczowe elementy opisane w HERMES_PLAN.md, przede wszystkim:
+- jeden wyjazd = jeden rekord ACTIVE -> COMPLETED,
+- obowiązkowy licznik start/koniec w normalnym flow,
+- jedna idempotentna kolejka offline,
+- integralność historii sprzętu,
+- pełne raportowanie użycia sprzętu,
+- test backup/restore i real-device offline tests.
+
+Nie traktuj obecnego main jako finalnego production-ready release.
+
+## Dokumentacja dla agentów/developerów
+
+Czytaj w kolejności:
+1. PRODUCT_SCOPE.md — zakres produktu i reguły domenowe.
+2. AGENTS.md — zasady pracy agentów.
+3. HERMES_PLAN.md — aktualna roadmapa.
+4. SECURITY.md — bezpieczeństwo i blokery.
+5. CONTRIBUTING.md — development workflow.
+
+RED_TEAM_AUDIT.md pozostaje historycznym audytem. PLAN_DOMKNIECIE_KODU.md jest dokumentem archiwalnym wskazującym na aktualną roadmapę.
+
+## Stack
 
 - Python >= 3.12
+- Flask
+- Jinja2 + vanilla JavaScript
+- PWA / Service Worker
 - PostgreSQL 17
-- Redis 7 (for rate limiting in production)
+- Redis 7
+- psycopg2
+- Alembic
+- Flask-Limiter
+- PyOTP / TOTP MFA
+- Docker / Gunicorn
+- GitHub Actions
+- pytest / Ruff / Pyright
 
-## Quick Start (Development)
+## Development
 
 ```bash
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
-cp .env.example .env  # edit with your settings
+cp .env.example .env
 python run.py
 ```
 
-Open http://localhost:5000. Login with `admin` / the password you set in `BOOTSTRAP_ADMIN_PASSWORD`.
-
-## Quick Start (Production)
-
-```bash
-docker build -t osp-logbook .
-docker run -p 5000:5000 \
-  -e SECRET_KEY=your-secret \
-  -e DATABASE_URL=postgresql://... \
-  -e RATELIMIT_STORAGE_URI=redis://... \
-  osp-logbook
+Windows PowerShell:
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt -r requirements-dev.txt
+Copy-Item .env.example .env
+python run.py
 ```
 
-Or deploy to [Render.com](https://render.com) using the included `render.yaml`.
-
-## Environment Variables
-
-See [`.env.example`](.env.example) for all variables. Required:
-
-| Variable | Description |
-|----------|-------------|
-| `SECRET_KEY` | Flask session signing key |
-| `DATABASE_URL` | PostgreSQL connection string |
-| `BOOTSTRAP_ADMIN_PASSWORD` | Initial admin password (first run only) |
-
-## Testing
-
-```bash
-pip install -r requirements-dev.txt
-pytest tests/ -v
+Open:
+```text
+http://localhost:5000
 ```
 
-Integration tests require Docker (testcontainers). Run with:
+## Required environment variables
+
+See .env.example.
+
+Minimum:
+- SECRET_KEY
+- DATABASE_URL
+- BOOTSTRAP_ADMIN_PASSWORD
+
+Production additionally requires Redis-backed rate limiting and secure deployment configuration.
+
+## Tests
 
 ```bash
-pytest tests/integration/ -v
+ruff check backend tests app.py run.py
+pyright
+pytest tests/ -q
+```
+
+Integration tests require PostgreSQL/Redis/Docker according to the test configuration.
+
+## Current architecture
+
+```text
+Browser / PWA
+    |
+Flask routes
+    |
+Application use cases
+    |
+Repositories / services
+    |
+PostgreSQL + Redis
+```
+
+Important folders:
+```text
+backend/application/              business use cases
+backend/infrastructure/           repositories + cache
+backend/routes/                   Flask HTTP layer
+backend/services/                 audit/cache services
+backend/web/                      session, CSRF, CSP, errors
+templates/                        Jinja UI
+static/                           JS/CSS/PWA/service worker
+tests/                            unit + integration tests
+alembic/                          DB migrations
 ```
 
 ## API
 
-Interactive spec: **`/api/openapi.json`** (OpenAPI 3.0). JSON API (cookie session + CSRF via `X-CSRF-Token` header or `_csrf_token` form field):
-
-| Metoda | Ścieżka | Opis |
-|--------|---------|------|
-| GET | `/health` | Health check (bez auth) |
-| GET | `/api/openapi.json` | Spec OpenAPI (bez auth) |
-| GET | `/api/vehicle/<vid>/last_km` | Ostatni odczyt licznika pojazdu |
-| GET | `/api/vehicle/<vid>/equipment` | Sprzęt pojazdu |
-| GET | `/api/quick-status` | Status pojazdów dla pulpitu |
-| GET | `/api/drivers` | Słownik kierowców |
-| GET | `/api/search?q=...` | Wyszukiwanie w rejestrach |
-| GET | `/api/history/<table>/<record_id>` | Historia zmian rekordu |
-| POST | `/api/trips` | Dodaj wyjazd (JSON) |
-| POST | `/api/fuel` | Dodaj tankowanie (JSON) |
-| POST | `/api/maintenance` | Dodaj wpis serwisowy (JSON) |
-| POST | `/api/quick-fuel` | Szybkie tankowanie |
-| POST | `/api/quick-maintenance` | Szybki wpis serwisowy |
-| POST | `/api/import/csv` | Import CSV (multipart) |
-
-Interfejs użytkownika to strony serwerowe (session + CSRF). Wszystkie endpointy `/api/*` wymagają logowania i point-rate-limit (Flask-Limiter).
-
-## Architecture
-
+OpenAPI:
+```text
+/api/openapi.json
 ```
-app.py                    → Flask application factory
-backend/
-  application/            → Use cases (business logic)
-  infrastructure/
-    repositories/         → Data access (raw SQL, psycopg2)
-    cache/                → Redis + in-memory fallback
-  services/               → Audit logging, cache orchestration
-  routes/                 → HTTP handlers (Flask blueprints)
-  schemas/                → Form validation (frozen dataclasses)
-  domain/                 → Exception hierarchy
-  web/                    → Session security, CSRF, CSP, error handlers
-  db.py                   → Connection pool, migrations, init
-  config.py               → Environment-based configuration
-tests/                    → Unit + integration tests
-templates/                → Jinja2 HTML templates
-static/                   → JS, CSS, Service Worker (PWA)
-```
+
+The UI uses cookie sessions and CSRF. API mutation behavior is still being evolved as part of the trip/offline production work; consult current code/OpenAPI instead of assuming old endpoint semantics will remain unchanged.
+
+## Production model
+
+For future deployments to other OSP units, the preferred model is:
+- one codebase,
+- configurable unit profile,
+- separate app instance per OSP,
+- separate database per OSP,
+- separate secrets/backups per OSP.
+
+A shared multi-tenant SaaS database is explicitly out of scope for now.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see LICENSE.
