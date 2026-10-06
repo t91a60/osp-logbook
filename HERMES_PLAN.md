@@ -18,6 +18,67 @@ Nie wracaj do starych zadań tylko dlatego, że są opisane w RED_TEAM_AUDIT.md 
 
 ---
 
+
+# Protokół wykonywania roadmapy
+
+Ten plan ma być realizowany sekwencyjnie. Agent nie może utknąć na jednym etapie i bez końca go rozszerzać.
+
+## Statusy
+
+Każdy podpunkt ma jeden status:
+- TODO
+- IN_PROGRESS
+- BLOCKED
+- DONE
+
+Agent aktualizuje status tylko wtedy, gdy ma dowód w kodzie/testach.
+
+## Zasada przejścia dalej
+
+Po spełnieniu kryteriów akceptacji podpunktu:
+1. uruchom właściwe testy,
+2. zapisz wynik,
+3. oznacz punkt DONE,
+4. przejdź do kolejnego punktu.
+
+Nie wracaj do DONE bez konkretnej regresji albo nowego wymagania.
+
+## Limit dopracowywania
+
+Dodatkowe ulepszenia nieblokujące produkcji nie zatrzymują kolejki P0 -> P6.
+
+Jeżeli podczas realizacji punktu pojawi się pomysł "można jeszcze...":
+- jeżeli jest wymagany przez acceptance criteria — zrób teraz,
+- jeżeli nie — zapisz do backlogu i idź dalej.
+
+## Blokady
+
+Jeżeli punkt jest BLOCKED:
+- opisz dokładnie czego brakuje,
+- nie wymyślaj danych,
+- nie zatrzymuj całej roadmapy, jeżeli istnieje niezależny kolejny podpunkt,
+- nie obchodź blokady przez obniżenie bezpieczeństwa lub integralności danych.
+
+Przykład: finalny layout PSP Tychy może być BLOCKED do czasu dostarczenia wzoru, ale P4/P5/P6 mogą być kontynuowane.
+
+## Checkpoint fazy
+
+Po zakończeniu każdej fazy P0, P1 itd.:
+- pełny test suite adekwatny do zmian,
+- Ruff,
+- Pyright,
+- integracyjne jeśli dotyczy,
+- Docker build jeśli dotyczy,
+- krótkie podsumowanie,
+- lista otwartych ryzyk,
+- decyzja GO/NOGO do następnej fazy.
+
+## Definition of Done fazy
+
+Faza jest DONE tylko wtedy, gdy wszystkie jej kryteria akceptacji są spełnione. Nie wymagaj "idealnego kodu"; wymagaj bezpiecznego, przetestowanego i utrzymywalnego rozwiązania.
+
+---
+
 # P0 — poprawny model wyjazdu [NAJWAŻNIEJSZE]
 
 ## Problem
