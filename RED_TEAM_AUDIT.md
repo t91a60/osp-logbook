@@ -1,3 +1,18 @@
+# UWAGA — DOKUMENT HISTORYCZNY
+
+Ten audyt zachowujemy jako historię bezpieczeństwa i regresji. **Nie jest aktualnym backlogiem.**
+Wiele findings oznaczonych niżej jako NEW zostało później naprawionych, a aktualne priorytety produktu zmieniły się po analizie procesu OSP Międzyrzecze.
+
+Przed pracą czytaj:
+1. `PRODUCT_SCOPE.md`
+2. `AGENTS.md`
+3. `HERMES_PLAN.md`
+4. `SECURITY.md`
+
+Jeżeli chcesz ponownie audytować projekt, sprawdzaj aktualny kod i twórz nowy pass zamiast automatycznie implementować stare findings.
+
+---
+
 # OSP Log — Red-Team Bug Hunt & Innovation Audit (Second Pass)
 
 **Data:** 2026-08-12
