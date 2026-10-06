@@ -1,59 +1,118 @@
 # Contributing to OSP Logbook
 
-## Development Setup
+## Najpierw przeczytaj
+
+Przed zmianą kodu:
+1. PRODUCT_SCOPE.md
+2. AGENTS.md
+3. HERMES_PLAN.md
+4. SECURITY.md
+
+Nie zaczynaj od historycznego RED_TEAM_AUDIT.md jako backlogu.
+
+## Development setup
 
 ```bash
 git clone <repo-url>
 cd osp-logbook
 python -m venv .venv
-source .venv/bin/activate  # or .venv\Scripts\activate on Windows
+source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 cp .env.example .env
+python run.py
 ```
 
-## Running Tests
+Windows:
+```powershell
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt -r requirements-dev.txt
+python run.py
+```
+
+## Quality gates
+
+Minimalnie przed commitem:
 
 ```bash
-pytest tests/ -v                    # unit tests
-pytest tests/integration/ -v        # integration (requires Docker)
+ruff check backend tests app.py run.py
+pyright
+pytest tests/ -q
 ```
 
-## Code Style
+Dla zmian DB/repository/offline/report uruchom także właściwe testy integracyjne.
 
-- **Formatter:** black (line-length=100)
-- **Linter:** ruff (E/F/I/UP/B/SIM)
-- **Type checker:** mypy (strict mode)
-- **Python:** 3.12+
+CI jest źródłem prawdy dla pełnego zestawu wymaganych kontroli.
 
-Run before committing:
+## Architektura
 
-```bash
-ruff check backend tests
-ruff format backend tests
-mypy backend
-```
+- backend/domain — wyjątki/reguły domenowe bez Flask.
+- backend/application — use cases i DTO.
+- backend/infrastructure — repositories/cache.
+- backend/routes — HTTP only.
+- backend/services — usługi współdzielone.
+- backend/web — session/CSRF/headers/error handling.
+- templates/static — Jinja + PWA.
 
-## Architecture
+Preferowany przepływ:
+route -> use case -> repository -> DB/cache.
 
-The project follows Clean Architecture:
+### Reguły
 
-- **Domain** (`backend/domain/`) — exceptions only
-- **Application** (`backend/application/`) — use cases, DTOs (frozen dataclasses)
-- **Infrastructure** (`backend/infrastructure/`) — repositories (raw SQL), cache
-- **Routes** (`backend/routes/`) — Flask blueprints, HTTP layer
-- **Services** (`backend/services/`) — audit, cache orchestration
+- Nie dodawaj nowego SQL do route, jeśli może trafić do repository.
+- Nie dodawaj logiki biznesowej do template/JS tylko po to, aby ominąć backend validation.
+- Każda ważna walidacja istnieje po stronie serwera.
+- Zmiana schematu = migracja Alembic + test.
+- Dane historyczne są ważniejsze niż wygoda DELETE.
+- Offline mutation musi być retry-safe/idempotent.
+- Nie wykonuj dużego refactoru bez związku z zadaniem.
 
-Rules:
-- No Flask imports in `application/` or `domain/`
-- No direct SQL in `routes/` — use repositories via use cases
-- All user input validated before reaching use cases
+## Test-first dla regresji
 
-## Database
+Jeżeli naprawiasz błąd:
+1. odtwórz go testem,
+2. potwierdź, że test pada,
+3. napraw,
+4. potwierdź przejście testu i brak regresji.
 
-- Schema managed by `schema.sql` + Alembic migrations
-- Raw SQL with psycopg2 (no ORM)
-- Run `alembic upgrade head` after pulling schema changes
+Szczególnie dla:
+- liczników,
+- start/finish trip,
+- equipment ownership,
+- soft-delete/retire,
+- auth/admin,
+- offline retry,
+- raportów.
 
-## Commit Messages
+## Commity
 
-Use conventional commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`
+Conventional commits:
+- feat:
+- fix:
+- refactor:
+- test:
+- docs:
+- chore:
+
+Preferuj małe, logiczne commity.
+
+Nie mieszaj automatycznego formatowania całego repo z funkcjonalną zmianą.
+
+## Branching
+
+Dla większych zmian używaj feature branch. Nie zakładaj na sztywno jednej nazwy typu hermes-10-10-improvements.
+
+Przykłady:
+- feat/trip-lifecycle
+- feat/offline-sync-v2
+- fix/equipment-history
+- feat/psp-report
+
+## Definition of done dla zadania
+
+- zachowanie zgodne z PRODUCT_SCOPE.md,
+- testy,
+- Ruff,
+- Pyright,
+- migracja jeśli potrzebna,
+- brak regresji historii danych,
+- aktualizacja dokumentacji, jeśli zmienił się kontrakt produktu/API.
