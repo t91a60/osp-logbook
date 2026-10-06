@@ -209,3 +209,73 @@ OSP Logbook jest gotowy do pilotażu produkcyjnego, gdy kierowca może:
 - a administrator może wygenerować kompletny raport bez ręcznego przepisywania danych.
 
 Dopiero po stabilnym pilotażu w OSP Międzyrzecze projekt przechodzi do etapu przygotowania wdrożeń dla innych jednostek.
+
+
+## 12. Anty-zapętlenie i dyscyplina wykonania
+
+Agent ma dostarczać kolejne działające inkrementy, a nie bez końca polerować jeden obszar.
+
+### Limit pracy nad pojedynczym punktem
+
+Dla każdego punktu roadmapy:
+1. zdefiniuj minimalny zakres potrzebny do spełnienia kryteriów akceptacji,
+2. wykonaj go,
+3. uruchom wymagane testy,
+4. jeżeli kryteria akceptacji są spełnione — oznacz punkt jako DONE i przejdź dalej.
+
+Nie kontynuuj refactoru tylko dlatego, że "da się zrobić lepiej".
+
+### WIP limit
+
+Pracuj maksymalnie nad jednym podpunktem roadmapy naraz.
+
+Nie rozpoczynaj P0.3 przed domknięciem P0.2, chyba że zależność techniczna bezpośrednio tego wymaga. Jeżeli musisz dotknąć kolejnego podpunktu, zrób tylko minimalną część potrzebną do bieżącego zadania.
+
+### Zasada 2 prób
+
+Jeżeli dwa kolejne podejścia do tego samego problemu nie prowadzą do postępu:
+- zatrzymaj kolejne eksperymenty,
+- opisz blokadę,
+- zbierz fakty z kodu/testów/logów,
+- wybierz prostszą alternatywę albo oznacz punkt BLOCKED,
+- przejdź do następnego niezależnego punktu, jeśli to bezpieczne.
+
+Nie wykonuj dziesiątek wariantów tej samej poprawki.
+
+### Stop condition
+
+Punkt jest zakończony, gdy:
+- spełnia zapisane acceptance criteria,
+- testy dotyczące zmiany są zielone,
+- nie ma znanej regresji bezpieczeństwa lub utraty danych,
+- kod mieści się w istniejącej architekturze,
+- dokumentacja kontraktu została zaktualizowana, jeśli była potrzebna.
+
+Po spełnieniu powyższego NIE optymalizuj dalej bez osobnego zadania.
+
+### Backlog zamiast scope creep
+
+Jeśli podczas pracy znajdziesz:
+- kosmetykę,
+- potencjalną optymalizację,
+- refactor niezwiązany z bieżącym celem,
+- nowy pomysł produktowy,
+- drobny problem LOW nieblokujący bieżącej fazy,
+
+zapisz go jako backlog/uwagę i kontynuuj bieżący punkt. Nie zmieniaj celu sesji.
+
+### Checkpoint po każdym podpunkcie
+
+Po P0.1, P0.2 itd. przygotuj krótki checkpoint:
+- co zostało zmienione,
+- jakie testy wykonano,
+- wynik testów,
+- czy acceptance criteria są spełnione,
+- następny punkt roadmapy,
+- ewentualne nowe ryzyka/backlog.
+
+### Zakaz "perfect-first"
+
+Nie próbuj od razu projektować wersji idealnej dla wszystkich przyszłych OSP. Projektuj poprawnie dla OSP Międzyrzecze, zachowując możliwość konfiguracji w przyszłości.
+
+Najpierw bezpieczny i działający pilot, potem generalizacja.
