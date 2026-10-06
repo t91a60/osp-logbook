@@ -1,53 +1,119 @@
-# Security Policy
+# Security Policy — OSP Logbook
 
-## Reporting Vulnerabilities
+## Cel
 
-If you discover a security vulnerability, please report it responsibly:
+OSP Logbook przechowuje dane osobowe użytkowników oraz dane operacyjne dotyczące pojazdów, wyjazdów, sprzętu, tankowań i serwisu. Bezpieczeństwo i integralność historii mają pierwszeństwo przed wygodą administratora.
 
-- **Do NOT** open a public GitHub issue
-- Email the maintainer directly (see README for contact)
-- Include: description, steps to reproduce, potential impact
+## Zgłaszanie podatności
 
-## Security Measures
+- Nie publikuj podatności jako publicznego issue.
+- Zgłoś ją bezpośrednio właścicielowi/maintainerowi projektu.
+- Podaj opis, kroki reprodukcji, wpływ i — jeśli to możliwe — minimalny PoC bez danych produkcyjnych.
+- Nie testuj destrukcyjnie na danych produkcyjnych jednostki.
+
+## Aktualnie wdrożone mechanizmy
 
 ### Authentication
-- Passwords hashed with werkzeug (pbkdf2)
-- Session-based auth with HttpOnly, SameSite=Lax cookies
-- 8-hour session lifetime with server-side expiry enforcement
-- CSRF protection via HMAC-compared tokens
+- hasła hashowane przez Werkzeug,
+- sesje Flask,
+- HttpOnly,
+- SameSite=Lax,
+- Secure cookies w produkcji/HTTPS,
+- limit czasu sesji,
+- TOTP/MFA,
+- lockout po nieudanych próbach,
+- dummy password hash ograniczający timing enumeration.
 
-### Authorization
-- Role-based: regular user vs admin
-- Admin auto-repair on login (prevents accidental lockout)
-- Last-admin protection (cannot delete the final admin)
-
-### Input Validation
-- All SQL queries use parameterized statements (psycopg2 `%s`)
-- Form validation via frozen dataclasses with whitelist checks
-- Text field length limits enforced in `validate_text_length()`
-- SQL identifiers validated against `[a-zA-Z_][a-zA-Z0-9_]*` regex
-
-### Rate Limiting
-- Login: 10/minute, 30/hour
-- API endpoints: 30/minute
-- Admin operations: 30/minute
-- Redis-backed in production
+### CSRF i request security
+- CSRF dla mutacji,
+- rotacja tokenu po udanych mutacjach,
+- HMAC compare,
+- rate limiting,
+- Redis jako backend limiter/cache w produkcji.
 
 ### Headers
-- Content-Security-Policy with nonce-based script allowlisting
-- X-Frame-Options: DENY
-- X-Content-Type-Options: nosniff
-- Referrer-Policy: strict-origin-when-cross-origin
-- Permissions-Policy: restricts camera, microphone, geolocation
+- CSP z nonce dla skryptów,
+- style-src self,
+- X-Frame-Options DENY,
+- X-Content-Type-Options nosniff,
+- Referrer-Policy,
+- Permissions-Policy.
+
+### Database
+- parametryzowany SQL psycopg2,
+- walidacja identyfikatorów SQL w helperach,
+- Alembic migrations,
+- soft-delete dla głównych wpisów wyjazd/tankowanie/serwis.
 
 ### Infrastructure
-- Non-root Docker user (uid 1000)
-- SSL/TLS in production (configurable)
-- Environment variables for all secrets (no hardcoded credentials)
+- Docker non-root user,
+- sekrety przez environment variables,
+- PostgreSQL,
+- Redis,
+- health endpoint.
 
-## Known Limitations
+## Aktualne blokery bezpieczeństwa przed produkcją
 
-- No MFA/2FA support
-- No password complexity requirements beyond length >= 8
-- No audit log rotation
-- No account lockout after failed attempts
+Poniższe elementy mają być traktowane jako otwarte do czasu ich zamknięcia i testów:
+
+1. Admin authorization musi być fail-closed. Obecny helper może przy problemie DB polegać na starej wartości session is_admin.
+2. Część operacji ownership/admin w routes nadal używa session.get("is_admin") zamiast jednej świeżej decyzji autoryzacyjnej.
+3. Offline mutations wymagają pełnej idempotency i ochrony przed duplikacją przy retry.
+4. Offline queue musi być powiązana z użytkownikiem, aby wpis utworzony przez A nie został wysłany jako B po zmianie sesji.
+5. Usuwanie sprzętu/pojazdu nie może niszczyć historycznej ewidencji.
+6. Potrzebny jest ponowny security/red-team pass po przebudowie trip/offline/report.
+7. Backup/restore musi zostać realnie przetestowany przed produkcją.
+8. Potrzebna jest polityka retencji audit logu i danych przed wdrożeniami komercyjnymi.
+
+## Zasada fail-closed
+
+Jeżeli serwer nie może bezpiecznie potwierdzić uprawnienia do operacji administracyjnej, operacja ma zostać odrzucona.
+
+Niedostępność administracji jest bezpieczniejsza niż wykonanie uprzywilejowanej operacji na podstawie nieaktualnej sesji.
+
+## Audit
+
+Operacje wrażliwe powinny mieć ślad:
+- actor user id / username,
+- timestamp,
+- action,
+- object,
+- details bez sekretów,
+- przy korektach: reason i informacja pozwalająca ustalić co zmieniono.
+
+Nigdy nie loguj:
+- hasła,
+- pełnego TOTP secret,
+- session cookie,
+- SECRET_KEY,
+- DATABASE_URL z hasłem,
+- tokenów uwierzytelniających.
+
+## Offline security
+
+Offline jest wspieraną ścieżką, dlatego:
+- każda mutacja ma client_mutation_id,
+- retry jest idempotentny,
+- 401/403 nie może kasować danych lokalnych,
+- operacje są związane z użytkownikiem, który je utworzył,
+- zmiana konta nie może automatycznie przejąć cudzej kolejki,
+- UI jasno pokazuje status synchronizacji.
+
+## Dane produkcyjne
+
+Agent/developer:
+- nie używa produkcyjnej bazy do testów,
+- nie kopiuje danych osobowych do fixture bez anonimizacji,
+- nie zapisuje .env/secrets w repo,
+- nie wykonuje destrukcyjnej migracji bez backup/rollback planu.
+
+## Przed produkcją
+
+Wymagane:
+- security pass bez otwartych CRITICAL/HIGH,
+- test auth/admin revocation,
+- test offline duplicate/retry/session-expiry,
+- test backup + restore,
+- HTTPS,
+- rotacja produkcyjnych sekretów,
+- osobne środowisko staging.
