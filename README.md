@@ -1,142 +1,156 @@
 # OSP Logbook
 
-OSP Logbook to mobile-first, offline-capable elektroniczna książka ewidencji pojazdów i sprzętu OSP.
+OSP Logbook is a mobile-oriented vehicle and equipment logbook for volunteer fire departments. It records trips, odometer readings, drivers, equipment use, fuel and maintenance, and provides reporting views.
 
-Pierwszym i referencyjnym wdrożeniem jest OSP Międzyrzecze. Projekt ma uprościć rejestrowanie wyjazdów, liczników, kierowców, użycia sprzętu, tankowań i serwisu oraz przygotowywanie późniejszych raportów.
+**Status: preparation for a production pilot.** The current code includes authentication, PWA/offline components, PostgreSQL/Redis integration and automated checks. The trip lifecycle, offline synchronization and historical reporting still have open requirements. Do not treat the default branch as a finished production release.
 
-## Status projektu
+## Current capabilities and limits
 
-Projekt jest w fazie przygotowania do pilotażu produkcyjnego.
+The application includes vehicle and equipment administration, trip records, fuel and maintenance entries, audit logging, reports and a cookie-session API. Authentication includes password hashing, TOTP/MFA, login lockout and CSRF checks.
 
-Aktualny kod ma rozbudowane podstawy bezpieczeństwa, PWA/offline, PostgreSQL/Redis, CI i testy, ale przed codziennym użyciem muszą zostać domknięte kluczowe elementy opisane w HERMES_PLAN.md, przede wszystkim:
-- jeden wyjazd = jeden rekord ACTIVE -> COMPLETED,
-- obowiązkowy licznik start/koniec w normalnym flow,
-- jedna idempotentna kolejka offline,
-- integralność historii sprzętu,
-- pełne raportowanie użycia sprzętu,
-- test backup/restore i real-device offline tests.
+The following remain pilot requirements, rather than guarantees of the current implementation:
 
-Nie traktuj obecnego main jako finalnego production-ready release.
+- One physical trip represented by one record through ACTIVE to COMPLETED.
+- Required start/end odometer readings in the normal workflow.
+- One idempotent offline queue, with retry safety and user ownership.
+- Preserved equipment history and complete equipment-use reporting.
+- Tested backup/restore and offline behavior on real devices.
 
-## Dokumentacja dla agentów/developerów
+See [HERMES_PLAN.md](HERMES_PLAN.md) for the current work plan and [SECURITY.md](SECURITY.md) for known security blockers. Existing offline components do not establish complete offline reliability.
 
-Czytaj w kolejności:
-1. PRODUCT_SCOPE.md — zakres produktu i reguły domenowe.
-2. AGENTS.md — zasady pracy agentów.
-3. HERMES_PLAN.md — aktualna roadmapa.
-4. SECURITY.md — bezpieczeństwo i blokery.
-5. CONTRIBUTING.md — development workflow.
+## Technology
 
-RED_TEAM_AUDIT.md pozostaje historycznym audytem. PLAN_DOMKNIECIE_KODU.md jest dokumentem archiwalnym wskazującym na aktualną roadmapę.
+- Python 3.12+, Flask, Jinja2 and vanilla JavaScript.
+- PostgreSQL; CI and integration tests use PostgreSQL 17.
+- Redis for caching and production rate limiting; CI uses Redis 7.
+- psycopg2/raw SQL, Alembic, Flask-Limiter and PyOTP.
+- Gunicorn, Docker and GitHub Actions.
+- pytest, Ruff and Pyright.
 
-## Stack
+## Local setup
 
-- Python >= 3.12
-- Flask
-- Jinja2 + vanilla JavaScript
-- PWA / Service Worker
-- PostgreSQL 17
-- Redis 7
-- psycopg2
-- Alembic
-- Flask-Limiter
-- PyOTP / TOTP MFA
-- Docker / Gunicorn
-- GitHub Actions
-- pytest / Ruff / Pyright
+Use a disposable development database, Python 3.12+, PostgreSQL and the `psql` client. Redis is needed when configured for rate limiting or cache; production requires a Redis-backed limiter.
 
-## Development
+From a checked-out repository, using Bash:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt -r requirements-dev.txt
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m pip install ruff pyright
 cp .env.example .env
+```
+
+Edit `.env` with a strong, unique `SECRET_KEY`, the URL of your development PostgreSQL database and an initial administrator password. Replace all sample credentials. For local HTTP, use `FLASK_ENV=development` and `OSP_USE_HTTPS=0`; configure Redis URLs for your own local services when using Redis.
+
+**The application reads process environment variables; copying `.env` alone does not load them.** Export the reviewed configuration before running Python:
+
+```bash
+set -a
+. ./.env
+set +a
+
+# The database must already exist. Initialize a new, disposable database:
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema.sql
+
 python run.py
 ```
 
-Windows PowerShell:
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt -r requirements-dev.txt
-Copy-Item .env.example .env
-python run.py
-```
+Open `http://localhost:5000` and sign in with the administrator credentials you configured. Set `PORT` to change the development port. The development server binds all interfaces; use it only in your development environment.
 
-Open:
-```text
-http://localhost:5000
-```
+On Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1`, copy the example with `Copy-Item .env.example .env`, and set the reviewed values in `$env:SECRET_KEY`, `$env:DATABASE_URL` and the other applicable variables before running the same Python commands. PowerShell does not export a dotenv file automatically.
 
-## Required environment variables
+The checked-in schema contains a seed user. Inspect and replace seeded authentication data before any shared deployment. `BOOTSTRAP_ADMIN_PASSWORD` creates a configured administrator when absent; resetting an existing account requires the explicit `BOOTSTRAP_ADMIN_FORCE_RESET=1` setting. Remove first-run bootstrap credentials after provisioning.
 
-See .env.example.
+For existing databases, review [alembic/](alembic/) and [backend/migrations/](backend/migrations/) before applying changes. Do not replay initialization scripts over operational data or assume Alembic automatically uses `DATABASE_URL`; its connection configuration is in `alembic.ini`.
 
-Minimum:
-- SECRET_KEY
-- DATABASE_URL
-- BOOTSTRAP_ADMIN_PASSWORD
+## Environment configuration
 
-Production additionally requires Redis-backed rate limiting and secure deployment configuration.
+[.env.example](.env.example) documents the available deployment settings. Keep its real replacement values outside Git.
 
-## Tests
+| Variable | Role |
+| --- | --- |
+| `SECRET_KEY` | Required Flask session secret |
+| `DATABASE_URL` | Required PostgreSQL connection URL |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Initial administrator provisioning; not required for normal startup after provisioning |
+| `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_DISPLAY_NAME` | Optional provisioning identity |
+| `RATELIMIT_STORAGE_URI` | Flask-Limiter backend; Redis is required in production |
+| `REDIS_URL` | Optional Redis application cache |
+| `FLASK_ENV` | Selects development or production configuration |
+| `OSP_USE_HTTPS` | Enables HTTPS behavior for development/session configuration |
+| `SESSION_COOKIE_NAME` | Overrides the session cookie name |
+| `OSP_SSL_CERT`, `OSP_SSL_KEY` | Optional local HTTPS certificate paths |
+| `GUNICORN_WORKERS`, `GUNICORN_THREADS` | Gunicorn process settings |
+
+Production configuration enforces secure cookies and rejects a missing or in-memory rate-limit backend. Review HTTPS, trusted-proxy handling, secrets, backups and the security blockers before deploying. `python run.py` is a development command; the repository includes [Gunicorn configuration](gunicorn.conf.py), a [Dockerfile](Dockerfile) and deployment examples.
+
+## Usage and API
+
+Use the browser interface to manage vehicles and equipment, enter trips and fuel, track maintenance, and open reporting views. Validate reports against the actual operational workflow before relying on them.
+
+- `/health` checks database availability.
+- `/api/openapi.json` serves the current OpenAPI description.
+- Browser/API mutations use cookie sessions and CSRF protection. Endpoint behavior may change as the trip and offline workflows are completed.
+
+Do not include real operational records, credentials or personal data in examples, test fixtures or issue reports.
+
+## Development checks
+
+With the development environment activated:
 
 ```bash
 ruff check backend tests app.py run.py
 pyright
-pytest tests/ -q
+pytest tests/ --ignore=tests/integration -q
 ```
 
-Integration tests require PostgreSQL/Redis/Docker according to the test configuration.
+The non-integration tests mock database operations in many paths; they do not verify SQL correctness. Integration tests use Testcontainers to start PostgreSQL and Redis and require a working Docker daemon:
 
-## Current architecture
+```bash
+pytest tests/integration/ -q
+```
+
+The full [CI workflow](.github/workflows/ci.yml) also checks coverage and builds the container image. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow.
+
+## Architecture and layout
 
 ```text
 Browser / PWA
-    |
+      |
 Flask routes
-    |
+      |
 Application use cases
-    |
+      |
 Repositories / services
-    |
+      |
 PostgreSQL + Redis
 ```
 
-Important folders:
-```text
-backend/application/              business use cases
-backend/infrastructure/           repositories + cache
-backend/routes/                   Flask HTTP layer
-backend/services/                 audit/cache services
-backend/web/                      session, CSRF, CSP, errors
-templates/                        Jinja UI
-static/                           JS/CSS/PWA/service worker
-tests/                            unit + integration tests
-alembic/                          DB migrations
-```
+| Path | Responsibility |
+| --- | --- |
+| `backend/application/` | Business use cases |
+| `backend/infrastructure/` | Repositories and cache |
+| `backend/routes/` | HTTP routes |
+| `backend/services/` | Shared audit/cache services |
+| `backend/web/` | Sessions, CSRF, headers and error handling |
+| `templates/`, `static/` | Jinja interface, assets and offline components |
+| `tests/` | Unit and integration tests |
+| `alembic/` | Versioned database migrations |
 
-## API
+## Troubleshooting
 
-OpenAPI:
-```text
-/api/openapi.json
-```
+- **Missing SECRET_KEY or DATABASE_URL:** export the reviewed values into the process environment; the app does not load `.env` on its own.
+- **Missing tables or failed admin provisioning:** confirm the selected development database exists and its schema is initialized.
+- **Production refuses to start:** provide a Redis-backed `RATELIMIT_STORAGE_URI`; `memory://` is rejected.
+- **Login does not persist over local HTTP:** use development configuration with local HTTPS disabled, or configure working HTTPS.
+- **Integration tests cannot start containers:** check Docker availability; database mocks are not a substitute for those tests.
 
-The UI uses cookie sessions and CSRF. API mutation behavior is still being evolved as part of the trip/offline production work; consult current code/OpenAPI instead of assuming old endpoint semantics will remain unchanged.
+## Project documentation
 
-## Production model
+Read [PRODUCT_SCOPE.md](PRODUCT_SCOPE.md), [AGENTS.md](AGENTS.md), [HERMES_PLAN.md](HERMES_PLAN.md), [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before changing behavior. [RED_TEAM_AUDIT.md](RED_TEAM_AUDIT.md) is historical; [PLAN_DOMKNIECIE_KODU.md](PLAN_DOMKNIECIE_KODU.md) points to the current plan.
 
-For future deployments to other OSP units, the preferred model is:
-- one codebase,
-- configurable unit profile,
-- separate app instance per OSP,
-- separate database per OSP,
-- separate secrets/backups per OSP.
-
-A shared multi-tenant SaaS database is explicitly out of scope for now.
+The intended future deployment model is one application instance, database, secret set and backup set per department. Shared multi-tenant operation is outside the current scope.
 
 ## License
 
-MIT — see LICENSE.
+MIT. See [LICENSE](LICENSE).
