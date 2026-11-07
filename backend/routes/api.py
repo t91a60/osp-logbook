@@ -13,15 +13,14 @@ from backend.application import (
     AddFuelUseCase,
     AddMaintenanceCommand,
     AddMaintenanceUseCase,
-    AddTripCommand,
-    AddTripUseCase,
+    StartTripCommand,
+    StartTripUseCase,
     UseCaseFactory,
 )
-from backend.domain.exceptions import DomainError, ValidationError
+from backend.domain.exceptions import DomainError
 from backend.helpers import (
     login_required,
     normalize_iso_date,
-    parse_trip_equipment_form,
 )
 from backend.services.cache_service import get_or_set
 
@@ -92,33 +91,57 @@ def register_routes(app: Flask) -> None:
         else:
             purpose = purpose_sel or f.get("purpose", "")
 
-        try:
-            equipment_used = parse_trip_equipment_form(request.form)
-        except ValueError as exc:
-            raise ValidationError(str(exc)) from exc
-
-        cmd = AddTripCommand(
+        # Quick Trip is only a faster UI for StartTripUseCase. It always
+        # creates one ACTIVE trip with a mandatory start odometer.
+        cmd = StartTripCommand(
             vehicle_id=f.get("vehicle_id", ""),
-            date_val=f.get("date", ""),
             driver=f.get("driver", "").strip(),
-            odo_start=f.get("odo_start") or None,
-            odo_end=f.get("odo_end") or None,
-            purpose=purpose,
-            notes=f.get("notes", "").strip(),
-            added_by=session["username"],
+            date_val=f.get("date", ""),
             time_start=f.get("time_start") or None,
-            time_end=f.get("time_end") or None,
-            equipment_used=equipment_used or None,
+            odo_start=f.get("odo_start") or None,
+            purpose=purpose,
+            added_by=session["username"],
+            notes=f.get("notes", "").strip(),
         )
         try:
-            AddTripUseCase.execute(cmd)
+            trip_id = StartTripUseCase.execute(cmd)
         except DomainError:
             raise
         except Exception:
             current_app.logger.exception("Trip API error")
             return _json_error("Nie udało się zapisać wyjazdu. Spróbuj ponownie.", 500)
 
-        return jsonify({"success": True, "message": "✓ Wyjazd zapisany"})
+        if not isinstance(trip_id, int):
+            trip_id = None
+        return jsonify({"success": True, "message": "✓ Wyjazd rozpoczęty", "trip_id": trip_id})
+
+    @app.route("/api/trips/active", methods=["GET"], endpoint="api_active_trips")
+    @login_required
+    def api_active_trips() -> ResponseReturnValue:
+        vid = request.args.get("vehicle_id")
+        repo = UseCaseFactory.get_trip_repo()
+        rows = repo.get_active_trips(vid if vid else None)
+        active = rows[0] if rows else None
+        if active is None:
+            return jsonify({"success": True, "active": None})
+        date_val = active.get("date")
+        if date_val is not None and hasattr(date_val, "isoformat"):
+            date_val = date_val.isoformat()
+        return jsonify(
+            {
+                "success": True,
+                "active": {
+                    "id": active.get("id"),
+                    "vehicle_id": active.get("vehicle_id"),
+                    "vehicle_name": active.get("vehicle_name"),
+                    "driver": active.get("driver"),
+                    "purpose": active.get("purpose"),
+                    "odo_start": active.get("odo_start"),
+                    "date": date_val,
+                    "time_start": active.get("time_start"),
+                },
+            }
+        )
 
     # ── Write API: add fuel ───────────────────────────────────────────────
 

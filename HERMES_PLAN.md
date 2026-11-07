@@ -18,7 +18,6 @@ Nie wracaj do starych zadań tylko dlatego, że są opisane w RED_TEAM_AUDIT.md 
 
 ---
 
-
 # Protokół wykonywania roadmapy
 
 Ten plan ma być realizowany sekwencyjnie. Agent nie może utknąć na jednym etapie i bez końca go rozszerzać.
@@ -26,6 +25,7 @@ Ten plan ma być realizowany sekwencyjnie. Agent nie może utknąć na jednym et
 ## Statusy
 
 Każdy podpunkt ma jeden status:
+
 - TODO
 - IN_PROGRESS
 - BLOCKED
@@ -36,6 +36,7 @@ Agent aktualizuje status tylko wtedy, gdy ma dowód w kodzie/testach.
 ## Zasada przejścia dalej
 
 Po spełnieniu kryteriów akceptacji podpunktu:
+
 1. uruchom właściwe testy,
 2. zapisz wynik,
 3. oznacz punkt DONE,
@@ -48,12 +49,14 @@ Nie wracaj do DONE bez konkretnej regresji albo nowego wymagania.
 Dodatkowe ulepszenia nieblokujące produkcji nie zatrzymują kolejki P0 -> P6.
 
 Jeżeli podczas realizacji punktu pojawi się pomysł "można jeszcze...":
+
 - jeżeli jest wymagany przez acceptance criteria — zrób teraz,
 - jeżeli nie — zapisz do backlogu i idź dalej.
 
 ## Blokady
 
 Jeżeli punkt jest BLOCKED:
+
 - opisz dokładnie czego brakuje,
 - nie wymyślaj danych,
 - nie zatrzymuj całej roadmapy, jeżeli istnieje niezależny kolejny podpunkt,
@@ -64,6 +67,7 @@ Przykład: finalny layout PSP Tychy może być BLOCKED do czasu dostarczenia wzo
 ## Checkpoint fazy
 
 Po zakończeniu każdej fazy P0, P1 itd.:
+
 - pełny test suite adekwatny do zmian,
 - Ruff,
 - Pyright,
@@ -90,6 +94,7 @@ To nie odpowiada rzeczywistości OSP: jeden fizyczny wyjazd musi być jednym rek
 ## Zadania
 
 ### P0.1 — stan wyjazdu
+
 Status: DONE (2026-11-07). Pusta baza jest inicjalizowana przez `alembic
 upgrade head` z zamrożonego `alembic/baseline.sql`, a baza ze snapshotu
 `schema.sql` przechodzi ten sam łańcuch bez duplikowania kolumn. Regresje
@@ -98,10 +103,12 @@ historią i odrzucenie niepoprawnych danych legacy. Dowody i komendy:
 `ROADMAP_CHECKPOINTS.md`.
 
 Dodać jawny stan/cykl życia:
+
 - ACTIVE
 - COMPLETED
 
 Rozważyć pola:
+
 - status,
 - started_at / time_start,
 - completed_at / time_end,
@@ -109,6 +116,7 @@ Rozważyć pola:
 - correction metadata w osobnej fazie, jeśli potrzebne.
 
 ### P0.2 — StartTripUseCase
+
 Status: DONE (2026-11-07). `StartTripUseCase` tworzy dokładnie jeden rekord
 ACTIVE z wymaganym licznikiem startowym, waliduje pojazd, datę/godzinę i
 licznik względem ostatniego znanego odczytu. Drugi aktywny wyjazd jest
@@ -119,6 +127,7 @@ Dowody: `ROADMAP_CHECKPOINTS.md`. Następny punkt: P0.3 FinishTripUseCase.
 Nowy use case uruchamiający wyjazd.
 
 Wymagane:
+
 - vehicle_id,
 - driver,
 - date/time start,
@@ -127,31 +136,50 @@ Wymagane:
 - actor.
 
 Walidacja:
+
 - pojazd istnieje i jest aktywny,
 - odo_start > 0,
 - ostrzeżenie/serwerowa kontrola względem ostatniego znanego licznika,
 - brak drugiego aktywnego wyjazdu dla tego samego pojazdu bez świadomej obsługi wyjątku.
 
 ### P0.3 — FinishTripUseCase
+
+Status: DONE (2026-11-08). `FinishTripUseCase` aktualizuje ten sam rekord ACTIVE
+do COMPLETED z `odo_end` i `time_end`. Walidacja: trip ACTIVE, `odo_end >= odo_start`,
+poprawna godzina, idempotentne i race-safe zakończenie. Repozytorium używa
+warunkowego UPDATE i unieważnia cache. Dowody: `ROADMAP_CHECKPOINTS.md`.
+
 Zakończenie aktualizuje TEN SAM rekord.
 
 Wymagane:
+
 - trip_id lub stabilny identyfikator,
 - odo_end,
 - time_end.
 
 Walidacja:
+
 - trip ACTIVE,
 - odo_end >= odo_start,
 - idempotentne zakończenie,
 - race-safe update.
 
 ### P0.4 — Quick Trip
+
+Status: DONE (2026-11-08). Quick Trip korzysta z /api/trips opartego na
+StartTripUseCase i wymaga licznika startowego (pole quickOdoStart). Nie tworzy
+oddzielnego modelu domenowego.
+
 Quick Trip nie może być osobnym modelem domenowym. To ma być tylko szybszy UI dla StartTripUseCase.
 
 Wymaga licznika startowego.
 
 ### P0.5 — aktywny wyjazd
+
+Status: DONE (2026-11-08). Aktywny wyjazd jest odczytywany z backendu przez
+/api/trips/active i synchronizowany z lokalnym stanem ActiveTrip; localStorage
+nie jest jedynym źródłem prawdy.
+
 Dashboard i formularz pokazują aktywny wyjazd na podstawie źródła prawdy zsynchronizowanego z backendem/offline store, nie tylko localStorage.
 
 ## Akceptacja P0
@@ -171,6 +199,7 @@ Dashboard i formularz pokazują aktywny wyjazd na podstawie źródła prawdy zsy
 ## Problem
 
 Aktualnie istnieją dwa mechanizmy:
+
 - IndexedDB / sync-queue dla ogólnych formularzy,
 - localStorage osp_quick_queue_v2 dla Quick Trip.
 
@@ -179,7 +208,9 @@ To zwiększa ryzyko rozjazdu zachowania i utraty/duplikacji danych.
 ## Zadania
 
 ### P1.1 — OfflineOperation
+
 Zdefiniować jeden format operacji, np.:
+
 - id / client_mutation_id UUID,
 - operation_type,
 - payload,
@@ -191,29 +222,37 @@ Zdefiniować jeden format operacji, np.:
 - status.
 
 ### P1.2 — jedna kolejka IndexedDB
+
 Przenieść wszystkie mutacje offline do jednej kolejki IndexedDB.
 
 Po migracji usunąć legacy localStorage queue dopiero po bezpiecznej migracji istniejących danych.
 
 ### P1.3 — idempotency
+
 Każda mutacja wysyłana do serwera ma client_mutation_id.
 
 Backend:
+
 - UNIQUE na identyfikatorze mutacji lub równoważny mechanizm,
 - retry tej samej mutacji nie tworzy nowego rekordu,
 - odpowiedź powinna umożliwić klientowi oznaczenie operacji jako zsynchronizowanej.
 
 ### P1.4 — fallback bez Background Sync
+
 window online event i jawny flush muszą działać na Safari/Firefox również bez SyncManager.
 
 ### P1.5 — utrata sesji
+
 401/403:
+
 - nie kasuj wpisu,
 - oznacz requires_auth,
 - po ponownym logowaniu weryfikuj właściciela operacji przed wysłaniem.
 
 ### P1.6 — status synchronizacji
+
 Stały element UI:
+
 - online / synced,
 - offline / N pending,
 - syncing X/N,
@@ -224,6 +263,7 @@ Dodać ekran/listę oczekujących operacji z bezpieczną opcją retry.
 ## Akceptacja P1
 
 Przetestować co najmniej:
+
 1. start offline -> online -> sync,
 2. finish offline -> online -> sync,
 3. serwer zapisuje, odpowiedź ginie -> retry bez duplikatu,
@@ -239,6 +279,7 @@ Przetestować co najmniej:
 ## Problem
 
 Sprzęt jest zapisywany do trip_equipment, ale:
+
 - backend sprawdza istnienie equipment_id, nie jego przynależność do vehicle_id,
 - fizyczny DELETE sprzętu może skasować historię przez FK ON DELETE CASCADE,
 - każdy użyty sprzęt wymaga minut,
@@ -247,31 +288,39 @@ Sprzęt jest zapisywany do trip_equipment, ale:
 ## Zadania
 
 ### P2.1 — lifecycle sprzętu
+
 Dodać co najmniej:
+
 - active boolean lub retired_at,
 - track_runtime boolean.
 
 Usunięcie z UI = retire/deactivate, nie DELETE historycznego sprzętu.
 
 ### P2.2 — walidacja pojazdu
+
 Przy użyciu sprzętu sprawdzaj:
 equipment.id = ? AND equipment.vehicle_id = trip.vehicle_id AND active = true.
 
 ### P2.3 — ilość
+
 quantity_used > 0 i <= dostępnej ilości, chyba że istnieje jawna reguła biznesowa pozwalająca inaczej.
 
 ### P2.4 — runtime
+
 minutes_used:
+
 - wymagane tylko dla track_runtime=true,
 - dodatnie,
 - opcjonalne/brak dla pozostałego wyposażenia.
 
 ### P2.5 — historyczny snapshot
+
 Historyczny raport nie może zmienić nazwy sprzętu po późniejszej edycji inventory.
 
 Wybierz i udokumentuj jedno rozwiązanie:
+
 - snapshot pól equipment_name/category/unit w trip_equipment,
-lub
+  lub
 - wersjonowanie sprzętu.
 
 Preferuj prostsze, odporne rozwiązanie snapshotowe, jeśli nie ma przeciwwskazań.
@@ -295,10 +344,13 @@ Aktualnie report route posiada własny SQL mimo istnienia application/report.py 
 ## Zadania
 
 ### P3.1 — jedno źródło logiki raportowej
+
 routes/report.py ma wywoływać GenerateReportUseCase/ReportRepository zamiast duplikować zapytania.
 
 ### P3.2 — pojazd
+
 Raport:
+
 - data,
 - start/powrót,
 - driver,
@@ -309,7 +361,9 @@ Raport:
 - notes.
 
 ### P3.3 — sprzęt
+
 Dodać:
+
 - sprzęt,
 - quantity_used,
 - minutes_used,
@@ -317,15 +371,19 @@ Dodać:
 - dane snapshotowe.
 
 ### P3.4 — eksport
+
 Po ustaleniu danych:
+
 - print-friendly HTML,
 - PDF lub równoważny deterministyczny eksport,
 - test poprawności danych raportu.
 
 ### P3.5 — PSP Tychy
+
 Nie implementuj finalnego wzoru 1:1, dopóki właściciel nie dostarczy aktualnego formularza/arkusza używanego przez OSP Międzyrzecze do PSP Tychy.
 
 Po otrzymaniu wzoru:
+
 - mapowanie kolumn,
 - przypadki brzegowe,
 - porównanie wydruku 1:1/semantyczne,
@@ -336,6 +394,7 @@ Po otrzymaniu wzoru:
 # P4 — bezpieczeństwo i audyt produkcyjny
 
 ## P4.1 — fail-closed admin
+
 Status: DONE (2026-10-06). Regresje HTTP potwierdzają odmowę przy awarii DB,
 cofnięciu roli, braku użytkownika i niepoprawnym wyniku odczytu. Kontrole
 i otwarte blokady pełnego CI opisano w `ROADMAP_CHECKPOINTS.md`.
@@ -343,6 +402,7 @@ i otwarte blokady pełnego CI opisano w `ROADMAP_CHECKPOINTS.md`.
 admin_required przy braku możliwości weryfikacji statusu admina nie może ufać starej fladze sesji.
 
 ### P4.2 — jedna funkcja autoryzacji
+
 Status: DONE (2026-10-06). Wspólna funkcja is_current_user_admin dla
 dekoratora i mutacji. Kontrola właściciela przed zakończeniem serwisu.
 Regresje i blokady pełnego CI: `ROADMAP_CHECKPOINTS.md`.
@@ -350,6 +410,7 @@ Regresje i blokady pełnego CI: `ROADMAP_CHECKPOINTS.md`.
 Operacje edycji/usuwania/korekty nie powinny ręcznie polegać na session.get("is_admin") bez świeżej weryfikacji.
 
 ### P4.3 — korekty
+
 Status: BLOCKED (2026-10-06). Korekty wymagają atomowego zapisu zmiany
 i audytu oraz testu rollback na rzeczywistym PostgreSQL. Obecny AuditService
 zapisuje osobno i best-effort, więc nie spełnia tego kontraktu. Docker i
@@ -357,15 +418,18 @@ PostgreSQL są teraz dostępne; punkt nadal wymaga implementacji i testu
 rollback, a nie tylko odblokowania środowiska.
 
 Wprowadzić bezpieczny model korekty istotnych wpisów:
+
 - actor,
 - timestamp,
 - reason,
 - old/new values lub zdarzenie audytowe pozwalające odtworzyć zmianę.
 
 ### P4.4 — retencja
+
 Zaprojektować retencję audit logów i danych przed wdrożeniem komercyjnym.
 
 ### P4.5 — security pass
+
 Po P0-P3 wykonać nowy red-team audit, bo obecny RED_TEAM_AUDIT.md jest historyczny.
 
 ---
@@ -410,6 +474,7 @@ Production readiness nie może być oznaczona jako DONE, dopóki restore z backu
 ## Pilot
 
 Dopiero po P0-P5:
+
 1. staging z danymi testowymi Międzyrzecza,
 2. scenariusze z kierowcami,
 3. krótki pilot,
@@ -423,6 +488,7 @@ Dopiero po P0-P5:
 Nie wcześniej.
 
 Zakres:
+
 - unit profile / branding,
 - onboarding/seed zamiast DUCATO_EQUIPMENT w kodzie,
 - konfigurowalne pojazdy/sprzęt/kategorie,

@@ -50,7 +50,11 @@ var _TOAST_DISMISS_MS = 220;
 
 function showToast(message, type, duration) {
   if (duration === undefined) duration = type === "error" ? 3800 : 2600;
-  _toastQueue.push({ message: message, type: type || "info", duration: duration });
+  _toastQueue.push({
+    message: message,
+    type: type || "info",
+    duration: duration,
+  });
   _drainToastQueue();
 }
 
@@ -889,8 +893,47 @@ var ActiveTrip = (window.ActiveTrip = {
     return params.has("complete") || !!this.load();
   },
 
+  syncFromServer: function (callback) {
+    var self = this;
+    fetch("/api/trips/active", { headers: { Accept: "application/json" } })
+      .then(function (res) {
+        return res.ok ? res.json() : null;
+      })
+      .then(function (data) {
+        if (data && data.active) {
+          var active = data.active;
+          var started = new Date(
+            String(active.date || "") +
+              "T" +
+              String(active.time_start || "00:00") +
+              ":00",
+          );
+          var ms = started.getTime();
+          if (isNaN(ms)) ms = Date.now();
+          self.save({
+            vehicleId: String(active.vehicle_id || ""),
+            vehicleName: active.vehicle_name || "—",
+            driver: active.driver || "—",
+            purpose: active.purpose || "—",
+            dateStr: active.date || "",
+            timeStartStr: active.time_start || "",
+            timeStartMs: ms,
+            tripId: active.id,
+          });
+        } else if (data) {
+          self.clear();
+        }
+        self.renderCard();
+        if (typeof callback === "function") callback();
+      })
+      .catch(function () {
+        self.renderCard();
+        if (typeof callback === "function") callback();
+      });
+  },
+
   bootstrap: function () {
-    this.renderCard();
+    this.syncFromServer();
     this._bindQuickTripChips();
   },
 

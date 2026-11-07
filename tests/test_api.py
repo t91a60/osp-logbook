@@ -38,7 +38,7 @@ class TestValidationHelpers:
 
 
 class TestApiTripEndpoint:
-    @patch("backend.routes.api.AddTripUseCase.execute")
+    @patch("backend.routes.api.StartTripUseCase.execute")
     def test_add_trip_missing_vehicle_returns_400(self, mock_execute, authenticated_client):
         from backend.domain.exceptions import ValidationError
 
@@ -61,7 +61,7 @@ class TestApiTripEndpoint:
         assert response.status_code == 400
         assert response.get_json()["success"] is False
 
-    @patch("backend.routes.api.AddTripUseCase.execute")
+    @patch("backend.routes.api.StartTripUseCase.execute")
     def test_add_trip_success(self, mock_execute, authenticated_client):
 
         with authenticated_client.session_transaction() as sess:

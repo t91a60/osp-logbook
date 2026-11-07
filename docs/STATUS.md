@@ -11,7 +11,7 @@ Ocena: 2026-10-23. **Alpha przed pilotażem**, na podstawie przeglądu kodu, nie
 ## W toku, nie jako ukończone funkcje
 
 - Lokalna gałąź `feat/trip-lifecycle` ma niezatwierdzone zmiany schematu, repozytoriów, autoryzacji i testów. `backend/domain/trips.py` definiuje ACTIVE/COMPLETED, ale samo enum nie dowodzi ukończenia flow start/powrót.
-- `HERMES_PLAN.md` oznacza P0.1 i P0.2 jako DONE (2026-11-07). Start wyjazdu ma use case i bazowy guard unikalności; `FinishTripUseCase` (P0.3) oraz podłączenie do UI pozostają do zrobienia.
+- `HERMES_PLAN.md` oznacza P0.1-P0.5 jako DONE (2026-11-08). Cykl start → powrót aktualizuje ten sam rekord, Quick Trip wymaga licznika startowego, a aktywny wyjazd jest synchronizowany z backendem. Następny etap: P1 (jeden bezpieczny system offline).
 - Nadal występują IndexedDB (`static/app.js`, `static/sw.js`) i osobna kolejka localStorage `osp_quick_queue_v2` (`static/js/osp-quicktrip.js`). Nie potwierdzono jednego idempotentnego mechanizmu offline.
 
 ## Warunki dalszej oceny

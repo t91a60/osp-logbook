@@ -142,3 +142,53 @@ def test_unique_index_allows_only_one_active_trip_per_vehicle(lifecycle_db):
         {"id": second},
     )
     insert()
+
+def test_finish_trip_updates_same_record_and_is_race_safe(lifecycle_db):
+    conn = lifecycle_db
+    vehicle_id = conn.exec_driver_sql(
+        "INSERT INTO vehicles (name) VALUES ('Test vehicle') RETURNING id"
+    ).scalar_one()
+    trip_id = conn.execute(
+        sa.text(
+            "INSERT INTO trips (vehicle_id, date, driver, odo_start, purpose, status) "
+            "VALUES (:vid, '2026-05-01', 'Jan', 1000, 'Akcja', 'ACTIVE') RETURNING id"
+        ),
+        {"vid": vehicle_id},
+    ).scalar_one()
+
+    first = conn.execute(
+        sa.text(
+            "UPDATE trips SET odo_end = :odo, time_end = :time, status = 'COMPLETED' "
+            "WHERE id = :id AND status = 'ACTIVE' AND deleted_at IS NULL "
+            "RETURNING id, status"
+        ),
+        {"id": trip_id, "odo": 1010, "time": "09:15"},
+    ).fetchone()
+    assert first is not None
+    assert first.status == "COMPLETED"
+
+    second = conn.execute(
+        sa.text(
+            "UPDATE trips SET odo_end = :odo, time_end = :time, status = 'COMPLETED' "
+            "WHERE id = :id AND status = 'ACTIVE' AND deleted_at IS NULL "
+            "RETURNING id"
+        ),
+        {"id": trip_id, "odo": 1020, "time": "09:30"},
+    ).fetchone()
+    assert second is None
+
+    row = conn.execute(
+        sa.text("SELECT status, odo_end, time_end FROM trips WHERE id = :id"),
+        {"id": trip_id},
+    ).fetchone()
+    assert row.status == "COMPLETED"
+    assert row.odo_end == 1010
+    assert row.time_end == "09:15"
+
+    with pytest.raises(IntegrityError), conn.begin_nested():
+        conn.execute(
+            sa.text(
+                "UPDATE trips SET odo_end = 999 WHERE id = :id"
+            ),
+            {"id": trip_id},
+        )

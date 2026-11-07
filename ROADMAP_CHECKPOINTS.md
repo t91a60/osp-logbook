@@ -210,3 +210,21 @@ nie jest ich bazą docelową. Po włączeniu Dockera ponowić pełny suite i bui
   do Quick Trip/frontendu należy do P0.4/P0.5. Szerokie mapowanie każdego
   `IntegrityError` na komunikat o aktywnym wyjeździe warto zawęzić, gdy
   start zacznie zapisywać sprzęt.
+
+## P0.3-P0.5: DONE (2026-11-08)
+
+- P0.3: `FinishTripUseCase` + `FinishTripCommand` aktualizują ten sam rekord
+  ACTIVE do COMPLETED (`odo_end`, `time_end`). Walidacja: trip ACTIVE,
+  `odo_end >= odo_start`, poprawna godzina, idempotentne i race-safe
+  zakończenie. `TripRepository.finish()` używa warunkowego UPDATE i
+  unieważnia cache dashboard/last_km/report.
+- P0.4: `/api/trips` używa `StartTripUseCase`; pole `quickOdoStart` jest
+  wymagane; brak licznika odrzuca operację przed zapisem.
+- P0.5: `/api/trips/active` zwraca aktywny wyjazd z backendu;
+  `ActiveTrip.syncFromServer()` synchronizuje localStorage z backendem.
+- Testy: `tests/test_finish_trip.py`, `tests/test_trip_repository.py`,
+  `tests/integration/test_trip_lifecycle.py`; istniejące testy API
+  zaktualizowane do `StartTripUseCase`.
+- Dowód: pełny `pytest tests/` -> 689 PASS, 88,79% coverage; Ruff PASS;
+  Pyright 0 errors/warnings.
+- Acceptance criteria P0: TAK. Następny punkt: P1 (jeden bezpieczny system offline).

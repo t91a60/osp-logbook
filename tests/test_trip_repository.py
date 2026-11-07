@@ -247,3 +247,50 @@ class TestTripRepositoryGetActiveByVehicle:
         assert "status = %s" in sql
         assert params == (7, "ACTIVE")
         mock_cur.close.assert_called_once()
+
+
+
+class TestTripRepositoryFinish:
+    @patch("backend.infrastructure.repositories.trips.invalidate_prefix")
+    @patch("backend.infrastructure.repositories.trips.get_cursor")
+    @patch("backend.infrastructure.repositories.trips.get_db")
+    def test_finish_updates_active_trip_and_invalidates_cache(
+        self, mock_get_db, mock_get_cursor, mock_invalidate
+    ):
+        mock_conn = MagicMock()
+        mock_get_db.return_value = mock_conn
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.fetchone.return_value = {
+            "id": 42,
+            "vehicle_id": 7,
+            "status": "COMPLETED",
+        }
+
+        assert TripRepository().finish(42, "1010", "09:15") == {
+            "id": 42,
+            "vehicle_id": 7,
+            "status": "COMPLETED",
+        }
+
+        sql, params = mock_cur.execute.call_args.args
+        assert "UPDATE trips" in sql
+        assert "status = %s" in sql
+        assert "RETURNING" in sql
+        assert params == (1010, "09:15", "COMPLETED", 42, "ACTIVE")
+        mock_conn.commit.assert_called_once()
+        mock_invalidate.assert_any_call("dashboard:")
+        mock_invalidate.assert_any_call("api:last_km:7")
+        mock_cur.close.assert_called_once()
+
+    @patch("backend.infrastructure.repositories.trips.get_cursor")
+    @patch("backend.infrastructure.repositories.trips.get_db")
+    def test_finish_returns_none_when_no_active_row(self, mock_get_db, mock_get_cursor):
+        mock_get_db.return_value = MagicMock()
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.fetchone.return_value = None
+
+        assert TripRepository().finish(42, 1010, "09:15") is None
+
+        mock_cur.close.assert_called_once()

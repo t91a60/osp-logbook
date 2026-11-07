@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 from psycopg2 import IntegrityError
 
-from backend.domain.exceptions import ValidationError
+from backend.domain.exceptions import NotFoundError, ValidationError
 from backend.domain.trips import TripStatus
 from backend.helpers import (
     ensure_non_empty_text,
@@ -29,6 +29,7 @@ from backend.helpers import (
     validate_iso_date,
     validate_odometer_range,
 )
+from backend.infrastructure.repositories.base import _to_int
 from backend.infrastructure.repositories.protocols import (
     TripRepositoryProtocol,
     VehicleRepositoryProtocol,
@@ -269,6 +270,105 @@ class StartTripUseCase:
         from backend.application import UseCaseFactory
 
         return UseCaseFactory.get_start_trip_use_case().execute_instance(cmd)
+
+
+# ---------------------------------------------------------------------------
+# FinishTripUseCase
+# ---------------------------------------------------------------------------
+
+
+@dataclass(slots=True, frozen=True)
+class FinishTripCommand:
+    """Input DTO for FinishTripUseCase.
+
+    Finishing updates the same ACTIVE record created by StartTripUseCase.
+    It never creates a second trip entry.
+    """
+
+    trip_id: str
+    odo_end: str | None
+    time_end: str | None
+    added_by: str
+
+
+class FinishTripUseCase:
+    """Validate and finish one ACTIVE trip on its original record."""
+
+    def __init__(self, trip_repo: TripRepositoryProtocol):
+        self._trip_repo = trip_repo
+
+    def execute_instance(self, cmd: FinishTripCommand) -> int:
+        try:
+            actor = ensure_non_empty_text(cmd.added_by, "Użytkownik")
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+
+        try:
+            trip_id = int((cmd.trip_id or "").strip())
+        except (TypeError, ValueError):
+            raise ValidationError("Nieprawidłowy identyfikator wyjazdu.") from None
+        if trip_id <= 0:
+            raise ValidationError("Nieprawidłowy identyfikator wyjazdu.")
+
+        try:
+            odo_end = parse_positive_int_field(cmd.odo_end, "Km koniec")
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+        if odo_end is None:
+            raise ValidationError("Km koniec jest wymagany.")
+
+        try:
+            time_end = _normalize_time_hhmm(cmd.time_end)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+
+        trip = self._trip_repo.get_by_id(trip_id)
+        if not trip:
+            raise NotFoundError("Nie znaleziono wyjazdu.")
+
+        status = str(trip.get("status") or "")
+        if status == TripStatus.COMPLETED.value:
+            if (
+                _to_int(trip.get("odo_end")) == odo_end
+                and str(trip.get("time_end") or "") == time_end
+            ):
+                return trip_id
+            raise ValidationError("Wyjazd jest już zakończony.")
+
+        if status != TripStatus.ACTIVE.value:
+            raise ValidationError("Wyjazd nie jest aktywny.")
+
+        odo_start = _to_int(trip.get("odo_start"))
+        if odo_start is not None and odo_end < odo_start:
+            raise ValidationError(
+                f"Km koniec ({odo_end}) jest mniejszy niż km start ({odo_start})."
+            )
+
+        row = self._trip_repo.finish(trip_id, odo_end, time_end)
+        if row is None:
+            refreshed = self._trip_repo.get_by_id(trip_id)
+            if refreshed and str(refreshed.get("status") or "") == TripStatus.COMPLETED.value:
+                if (
+                    _to_int(refreshed.get("odo_end")) == odo_end
+                    and str(refreshed.get("time_end") or "") == time_end
+                ):
+                    return trip_id
+                raise ValidationError("Wyjazd jest już zakończony.")
+            raise ValidationError("Nie udało się zakończyć wyjazdu. Spróbuj ponownie.")
+
+        AuditService.log(
+            "Zakończenie",
+            "Wyjazd",
+            f"ID: {trip_id}, Km koniec: {odo_end}, Godzina: {time_end}",
+            username=actor,
+        )
+        return trip_id
+
+    @classmethod
+    def execute(cls, cmd: FinishTripCommand) -> int:
+        from backend.application import UseCaseFactory
+
+        return UseCaseFactory.get_finish_trip_use_case().execute_instance(cmd)
 
 
 # ---------------------------------------------------------------------------

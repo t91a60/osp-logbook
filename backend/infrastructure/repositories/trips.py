@@ -201,6 +201,79 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
         finally:
             cur.close()
 
+    def get_active_trips(self, vehicle_id: int | str | None = None) -> list[dict]:
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            params: list[object] = [TripStatus.ACTIVE.value]
+            where = "t.status = %s AND t.deleted_at IS NULL"
+            if vehicle_id not in (None, ""):
+                where += " AND t.vehicle_id = %s"
+                params.append(vehicle_id)
+            cur.execute(
+                f"""
+                SELECT t.id, t.vehicle_id, t.driver, t.date, t.time_start,
+                       t.odo_start, t.purpose, v.name AS vehicle_name
+                FROM trips t
+                JOIN vehicles v ON t.vehicle_id = v.id
+                WHERE {where}
+                ORDER BY t.id DESC
+                """,
+                tuple(params),
+            )
+            return cur.fetchall() or []
+        finally:
+            cur.close()
+
+    def finish(
+        self,
+        trip_id: int | str,
+        odo_end: int | str | None,
+        time_end: str | None,
+    ) -> dict | None:
+        resolved_trip_id = _to_int(trip_id)
+        if resolved_trip_id is None:
+            return None
+        resolved_odo_end = _to_int(odo_end)
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            cur.execute(
+                """
+                UPDATE trips
+                   SET odo_end = %s,
+                       time_end = %s,
+                       status = %s
+                 WHERE id = %s
+                   AND status = %s
+                   AND deleted_at IS NULL
+                RETURNING id, vehicle_id, date, driver, odo_start, odo_end,
+                          time_start, time_end, status, added_by
+                """,
+                (
+                    resolved_odo_end,
+                    time_end,
+                    TripStatus.COMPLETED.value,
+                    resolved_trip_id,
+                    TripStatus.ACTIVE.value,
+                ),
+            )
+            row = cur.fetchone()
+            conn.commit()
+            if row:
+                try:
+                    invalidate_prefix("dashboard:")
+                    invalidate_prefix(f"api:last_km:{row['vehicle_id']}")
+                    invalidate_prefix(f"report:{row['vehicle_id']}:")
+                except Exception:
+                    pass
+            return row
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+
     def delete(
         self,
         trip_id: int | str,

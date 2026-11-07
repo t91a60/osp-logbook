@@ -23,7 +23,7 @@ class TestApiTripExtended:
 
         assert response.status_code == 400
 
-    @patch("backend.routes.api.AddTripUseCase.execute")
+    @patch("backend.routes.api.StartTripUseCase.execute")
     def test_add_trip_custom_purpose_uses_custom_value(self, mock_execute, authenticated_client):
 
         with authenticated_client.session_transaction() as sess:

@@ -89,6 +89,15 @@ class TripRepositoryProtocol(Protocol):
 
     def get_active_by_vehicle(self, vehicle_id: int | str) -> dict[str, Any] | None: ...
 
+    def get_active_trips(self, vehicle_id: int | str | None = None) -> list[dict[str, Any]]: ...
+
+    def finish(
+        self,
+        trip_id: int | str,
+        odo_end: int | str | None,
+        time_end: str | None,
+    ) -> dict[str, Any] | None: ...
+
     def delete(
         self,
         trip_id: int | str,
