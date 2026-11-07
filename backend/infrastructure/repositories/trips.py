@@ -4,6 +4,7 @@ import logging
 
 from backend.db import get_cursor, get_db
 from backend.domain.exceptions import ForbiddenError, NotFoundError
+from backend.domain.trips import TripStatus
 from backend.helpers import (
     build_date_where,
     paginate,
@@ -31,7 +32,9 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
         time_start: str | None = None,
         time_end: str | None = None,
         equipment_used: list[dict] | None = None,
+        status: TripStatus = TripStatus.COMPLETED,
     ) -> int:
+        status = TripStatus(status)
         conn = get_db()
         vehicle_id = _to_int(vehicle_id)
         odo_start = _to_int(odo_start)
@@ -42,8 +45,8 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                 cur.execute(
                     """
                     INSERT INTO trips (vehicle_id, date, driver, odo_start, odo_end,
-                                       purpose, notes, added_by, time_start, time_end)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                       purpose, notes, added_by, time_start, time_end, status)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING id
                 """,
                     (
@@ -57,6 +60,7 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                         added_by,
                         time_start,
                         time_end,
+                        status.value,
                     ),
                 )
                 trip_row = cur.fetchone()
@@ -172,6 +176,26 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                 LIMIT 1
             """,
                 (trip_id,),
+            )
+            return cur.fetchone()
+        finally:
+            cur.close()
+
+    def get_active_by_vehicle(self, vehicle_id: int | str) -> dict | None:
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            cur.execute(
+                """
+                SELECT id, vehicle_id, driver, date, time_start, odo_start
+                FROM trips
+                WHERE vehicle_id = %s
+                  AND status = %s
+                  AND deleted_at IS NULL
+                ORDER BY id DESC
+                LIMIT 1
+                """,
+                (vehicle_id, TripStatus.ACTIVE.value),
             )
             return cur.fetchone()
         finally:

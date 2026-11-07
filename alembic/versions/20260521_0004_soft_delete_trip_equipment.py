@@ -5,8 +5,6 @@ Revises: 20260521_0003
 Create Date: 2026-08-12
 """
 
-import sqlalchemy as sa
-
 from alembic import op
 
 revision = "20260521_0004"
@@ -16,17 +14,11 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "trip_equipment",
-        sa.Column("deleted_at", sa.DateTime(), nullable=True),
-    )
-    op.create_index(
-        "idx_trip_equip_active",
-        "trip_equipment",
-        ["trip_id", "equipment_id"],
-        unique=False,
-        postgresql_where=sa.text("deleted_at IS NULL"),
-    )
+    op.execute("""
+        ALTER TABLE trip_equipment ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+        CREATE INDEX IF NOT EXISTS idx_trip_equip_active
+            ON trip_equipment (trip_id, equipment_id) WHERE deleted_at IS NULL;
+    """)
 
 
 def downgrade() -> None:

@@ -27,11 +27,13 @@ ALEMBIC_SCRIPT_PATH = Path(__file__).resolve().parents[1] / "alembic"
 
 def _create_pool() -> ThreadedConnectionPool:
     """Create a new connection pool."""
+    database_url = os.environ.get("DATABASE_URL")
+    options = psycopg2.extensions.parse_dsn(database_url) if database_url else {}
     return ThreadedConnectionPool(
         minconn=1,
         maxconn=5,
-        dsn=os.environ.get("DATABASE_URL"),
-        sslmode="require",
+        dsn=database_url,
+        sslmode=options.get("sslmode", "require"),
         connect_timeout=10,
         application_name="osp-logbook",
         keepalives_idle=60,
@@ -275,12 +277,12 @@ def init_db() -> None:
 def register_db(app: Flask) -> None:
     """Registers DB teardown cleanup with the app context."""
     app.teardown_appcontext(close_db)
+    app_env = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "").strip().lower()
+    is_production = app_env == "production"
     try:
         apply_pending_migrations()
         logger.info("Database migrations checked at startup")
     except (psycopg2.Error, RuntimeError, SQLAlchemyError) as exc:
-        app_env = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "").strip().lower()
-        is_production = app_env == "production"
         if app.testing or not is_production:
             logger.warning(
                 "apply_pending_migrations() failed in non-production mode; continuing startup: %s",
@@ -292,6 +294,8 @@ def register_db(app: Flask) -> None:
     try:
         init_db()
     except (psycopg2.Error, RuntimeError) as exc:
+        if is_production and not app.testing:
+            raise RuntimeError("Failed to initialize database during startup.") from exc
         logger.warning(
             "init_db() failed during register_db(); app will continue without startup DB init: %s",
             exc,

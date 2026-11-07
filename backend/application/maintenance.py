@@ -353,11 +353,14 @@ class CompleteMaintenanceUseCase:
             NotFoundError:  if entry does not exist.
             ForbiddenError: if requester is neither owner nor admin.
         """
+        entry = self._maintenance_repo.get_by_id(cmd.entry_id)
+        if not entry:
+            raise NotFoundError("Nie znaleziono wpisu serwisowego.")
+        if not cmd.is_admin and entry.get("added_by") != cmd.requester:
+            raise ForbiddenError("Brak uprawnień.")
         row = self._maintenance_repo.complete(cmd.entry_id)
         if not row:
             raise NotFoundError("Nie znaleziono wpisu serwisowego.")
-        if not cmd.is_admin and row.get("added_by") != cmd.requester:
-            raise ForbiddenError("Brak uprawnień.")
         AuditService.log("Zakończenie", "Serwis", f"ID: {cmd.entry_id}", username=cmd.requester)
         return row
 

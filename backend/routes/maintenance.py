@@ -31,7 +31,7 @@ from backend.application import (
     GetMaintenanceUseCase,
 )
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
-from backend.helpers import login_required, parse_positive_int
+from backend.helpers import is_current_user_admin, login_required, parse_positive_int
 from backend.services.cache_service import get_vehicles_cached
 
 
@@ -122,7 +122,7 @@ def register_routes(app: Flask) -> None:
             return redirect(url_for("maintenance"))
 
         # Ownership check before rendering the form
-        if entry.get("added_by") != session["username"] and not session.get("is_admin"):
+        if entry.get("added_by") != session["username"] and not is_current_user_admin():
             raise ForbiddenError("Brak uprawnień do edycji wpisu serwisowego.")
 
         vehicles = get_vehicles_cached()
@@ -145,7 +145,7 @@ def register_routes(app: Flask) -> None:
                 status=f.get("status", "pending"),
                 priority=f.get("priority", "medium"),
                 due_date=f.get("due_date") or None,
-                is_admin=bool(session.get("is_admin")),
+                is_admin=is_current_user_admin(),
             )
             try:
                 EditMaintenanceUseCase.execute(cmd)
@@ -168,7 +168,7 @@ def register_routes(app: Flask) -> None:
         cmd = CompleteMaintenanceCommand(
             entry_id=eid,
             requester=session["username"],
-            is_admin=bool(session.get("is_admin")),
+            is_admin=is_current_user_admin(),
         )
         try:
             CompleteMaintenanceUseCase.execute(cmd)
@@ -188,7 +188,7 @@ def register_routes(app: Flask) -> None:
             entry_id=eid,
             added_by=session["username"],
             requester=session["username"],
-            is_admin=bool(session.get("is_admin")),
+            is_admin=is_current_user_admin(),
         )
         try:
             CreateNextMaintenanceUseCase.execute(cmd)
@@ -205,7 +205,7 @@ def register_routes(app: Flask) -> None:
         cmd = DeleteMaintenanceCommand(
             entry_id=eid,
             requester=session["username"],
-            is_admin=bool(session.get("is_admin")),
+            is_admin=is_current_user_admin(),
         )
         try:
             DeleteMaintenanceUseCase.execute(cmd)

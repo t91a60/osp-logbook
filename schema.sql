@@ -34,8 +34,11 @@ CREATE TABLE IF NOT EXISTS trips (
     added_by TEXT NOT NULL DEFAULT '',
     time_start TEXT,
     time_end TEXT,
+    -- Legacy entries are historical, not inferred active trips.
+    status TEXT NOT NULL DEFAULT 'COMPLETED',
     deleted_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_trips_status CHECK (status IN ('ACTIVE', 'COMPLETED')),
     CONSTRAINT chk_trips_odo_start_non_negative CHECK (odo_start IS NULL OR odo_start >= 0),
     CONSTRAINT chk_trips_odo_end_non_negative CHECK (odo_end IS NULL OR odo_end >= 0),
     CONSTRAINT chk_trips_odo_range CHECK (
@@ -143,12 +146,14 @@ CREATE INDEX IF NOT EXISTS idx_maintenance_due_date_pending ON maintenance (due_
 CREATE INDEX IF NOT EXISTS idx_trips_purpose_trgm ON trips USING gin(purpose gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_trips_driver_trgm ON trips USING gin(driver gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_trips_active_date_created_desc ON trips (date DESC, created_at DESC) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_trips_active_vehicle ON trips (vehicle_id) WHERE status = 'ACTIVE' AND deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_fuel_active_date_created_desc ON fuel (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_maintenance_active_date_created_desc ON maintenance (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 
-INSERT INTO schema_version (version) VALUES (13);
+INSERT INTO schema_version (version) VALUES (14) ON CONFLICT (version) DO NOTHING;
 -- version 12 = soft delete columns for trips/fuel/maintenance (migracja 0003)
 -- version 13 = soft delete for trip_equipment + idx_trip_equip_active (migracja 0004)
+-- version 14 = jeden aktywny wyjazd na pojazd (migracja 0007)
 
 INSERT INTO users (username, password, display_name, role, is_admin)
 VALUES ('admin', 'CHANGE_ME_RUN_FLASK_INIT', 'Administrator', 'admin', TRUE)

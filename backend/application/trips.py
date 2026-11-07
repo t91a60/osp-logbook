@@ -19,7 +19,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from psycopg2 import IntegrityError
+
 from backend.domain.exceptions import ValidationError
+from backend.domain.trips import TripStatus
 from backend.helpers import (
     ensure_non_empty_text,
     parse_positive_int_field,
@@ -151,6 +154,121 @@ class AddTripUseCase:
 
         use_case = UseCaseFactory.get_add_trip_use_case()
         return use_case.execute_instance(cmd)
+
+
+# ---------------------------------------------------------------------------
+# StartTripUseCase
+# ---------------------------------------------------------------------------
+
+
+def _normalize_time_hhmm(value: str | None) -> str:
+    text = (value or "").strip()
+    if not text:
+        raise ValueError("Godzina rozpoczęcia jest wymagana.")
+    parts = text.split(":")
+    if len(parts) != 2 or not all(part.isdigit() for part in parts):
+        raise ValueError("Godzina rozpoczęcia musi mieć format HH:MM.")
+    hour, minute = int(parts[0]), int(parts[1])
+    if hour > 23 or minute > 59:
+        raise ValueError("Godzina rozpoczęcia musi mieć format HH:MM.")
+    return f"{hour:02d}:{minute:02d}"
+
+
+@dataclass(slots=True, frozen=True)
+class StartTripCommand:
+    """Input DTO for StartTripUseCase.
+
+    The start flow always creates one ACTIVE trip with a mandatory start
+    odometer. Completion happens later on the same record (P0.3).
+    """
+
+    vehicle_id: str
+    driver: str
+    date_val: str
+    time_start: str | None
+    odo_start: str | None
+    purpose: str
+    added_by: str
+    notes: str = ""
+
+
+class StartTripUseCase:
+    """Validate and create exactly one ACTIVE trip for a vehicle."""
+
+    def __init__(
+        self,
+        trip_repo: TripRepositoryProtocol,
+        vehicle_repo: VehicleRepositoryProtocol,
+    ):
+        self._trip_repo = trip_repo
+        self._vehicle_repo = vehicle_repo
+
+    def execute_instance(self, cmd: StartTripCommand) -> int:
+        try:
+            trip_date = validate_iso_date(cmd.date_val, "Data", max_future_days=1)
+            driver = ensure_non_empty_text(cmd.driver, "Kierowca")
+            purpose = ensure_non_empty_text(cmd.purpose, "Cel wyjazdu")
+            actor = ensure_non_empty_text(cmd.added_by, "Użytkownik")
+            time_start = _normalize_time_hhmm(cmd.time_start)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+
+        try:
+            odo_start = parse_positive_int_field(cmd.odo_start, "Km start")
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+        if odo_start is None:
+            raise ValidationError("Km start jest wymagany.")
+
+        vehicle = self._vehicle_repo.get_active(cmd.vehicle_id)
+        if not vehicle:
+            raise ValidationError("Nieprawidłowy pojazd.")
+
+        if self._trip_repo.get_active_by_vehicle(vehicle["id"]):
+            raise ValidationError(
+                "Pojazd ma już aktywny wyjazd. Zakończ go przed rozpoczęciem nowego."
+            )
+
+        last_km, _last_date = self._vehicle_repo.get_last_km(vehicle["id"])
+        if last_km is not None and odo_start < last_km:
+            raise ValidationError(
+                f"Km start ({odo_start}) jest mniejszy niż ostatni znany licznik ({last_km})."
+            )
+
+        try:
+            trip_id = self._trip_repo.add(
+                vehicle_id=vehicle["id"],
+                date_val=trip_date,
+                driver=driver,
+                odo_start=odo_start,
+                odo_end=None,
+                purpose=purpose,
+                notes=cmd.notes,
+                added_by=actor,
+                time_start=time_start,
+                time_end=None,
+                equipment_used=None,
+                status=TripStatus.ACTIVE,
+            )
+        except IntegrityError as exc:
+            # The partial unique index is the authoritative race guard.
+            raise ValidationError(
+                "Pojazd ma już aktywny wyjazd. Zakończ go przed rozpoczęciem nowego."
+            ) from exc
+
+        AuditService.log(
+            "Rozpoczęcie",
+            "Wyjazd",
+            f"Pojazd ID: {vehicle['id']}, Kierowca: {driver}, Data: {trip_date} {time_start}",
+            username=actor,
+        )
+        return trip_id
+
+    @classmethod
+    def execute(cls, cmd: StartTripCommand) -> int:
+        from backend.application import UseCaseFactory
+
+        return UseCaseFactory.get_start_trip_use_case().execute_instance(cmd)
 
 
 # ---------------------------------------------------------------------------

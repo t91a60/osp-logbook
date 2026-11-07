@@ -7,6 +7,31 @@ from backend.infrastructure.repositories.trips import TripRepository
 
 
 class TestTripRepositoryAdd:
+    @patch("backend.infrastructure.repositories.trips.invalidate_prefix")
+    @patch("backend.infrastructure.repositories.trips.get_cursor")
+    @patch("backend.infrastructure.repositories.trips.get_db")
+    def test_legacy_add_explicitly_persists_completed_status(
+        self, mock_get_db, mock_get_cursor, mock_invalidate
+    ):
+        cur = mock_get_cursor.return_value.__enter__.return_value
+        cur.fetchone.return_value = {"id": 42}
+
+        assert TripRepository().add(
+            vehicle_id=1,
+            date_val="2026-05-01",
+            driver="Jan",
+            odo_start=None,
+            odo_end=None,
+            purpose="Historyczny wpis",
+            notes="Brak odczytu",
+            added_by="jan",
+        ) == 42
+
+        sql, params = cur.execute.call_args.args
+        assert "status" in sql
+        assert params[-1] == "COMPLETED"
+        mock_get_db.return_value.commit.assert_called_once()
+
     @patch("backend.infrastructure.repositories.trips.get_cursor")
     @patch("backend.infrastructure.repositories.trips.get_db")
     def test_add_with_equipment(self, mock_get_db, mock_get_cursor):
@@ -204,4 +229,21 @@ class TestTripRepositoryDelete:
         mock_conn.commit.assert_called_once()
         mock_invalidate.assert_any_call("dashboard:")
         mock_invalidate.assert_any_call("api:last_km:7")
+        mock_cur.close.assert_called_once()
+
+
+class TestTripRepositoryGetActiveByVehicle:
+    @patch("backend.infrastructure.repositories.trips.get_cursor")
+    @patch("backend.infrastructure.repositories.trips.get_db")
+    def test_returns_active_trip_row(self, mock_get_db, mock_get_cursor):
+        mock_get_db.return_value = MagicMock()
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.fetchone.return_value = {"id": 5, "status": "ACTIVE"}
+
+        assert TripRepository().get_active_by_vehicle(7) == {"id": 5, "status": "ACTIVE"}
+
+        sql, params = mock_cur.execute.call_args.args
+        assert "status = %s" in sql
+        assert params == (7, "ACTIVE")
         mock_cur.close.assert_called_once()

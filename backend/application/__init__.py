@@ -61,7 +61,14 @@ from .maintenance import (
 from .report import GenerateReportUseCase, ReportQuery, ReportResult
 
 # -- Trips -------------------------------------------------------------------
-from .trips import AddTripCommand, AddTripUseCase, GetTripsQuery, GetTripsUseCase
+from .trips import (
+    AddTripCommand,
+    AddTripUseCase,
+    GetTripsQuery,
+    GetTripsUseCase,
+    StartTripCommand,
+    StartTripUseCase,
+)
 
 
 class UseCaseFactory:
@@ -131,6 +138,13 @@ class UseCaseFactory:
     @staticmethod
     def get_trips_use_case() -> GetTripsUseCase:
         return GetTripsUseCase(trip_repo=UseCaseFactory.get_trip_repo())
+
+    @staticmethod
+    def get_start_trip_use_case() -> StartTripUseCase:
+        return StartTripUseCase(
+            trip_repo=UseCaseFactory.get_trip_repo(),
+            vehicle_repo=UseCaseFactory.get_vehicle_repo(),
+        )
 
     # ── Report use cases ──────────────────────────────────────────────────
 
@@ -218,6 +232,8 @@ __all__ = [
     "AddTripCommand",
     "GetTripsUseCase",
     "GetTripsQuery",
+    "StartTripUseCase",
+    "StartTripCommand",
     # Fuel
     "AddFuelUseCase",
     "AddFuelCommand",

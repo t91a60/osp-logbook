@@ -95,6 +95,13 @@ class TestCreatePool:
         call_kwargs = mock_pool_cls.call_args[1]
         assert call_kwargs["minconn"] == 1
         assert call_kwargs["maxconn"] == 5
+        assert call_kwargs["sslmode"] == "require"
+
+    @patch("backend.db.ThreadedConnectionPool")
+    def test_pool_honors_explicit_dsn_tls_mode(self, mock_pool_cls, monkeypatch):
+        monkeypatch.setenv("DATABASE_URL", "postgresql://localhost/test?sslmode=verify-full")
+        db_module._create_pool()
+        assert mock_pool_cls.call_args.kwargs["sslmode"] == "verify-full"
 
     @patch("backend.db.ThreadedConnectionPool")
     def test_pool_maxconn_clamped_to_minconn(self, mock_pool_cls, monkeypatch):

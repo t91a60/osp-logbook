@@ -90,6 +90,24 @@ pytest tests/ -q
 
 Integration tests require PostgreSQL/Redis/Docker according to the test configuration.
 
+### Database initialization and upgrades
+
+Application startup runs `alembic upgrade head` before initializing the admin
+account. An empty database is created from the frozen `alembic/baseline.sql`
+by revision 0001 and then upgraded through every subsequent migration.
+`schema.sql` is a current schema snapshot, not the migration baseline. Existing
+databases created from the snapshot can run the same upgrade chain without
+stamping or skipping revisions. Repeat startup does not recreate records or
+reset an existing admin password.
+
+`alembic_version` is the authoritative migration version. The older
+`schema_version` table is retained for compatibility and diagnostics.
+Production startup aborts on migration or required admin initialization failure.
+
+The connection pool requires TLS by default and honors an explicit `sslmode`
+in `DATABASE_URL`, including `verify-full`. Disposable local integration
+databases use `sslmode=disable`; use a TLS-enabled DSN for deployment.
+
 ## Current architecture
 
 ```text

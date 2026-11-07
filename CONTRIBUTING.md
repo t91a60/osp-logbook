@@ -62,6 +62,9 @@ route -> use case -> repository -> DB/cache.
 - Nie dodawaj logiki biznesowej do template/JS tylko po to, aby ominąć backend validation.
 - Każda ważna walidacja istnieje po stronie serwera.
 - Zmiana schematu = migracja Alembic + test.
+- `alembic/baseline.sql` jest zamrożonym schematem rewizji 0001; nie dodawaj
+  do niego przyszłych pól. Aktualizuj migrację i snapshot `schema.sql` razem.
+  Testy DB sprawdzają pustą bazę, upgrade z historią oraz ponowny start.
 - Dane historyczne są ważniejsze niż wygoda DELETE.
 - Offline mutation musi być retry-safe/idempotent.
 - Nie wykonuj dużego refactoru bez związku z zadaniem.

@@ -56,8 +56,12 @@ OSP Logbook przechowuje dane osobowe użytkowników oraz dane operacyjne dotycz�
 
 Poniższe elementy mają być traktowane jako otwarte do czasu ich zamknięcia i testów:
 
-1. Admin authorization musi być fail-closed. Obecny helper może przy problemie DB polegać na starej wartości session is_admin.
-2. Część operacji ownership/admin w routes nadal używa session.get("is_admin") zamiast jednej świeżej decyzji autoryzacyjnej.
+1. DONE (2026-10-06): admin_required działa fail-closed. Błąd DB usuwa starą
+   flagę sesji i odrzuca operację; wymagany jest świeży odczyt boolean TRUE.
+   Regresje HTTP: `tests/test_admin_authorization.py`.
+2. DONE (2026-10-06): mutacje wyjazdów/tankowań/serwisu używają wspólnej
+   is_current_user_admin zamiast session.get("is_admin"). Kontrola właściciela
+   poprzedza zapis zakończenia serwisu. Regresje: `tests/test_mutation_authorization.py`.
 3. Offline mutations wymagają pełnej idempotency i ochrony przed duplikacją przy retry.
 4. Offline queue musi być powiązana z użytkownikiem, aby wpis utworzony przez A nie został wysłany jako B po zmianie sesji.
 5. Usuwanie sprzętu/pojazdu nie może niszczyć historycznej ewidencji.

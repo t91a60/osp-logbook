@@ -17,36 +17,40 @@ def login_required[**P](f: Callable[P, Any]) -> Callable[P, Any]:
     return decorated
 
 
+def is_current_user_admin() -> bool:
+    """Confirm the current role from DB; session flags never grant authority."""
+    if "user_id" not in session:
+        session.pop("is_admin", None)
+        return False
+    from backend.db import get_cursor, get_db
+
+    try:
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            cur.execute("SELECT is_admin FROM users WHERE id = %s", (session["user_id"],))
+            row = cur.fetchone()
+        finally:
+            cur.close()
+        verified = bool(row) and row.get("is_admin") is True
+    except Exception:
+        verified = False
+    if verified:
+        session["is_admin"] = True
+    else:
+        session.pop("is_admin", None)
+    return verified
+
+
 def admin_required[**P](f: Callable[P, Any]) -> Callable[P, Any]:
-    """Wymaga zalogowania ORAZ flagi is_admin — weryfikowane z bazy danych."""
+    """Require login and a freshly verified administrator role."""
 
     @wraps(f)
     def decorated(*args: P.args, **kwargs: P.kwargs) -> Any:
         if "user_id" not in session:
             return redirect(url_for("login"))
-        # Re-validate admin status from DB to prevent stale session privilege
-        from backend.db import get_cursor, get_db
-
-        try:
-            conn = get_db()
-            cur = get_cursor(conn)
-            try:
-                cur.execute(
-                    "SELECT is_admin FROM users WHERE id = %s",
-                    (session["user_id"],),
-                )
-                row = cur.fetchone()
-            finally:
-                cur.close()
-            if not row or not row["is_admin"]:  # type: ignore[call-overload]
-                session.pop("is_admin", None)
-                abort(403)
-            # Keep session in sync
-            session["is_admin"] = True
-        except Exception:
-            # If DB check fails, fall back to session value (fail-open for availability)
-            if not session.get("is_admin"):
-                abort(403)
+        if not is_current_user_admin():
+            abort(403)
         return f(*args, **kwargs)
 
     return decorated

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from backend.domain.trips import TripStatus
+
 
 class DashboardRepositoryProtocol(Protocol):
     def get_vehicle_cards(self, cur: Any | None = None) -> list[dict[str, Any]]: ...
@@ -70,6 +72,7 @@ class TripRepositoryProtocol(Protocol):
         time_start: str | None = None,
         time_end: str | None = None,
         equipment_used: list[dict] | None = None,
+        status: TripStatus = TripStatus.COMPLETED,
     ) -> int: ...
 
     def get_page(
@@ -83,6 +86,8 @@ class TripRepositoryProtocol(Protocol):
     ) -> tuple[list[dict], int, int, int]: ...
 
     def get_by_id(self, trip_id: int | str) -> dict[str, Any] | None: ...
+
+    def get_active_by_vehicle(self, vehicle_id: int | str) -> dict[str, Any] | None: ...
 
     def delete(
         self,

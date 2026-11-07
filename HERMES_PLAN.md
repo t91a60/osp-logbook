@@ -90,6 +90,13 @@ To nie odpowiada rzeczywistości OSP: jeden fizyczny wyjazd musi być jednym rek
 ## Zadania
 
 ### P0.1 — stan wyjazdu
+Status: DONE (2026-11-07). Pusta baza jest inicjalizowana przez `alembic
+upgrade head` z zamrożonego `alembic/baseline.sql`, a baza ze snapshotu
+`schema.sql` przechodzi ten sam łańcuch bez duplikowania kolumn. Regresje
+na izolowanym PostgreSQL 17 pokrywają pustą bazę, restart, upgrade z
+historią i odrzucenie niepoprawnych danych legacy. Dowody i komendy:
+`ROADMAP_CHECKPOINTS.md`.
+
 Dodać jawny stan/cykl życia:
 - ACTIVE
 - COMPLETED
@@ -102,6 +109,13 @@ Rozważyć pola:
 - correction metadata w osobnej fazie, jeśli potrzebne.
 
 ### P0.2 — StartTripUseCase
+Status: DONE (2026-11-07). `StartTripUseCase` tworzy dokładnie jeden rekord
+ACTIVE z wymaganym licznikiem startowym, waliduje pojazd, datę/godzinę i
+licznik względem ostatniego znanego odczytu. Drugi aktywny wyjazd jest
+odrzucany przez use case oraz przez częściowy unikalny indeks
+`uq_trips_active_vehicle` (migracja 0007), co zamyka wyścig dwóch startów.
+Dowody: `ROADMAP_CHECKPOINTS.md`. Następny punkt: P0.3 FinishTripUseCase.
+
 Nowy use case uruchamiający wyjazd.
 
 Wymagane:
@@ -322,12 +336,26 @@ Po otrzymaniu wzoru:
 # P4 — bezpieczeństwo i audyt produkcyjny
 
 ## P4.1 — fail-closed admin
+Status: DONE (2026-10-06). Regresje HTTP potwierdzają odmowę przy awarii DB,
+cofnięciu roli, braku użytkownika i niepoprawnym wyniku odczytu. Kontrole
+i otwarte blokady pełnego CI opisano w `ROADMAP_CHECKPOINTS.md`.
+
 admin_required przy braku możliwości weryfikacji statusu admina nie może ufać starej fladze sesji.
 
 ### P4.2 — jedna funkcja autoryzacji
+Status: DONE (2026-10-06). Wspólna funkcja is_current_user_admin dla
+dekoratora i mutacji. Kontrola właściciela przed zakończeniem serwisu.
+Regresje i blokady pełnego CI: `ROADMAP_CHECKPOINTS.md`.
+
 Operacje edycji/usuwania/korekty nie powinny ręcznie polegać na session.get("is_admin") bez świeżej weryfikacji.
 
 ### P4.3 — korekty
+Status: BLOCKED (2026-10-06). Korekty wymagają atomowego zapisu zmiany
+i audytu oraz testu rollback na rzeczywistym PostgreSQL. Obecny AuditService
+zapisuje osobno i best-effort, więc nie spełnia tego kontraktu. Docker i
+PostgreSQL są teraz dostępne; punkt nadal wymaga implementacji i testu
+rollback, a nie tylko odblokowania środowiska.
+
 Wprowadzić bezpieczny model korekty istotnych wpisów:
 - actor,
 - timestamp,

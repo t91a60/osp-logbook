@@ -1,7 +1,7 @@
 """Shared test fixtures for the OSP Logbook test suite."""
 
 import os
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -35,7 +35,14 @@ class TestConfig(DevelopmentConfig):
 @pytest.fixture()
 def app():
     """Create a fresh Flask app for each test."""
-    application = create_app(config_class=TestConfig)
+    # Unit fixtures must not run startup migrations against an ambient DATABASE_URL.
+    with (
+        patch("backend.db.apply_pending_migrations"),
+        patch("backend.db.init_db"),
+        patch("backend.db.log_schema_version"),
+        patch("app.ensure_bootstrap_admin"),
+    ):
+        application = create_app(config_class=TestConfig)
     application.config["RATELIMIT_ENABLED"] = False
     yield application
 
@@ -69,7 +76,9 @@ def authenticated_client(client):
         sess["display_name"] = "Test User"
         sess["is_admin"] = False
         sess["_csrf_token"] = "valid-csrf-token"
-    return client
+    with patch("backend.db.get_db"), patch("backend.db.get_cursor") as get_cursor:
+        get_cursor.return_value.fetchone.return_value = {"is_admin": False}
+        yield client
 
 
 @pytest.fixture()
@@ -81,7 +90,10 @@ def admin_client(client):
         sess["display_name"] = "Admin User"
         sess["is_admin"] = True
         sess["_csrf_token"] = "valid-csrf-token"
-    return client
+    # DB verification is independent of the cached session flag.
+    with patch("backend.db.get_db"), patch("backend.db.get_cursor") as get_cursor:
+        get_cursor.return_value.fetchone.return_value = {"is_admin": True}
+        yield client
 
 
 # ---------------------------------------------------------------------------
@@ -123,6 +135,7 @@ def mock_fuel_repo():
 def mock_maintenance_repo():
     repo = MagicMock()
     repo.add.return_value = None
+    repo.get_by_id.return_value = {"id": 1, "status": "pending", "added_by": "jan"}
     repo.complete.return_value = {"id": 1, "status": "completed", "added_by": "jan"}
     repo.create_next.return_value = {"id": 2, "status": "pending", "added_by": "jan"}
     return repo
