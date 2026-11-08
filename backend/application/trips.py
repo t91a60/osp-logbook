@@ -17,6 +17,7 @@ No Flask imports anywhere in this module.
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 
 from psycopg2 import IntegrityError
@@ -191,6 +192,7 @@ class StartTripCommand:
     purpose: str
     added_by: str
     notes: str = ""
+    client_mutation_id: str | None = None
 
 
 class StartTripUseCase:
@@ -205,6 +207,16 @@ class StartTripUseCase:
         self._vehicle_repo = vehicle_repo
 
     def execute_instance(self, cmd: StartTripCommand) -> int:
+        mutation_id = (cmd.client_mutation_id or "").strip() or None
+        if mutation_id:
+            try:
+                uuid.UUID(mutation_id)
+            except ValueError:
+                raise ValidationError("Nieprawidłowy identyfikator operacji.") from None
+            existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
+            if existing:
+                return int(existing["id"])
+
         try:
             trip_date = validate_iso_date(cmd.date_val, "Data", max_future_days=1)
             driver = ensure_non_empty_text(cmd.driver, "Kierowca")
@@ -250,8 +262,13 @@ class StartTripUseCase:
                 time_end=None,
                 equipment_used=None,
                 status=TripStatus.ACTIVE,
+                client_mutation_id=mutation_id,
             )
         except IntegrityError as exc:
+            if mutation_id:
+                existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
+                if existing:
+                    return int(existing["id"])
             # The partial unique index is the authoritative race guard.
             raise ValidationError(
                 "Pojazd ma już aktywny wyjazd. Zakończ go przed rozpoczęciem nowego."
@@ -289,6 +306,7 @@ class FinishTripCommand:
     odo_end: str | None
     time_end: str | None
     added_by: str
+    client_mutation_id: str | None = None
 
 
 class FinishTripUseCase:

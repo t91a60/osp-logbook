@@ -89,7 +89,9 @@
     {% endwith %}
 
     <!-- Main Content -->
-    <main class="container" id="main-content">{% block content %}{% endblock %}</main>
+    <main class="container" id="main-content">
+      {% block content %}{% endblock %}
+    </main>
 
     <!-- Bottom Navigation -->
     {% if session.user_id %}
@@ -239,6 +241,7 @@
     </nav>
     {% endif %}
 
+    <script src="{{ asset_url('js/osp-offline.js') }}" defer></script>
     <script src="{{ asset_url('app.js') }}" defer></script>
 
     {% block extra_js %}{% endblock %}

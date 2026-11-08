@@ -73,6 +73,7 @@ class TripRepositoryProtocol(Protocol):
         time_end: str | None = None,
         equipment_used: list[dict] | None = None,
         status: TripStatus = TripStatus.COMPLETED,
+        client_mutation_id: str | None = None,
     ) -> int: ...
 
     def get_page(
@@ -90,6 +91,8 @@ class TripRepositoryProtocol(Protocol):
     def get_active_by_vehicle(self, vehicle_id: int | str) -> dict[str, Any] | None: ...
 
     def get_active_trips(self, vehicle_id: int | str | None = None) -> list[dict[str, Any]]: ...
+
+    def get_by_client_mutation_id(self, mutation_id: str | None) -> dict[str, Any] | None: ...
 
     def finish(
         self,

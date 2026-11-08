@@ -73,9 +73,7 @@ class TestStartTripSuccess:
         assert use_case.execute_instance(make_command(odo_start="1000")) == 42
 
     @patch("backend.application.trips.AuditService.log")
-    def test_accepts_vehicle_without_previous_odometer(
-        self, _mock_audit, use_case, vehicle_repo
-    ):
+    def test_accepts_vehicle_without_previous_odometer(self, _mock_audit, use_case, vehicle_repo):
         vehicle_repo.get_last_km.return_value = (None, None)
 
         assert use_case.execute_instance(make_command()) == 42
@@ -141,3 +139,22 @@ class TestStartTripValidation:
 class TestStartTripFactory:
     def test_factory_returns_start_trip_use_case(self):
         assert isinstance(UseCaseFactory.get_start_trip_use_case(), StartTripUseCase)
+
+    @patch("backend.application.trips.AuditService.log")
+    def test_returns_existing_trip_for_same_mutation_id(self, mock_audit, use_case, trip_repo):
+        trip_repo.get_by_client_mutation_id.return_value = {"id": 77}
+
+        mutation_id = "123e4567-e89b-12d3-a456-426614174000"
+        assert use_case.execute_instance(make_command(client_mutation_id=mutation_id)) == 77
+
+        trip_repo.get_by_client_mutation_id.assert_called_once_with(
+            "123e4567-e89b-12d3-a456-426614174000"
+        )
+        trip_repo.add.assert_not_called()
+        mock_audit.assert_not_called()
+
+    def test_rejects_invalid_mutation_id(self, use_case, trip_repo):
+        with pytest.raises(ValidationError, match="identyfikator operacji"):
+            use_case.execute_instance(make_command(client_mutation_id="not-a-uuid"))
+
+        trip_repo.add.assert_not_called()

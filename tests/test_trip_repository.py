@@ -16,20 +16,23 @@ class TestTripRepositoryAdd:
         cur = mock_get_cursor.return_value.__enter__.return_value
         cur.fetchone.return_value = {"id": 42}
 
-        assert TripRepository().add(
-            vehicle_id=1,
-            date_val="2026-05-01",
-            driver="Jan",
-            odo_start=None,
-            odo_end=None,
-            purpose="Historyczny wpis",
-            notes="Brak odczytu",
-            added_by="jan",
-        ) == 42
+        assert (
+            TripRepository().add(
+                vehicle_id=1,
+                date_val="2026-05-01",
+                driver="Jan",
+                odo_start=None,
+                odo_end=None,
+                purpose="Historyczny wpis",
+                notes="Brak odczytu",
+                added_by="jan",
+            )
+            == 42
+        )
 
         sql, params = cur.execute.call_args.args
         assert "status" in sql
-        assert params[-1] == "COMPLETED"
+        assert params[-2] == "COMPLETED"
         mock_get_db.return_value.commit.assert_called_once()
 
     @patch("backend.infrastructure.repositories.trips.get_cursor")
@@ -249,7 +252,6 @@ class TestTripRepositoryGetActiveByVehicle:
         mock_cur.close.assert_called_once()
 
 
-
 class TestTripRepositoryFinish:
     @patch("backend.infrastructure.repositories.trips.invalidate_prefix")
     @patch("backend.infrastructure.repositories.trips.get_cursor")
@@ -294,3 +296,31 @@ class TestTripRepositoryFinish:
         assert TripRepository().finish(42, 1010, "09:15") is None
 
         mock_cur.close.assert_called_once()
+
+
+class TestTripRepositoryMutationLookup:
+    @patch("backend.infrastructure.repositories.trips.get_cursor")
+    @patch("backend.infrastructure.repositories.trips.get_db")
+    def test_returns_trip_for_mutation_id(self, mock_get_db, mock_get_cursor):
+        mock_get_db.return_value = MagicMock()
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.fetchone.return_value = {"id": 5, "status": "ACTIVE"}
+
+        assert TripRepository().get_by_client_mutation_id(
+            "123e4567-e89b-12d3-a456-426614174000"
+        ) == {
+            "id": 5,
+            "status": "ACTIVE",
+        }
+
+        sql, params = mock_cur.execute.call_args.args
+        assert "client_mutation_id" in sql
+        assert params == ("123e4567-e89b-12d3-a456-426614174000",)
+        mock_cur.close.assert_called_once()
+
+    @patch("backend.infrastructure.repositories.trips.get_cursor")
+    @patch("backend.infrastructure.repositories.trips.get_db")
+    def test_returns_none_for_empty_mutation_id(self, mock_get_db, mock_get_cursor):
+        assert TripRepository().get_by_client_mutation_id(None) is None
+        mock_get_db.assert_not_called()

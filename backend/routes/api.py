@@ -13,6 +13,8 @@ from backend.application import (
     AddFuelUseCase,
     AddMaintenanceCommand,
     AddMaintenanceUseCase,
+    FinishTripCommand,
+    FinishTripUseCase,
     StartTripCommand,
     StartTripUseCase,
     UseCaseFactory,
@@ -102,6 +104,7 @@ def register_routes(app: Flask) -> None:
             purpose=purpose,
             added_by=session["username"],
             notes=f.get("notes", "").strip(),
+            client_mutation_id=f.get("client_mutation_id") or f.get("_client_mutation_id"),
         )
         try:
             trip_id = StartTripUseCase.execute(cmd)
@@ -114,6 +117,27 @@ def register_routes(app: Flask) -> None:
         if not isinstance(trip_id, int):
             trip_id = None
         return jsonify({"success": True, "message": "✓ Wyjazd rozpoczęty", "trip_id": trip_id})
+
+    @app.route("/api/trips/<int:trip_id>/finish", methods=["POST"], endpoint="api_finish_trip")
+    @login_required
+    @limiter.limit("30 per minute")
+    def api_finish_trip(trip_id: int) -> ResponseReturnValue:
+        f = request.form
+        cmd = FinishTripCommand(
+            trip_id=str(trip_id),
+            odo_end=f.get("odo_end") or None,
+            time_end=f.get("time_end") or None,
+            added_by=session["username"],
+            client_mutation_id=f.get("client_mutation_id") or f.get("_client_mutation_id"),
+        )
+        try:
+            result = FinishTripUseCase.execute(cmd)
+        except DomainError:
+            raise
+        except Exception:
+            current_app.logger.exception("Trip finish API error")
+            return _json_error("Nie udało się zakończyć wyjazdu. Spróbuj ponownie.", 500)
+        return jsonify({"success": True, "message": "✓ Wyjazd zakończony", "trip_id": result})
 
     @app.route("/api/trips/active", methods=["GET"], endpoint="api_active_trips")
     @login_required

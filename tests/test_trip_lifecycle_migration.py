@@ -12,7 +12,7 @@ def test_lifecycle_migration_generates_postgresql_ddl():
     config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
     config.set_main_option("sqlalchemy.url", "postgresql://localhost/unused_offline")
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_current_head() == "20261007_0007"
+    assert scripts.get_current_head() == "20261008_0008"
 
     output = StringIO()
     config.output_buffer = output

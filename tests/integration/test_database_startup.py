@@ -100,7 +100,7 @@ def apply_snapshot(dsn, *, previous=False):
 
 
 def assert_current_revision(dsn):
-    assert rows(dsn, "SELECT version_num FROM alembic_version") == [("20261007_0007",)]
+    assert rows(dsn, "SELECT version_num FROM alembic_version") == [("20261008_0008",)]
 
 
 def test_empty_database_initializes_through_application_and_restarts(isolated_database, pg_dsn):
@@ -165,7 +165,10 @@ def test_previous_schema_upgrade_preserves_history_and_matches_fresh_schema(
             INSERT INTO trip_equipment (trip_id, equipment_id, quantity_used, minutes_used)
             SELECT t.id, e.id, 1, 20 FROM trips t JOIN equipment e ON e.vehicle_id = t.vehicle_id
         """)
-    trips = rows(dsn, "SELECT * FROM trips ORDER BY id")
+    with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("SELECT * FROM trips ORDER BY id")
+        old_trip_columns = [desc.name for desc in cur.description]
+        trips = cur.fetchall()
     equipment = rows(dsn, "SELECT * FROM trip_equipment ORDER BY id")
 
     start_application(dsn)
@@ -173,8 +176,12 @@ def test_previous_schema_upgrade_preserves_history_and_matches_fresh_schema(
     assert rows(dsn, "SELECT status FROM trips ORDER BY id") == [("COMPLETED",)] * 3
     with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
         cur.execute("SELECT * FROM trips ORDER BY id")
-        assert cur.description[-1].name == "status"
-        assert [row[:-1] for row in cur.fetchall()] == trips
+        new_columns = [desc.name for desc in cur.description]
+        new_rows = cur.fetchall()
+    assert "status" in new_columns
+    assert "client_mutation_id" in new_columns
+    old_indexes = [new_columns.index(name) for name in old_trip_columns]
+    assert [[row[i] for i in old_indexes] for row in new_rows] == [list(row) for row in trips]
     assert rows(dsn, "SELECT * FROM trip_equipment ORDER BY id") == equipment
     contract = schema_contract(dsn)
     assert contract == schema_contract(pg_dsn)

@@ -33,6 +33,7 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
         time_end: str | None = None,
         equipment_used: list[dict] | None = None,
         status: TripStatus = TripStatus.COMPLETED,
+        client_mutation_id: str | None = None,
     ) -> int:
         status = TripStatus(status)
         conn = get_db()
@@ -45,8 +46,9 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                 cur.execute(
                     """
                     INSERT INTO trips (vehicle_id, date, driver, odo_start, odo_end,
-                                       purpose, notes, added_by, time_start, time_end, status)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                       purpose, notes, added_by, time_start, time_end, status,
+                                       client_mutation_id)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING id
                 """,
                     (
@@ -61,6 +63,7 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                         time_start,
                         time_end,
                         status.value,
+                        client_mutation_id,
                     ),
                 )
                 trip_row = cur.fetchone()
@@ -222,6 +225,26 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                 tuple(params),
             )
             return cur.fetchall() or []
+        finally:
+            cur.close()
+
+    def get_by_client_mutation_id(self, mutation_id: str | None) -> dict | None:
+        if not mutation_id:
+            return None
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            cur.execute(
+                """
+                SELECT id, vehicle_id, status, odo_start, odo_end, time_start, time_end
+                FROM trips
+                WHERE client_mutation_id = %s
+                  AND deleted_at IS NULL
+                LIMIT 1
+                """,
+                (mutation_id,),
+            )
+            return cur.fetchone()
         finally:
             cur.close()
 
