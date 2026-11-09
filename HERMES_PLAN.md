@@ -289,6 +289,8 @@ Sprzęt jest zapisywany do trip_equipment, ale:
 
 ## Zadania
 
+Status: DONE (2026-11-09). Sprzęt ma active/track_runtime/retired_at, retire zamiast DELETE, snapshot w trip_equipment, walidacja vehicle_id/quantity/runtime.
+
 ### P2.1 — lifecycle sprzętu
 
 Dodać co najmniej:
