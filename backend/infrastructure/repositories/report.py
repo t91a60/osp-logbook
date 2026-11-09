@@ -186,6 +186,47 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
+    @cached(ttl=300, tags=["report", "report:{vid}"])
+    def get_equipment_usage(
+        self,
+        first_day: str,
+        last_day: str,
+        vid: int = 0,
+        cur: Any | None = None,
+    ) -> list[dict[str, Any]]:
+        def _execute(cursor: Any) -> list[dict[str, Any]]:
+            where_parts = [
+                "t.deleted_at IS NULL",
+                "t.date BETWEEN %s AND %s",
+                "te.deleted_at IS NULL",
+            ]
+            params: list[Any] = [first_day, last_day]
+            if vid:
+                where_parts.append("t.vehicle_id = %s")
+                params.append(str(vid))
+            where = "WHERE " + " AND ".join(where_parts)
+            cursor.execute(
+                """
+                SELECT te.trip_id, te.equipment_id, te.quantity_used, te.minutes_used,
+                       COALESCE(te.equipment_name, e.name) AS equipment_name,
+                       COALESCE(te.equipment_category, e.category) AS equipment_category,
+                       COALESCE(te.equipment_unit, e.unit) AS equipment_unit,
+                       te.equipment_track_runtime,
+                       t.date
+                FROM trip_equipment te
+                JOIN trips t ON t.id = te.trip_id
+                LEFT JOIN equipment e ON e.id = te.equipment_id
+                """
+                + where
+                + """
+                ORDER BY t.date, te.id
+                """,
+                params,
+            )
+            return list(cursor.fetchall())
+
+        return self._run_with_cursor(cur, _execute)
+
     def _run_with_cursor(
         self,
         provided_cur: Any | None,

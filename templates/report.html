@@ -317,6 +317,38 @@ endblock %} {% block content %}
   </div>
   {% endif %}
 
+  <!-- Equipment usage -->
+  {% if equipment_usage %}
+  <div class="section-title no-print">Uzycie sprzetu</div>
+  <div class="no-print" style="overflow-x: auto; margin-bottom: 24px">
+    <table class="data-table" aria-label="Uzycie sprzetu">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Sprzet</th>
+          <th>Kategoria</th>
+          <th>Ilosc</th>
+          <th>Minuty</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in equipment_usage %}
+        <tr>
+          <td class="mono">{{ e.date }}</td>
+          <td>{{ e.equipment_name }}</td>
+          <td class="text-dim">{{ e.equipment_category }}</td>
+          <td class="mono right">{{ e.quantity_used }}</td>
+          <td class="mono right">
+            {% if e.minutes_used is not none %}{{ e.minutes_used }}{% else %}-{%
+            endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
   <!-- Print button -->
   {% if trip_summary or trip_entries %}
   <div class="no-print mb-16">

@@ -56,6 +56,14 @@ class ReportRepositoryProtocol(Protocol):
         cur: Any | None = None,
     ) -> dict[int, dict[str, Any]]: ...
 
+    def get_equipment_usage(
+        self,
+        first_day: str,
+        last_day: str,
+        vid: int = 0,
+        cur: Any | None = None,
+    ) -> list[dict[str, Any]]: ...
+
 
 class TripRepositoryProtocol(Protocol):
     def add(

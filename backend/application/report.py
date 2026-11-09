@@ -69,6 +69,7 @@ class ReportResult:
 
     vehicles: list[dict[str, Any]]  # full vehicle list (for UI selector)
     trip_entries: list[dict[str, Any]]  # individual trip rows in range
+    equipment_usage: list[dict[str, Any]]  # equipment usage in range (snapshot names)
     trip_summary: list[dict[str, Any]]  # per-vehicle trip counts + total km
     fuel_by_vid: dict[int, dict[str, Any]]  # vehicle_id → {total_liters, total_cost}
     maint_by_vid: dict[int, dict[str, Any]]  # vehicle_id → {total_cost}
@@ -121,6 +122,7 @@ class GenerateReportUseCase:
 
         # ── 1. Trip entries ─────────────────────────────────────────────
         trip_entries = self._report_repo.get_trip_entries(first_day, last_day, vid)
+        equipment_usage = self._report_repo.get_equipment_usage(first_day, last_day, vid)
 
         # ── 2. Total km ─────────────────────────────────────────────────
         total_km = self._report_repo.get_total_km(first_day, last_day, vid)
@@ -137,6 +139,7 @@ class GenerateReportUseCase:
         return ReportResult(
             vehicles=vehicles,
             trip_entries=trip_entries,
+            equipment_usage=equipment_usage,
             trip_summary=trip_summary,
             fuel_by_vid=fuel_by_vid,
             maint_by_vid=maint_by_vid,
