@@ -347,6 +347,8 @@ Aktualnie report route posiada własny SQL mimo istnienia application/report.py 
 
 ## Zadania
 
+Status: IN_PROGRESS (2026-11-09). Dodano get_equipment_usage z snapshotami i sekcję sprzętu w raporcie; P3.1 (route -> use case) i P3.4 (PDF/eksport) do domknięcia.
+
 ### P3.1 — jedno źródło logiki raportowej
 
 routes/report.py ma wywoływać GenerateReportUseCase/ReportRepository zamiast duplikować zapytania.
