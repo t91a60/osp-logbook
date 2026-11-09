@@ -207,6 +207,8 @@ To zwiększa ryzyko rozjazdu zachowania i utraty/duplikacji danych.
 
 ## Zadania
 
+Status: DONE (2026-11-09). Jedna kolejka IndexedDB, idempotencja UUID, retry, utrata sesji, status synchronizacji i lista oczekujacych operacji.
+
 ### P1.1 — OfflineOperation
 
 Zdefiniować jeden format operacji, np.:
