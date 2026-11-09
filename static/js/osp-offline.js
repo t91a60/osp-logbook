@@ -140,7 +140,14 @@
       if (typeof cb === "function") OfflineQueue._listeners.push(cb);
     },
     notify: function () {
-      OfflineQueue.countPending().then(function (n) {
+      OfflineQueue.getAll().then(function (rows) {
+        var pending = (rows || []).filter(function (r) {
+          return r.status === "pending" || r.status === "syncing";
+        });
+        var attention = (rows || []).filter(function (r) {
+          return r.status === "failed" || r.status === "requires_auth";
+        });
+        var n = pending.length + attention.length;
         OfflineQueue._listeners.forEach(function (cb) {
           try {
             cb(n);
@@ -148,14 +155,16 @@
             /* ignore */
           }
         });
-        // Update a default status element if present.
         var el = document.getElementById("syncStatus");
         if (el) {
           if (n === 0) {
-            el.textContent = "Online — zsynchronizowano";
+            el.textContent = "Online - zsynchronizowano";
             el.className = "sync-status sync-ok";
+          } else if (attention.length > 0) {
+            el.textContent = "Blad - " + attention.length + " wymaga uwagi";
+            el.className = "sync-status sync-error";
           } else {
-            el.textContent = "Offline — " + n + " oczekuje";
+            el.textContent = "Offline - " + n + " oczekuje";
             el.className = "sync-status sync-pending";
           }
         }
@@ -209,6 +218,107 @@
       return migrated;
     },
   };
+
+  OfflineQueue.showPending = function () {
+    var modal = document.getElementById("pendingOpsModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "pendingOpsModal";
+      modal.style.cssText =
+        "display:none;position:fixed;inset:0;z-index:10000;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);";
+      modal.innerHTML =
+        '<div style="background:#fff;max-width:480px;width:90%;max-height:80vh;overflow:auto;border-radius:12px;padding:16px;margin:auto;margin-top:10vh;">' +
+        '<h3 style="margin:0 0 12px;">Oczekujące operacje</h3>' +
+        '<div id="pendingOpsList"></div>' +
+        '<div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">' +
+        '<button type="button" id="pendingOpsRetryAll" class="btn btn-primary btn-sm">Ponów wszystkie</button>' +
+        '<button type="button" id="pendingOpsClose" class="btn btn-secondary btn-sm">Zamknij</button>' +
+        "</div></div>";
+      document.body.appendChild(modal);
+    }
+    var list = document.getElementById("pendingOpsList");
+    OfflineQueue.getAll().then(function (rows) {
+      if (!list) return;
+      if (!rows || !rows.length) {
+        list.innerHTML = "<p>Brak oczekujących operacji.</p>";
+        return;
+      }
+      list.innerHTML = rows
+        .map(function (op) {
+          return (
+            '<div style="border-bottom:1px solid #eee;padding:8px 0;">' +
+            "<strong>" +
+            (op.type || "operacja") +
+            "</strong> " +
+            '<span style="font-size:12px;color:#666;">' +
+            (op.status || "") +
+            "</span><br>" +
+            '<span style="font-size:12px;">' +
+            (op.lastError || "") +
+            "</span>" +
+            (op.status === "requires_auth" || op.status === "failed"
+              ? ' <button type="button" data-retry="' +
+                op.id +
+                '" class="btn btn-sm">Ponów</button>'
+              : "") +
+            "</div>"
+          );
+        })
+        .join("");
+
+      list.querySelectorAll("[data-retry]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-retry");
+          OfflineQueue.update(id, { status: "pending", lastError: null }).then(
+            function () {
+              if (typeof window.ospFlushQueue === "function")
+                window.ospFlushQueue();
+            },
+          );
+        });
+      });
+    });
+
+    modal.style.display = "flex";
+    var closeBtn = document.getElementById("pendingOpsClose");
+    if (closeBtn)
+      closeBtn.onclick = function () {
+        modal.style.display = "none";
+      };
+    var retryAll = document.getElementById("pendingOpsRetryAll");
+    if (retryAll)
+      retryAll.onclick = function () {
+        OfflineQueue.getAll().then(function (rows) {
+          (rows || []).forEach(function (op) {
+            if (op.status === "failed" || op.status === "requires_auth") {
+              OfflineQueue.update(op.id, {
+                status: "pending",
+                lastError: null,
+              });
+            }
+          });
+          setTimeout(function () {
+            if (typeof window.ospFlushQueue === "function")
+              window.ospFlushQueue();
+          }, 50);
+        });
+      };
+  };
+
+  // Wire syncStatus click to show pending list.
+  document.addEventListener("DOMContentLoaded", function () {
+    var el = document.getElementById("syncStatus");
+    if (el) {
+      el.addEventListener("click", function () {
+        if (
+          window.OfflineQueue &&
+          typeof window.OfflineQueue.showPending === "function"
+        ) {
+          window.OfflineQueue.showPending();
+        }
+      });
+    }
+  });
 
   window.OfflineQueue = OfflineQueue;
 

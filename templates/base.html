@@ -241,6 +241,15 @@
     </nav>
     {% endif %}
 
+    <div
+      id="syncStatus"
+      class="sync-status sync-ok"
+      role="status"
+      aria-live="polite"
+    >
+      Online — zsynchronizowano
+    </div>
+
     <script src="{{ asset_url('js/osp-offline.js') }}" defer></script>
     <script src="{{ asset_url('app.js') }}" defer></script>
 

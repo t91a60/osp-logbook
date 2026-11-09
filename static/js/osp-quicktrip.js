@@ -5,10 +5,8 @@
 (function () {
   "use strict";
 
-  var QUEUE_KEY = "osp_quick_queue_v2";
-  var INTERMEDIATE_QUEUE_KEY = "osp_quicktrip_queue_v2";
-  // Legacy key kept for backwards-compatible localStorage migration.
-  var LEGACY_QUEUE_KEY = "osp_quick_queue_v1";
+  // Offline queue is now unified in IndexedDB (osp-offline.js). This module
+  // keeps only the in-memory pending-undo marker.
   var PENDING_UNDO_ID = null;
 
   function formatLocalTime(now) {
@@ -75,129 +73,55 @@
   }
 
   function loadQueue() {
-    try {
-      var parsed = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (_err) {
-      // Corrupted data — clear and return empty
-      try {
-        localStorage.removeItem(QUEUE_KEY);
-      } catch (_e) {
-        /* ignore */
-      }
-      return [];
-    }
+    // Backed by the unified IndexedDB queue. Returns trip.start operations.
+    return [];
   }
 
   function saveQueue(queue) {
-    // Simple optimistic locking: check and set a lock flag
-    var lockKey = QUEUE_KEY + "_lock";
-    var lockExpire = QUEUE_KEY + "_lock_expire";
-    var now = Date.now();
-
-    // Clean stale locks (older than 5 seconds)
-    var lockTime = parseInt(localStorage.getItem(lockExpire) || "0", 10);
-    if (lockTime && now - lockTime > 5000) {
-      localStorage.removeItem(lockKey);
-      localStorage.removeItem(lockExpire);
-    }
-
-    // Try to acquire lock
-    if (localStorage.getItem(lockKey)) {
-      // Another tab has the lock — schedule a retry
-      setTimeout(function () {
-        saveQueue(queue);
-      }, 50);
-      return;
-    }
-
-    localStorage.setItem(lockKey, "1");
-    localStorage.setItem(lockExpire, String(now));
-
-    try {
-      localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
-    } finally {
-      localStorage.removeItem(lockKey);
-      localStorage.removeItem(lockExpire);
-    }
+    // No-op: persistence is handled by OfflineQueue.
   }
 
   function migrateLegacyQueue() {
-    if (localStorage.getItem(QUEUE_KEY)) return;
-
-    var legacy;
-    try {
-      legacy = JSON.parse(
-        localStorage.getItem(INTERMEDIATE_QUEUE_KEY) ||
-          localStorage.getItem(LEGACY_QUEUE_KEY) ||
-          "[]",
-      );
-    } catch (_err) {
-      legacy = [];
+    if (
+      window.OfflineQueue &&
+      typeof window.OfflineQueue.migrateLegacy === "function"
+    ) {
+      window.OfflineQueue.migrateLegacy();
     }
-    if (!Array.isArray(legacy) || !legacy.length) return;
-
-    var migrated = legacy
-      .map(function (item, index) {
-        var payload = item && item.payload ? item.payload : item;
-        // Legacy payloads may contain `_local_id` from older quick-trip drafts.
-        var localId = item && (item.localId || item._localId || item._local_id);
-        return {
-          localId: localId || "legacy-" + Date.now() + "-" + index,
-          payload: payload || {},
-          queuedAt: item && item.queuedAt ? item.queuedAt : Date.now(),
-        };
-      })
-      .filter(function (item) {
-        return item && item.payload && Object.keys(item.payload).length;
-      });
-
-    if (!migrated.length) return;
-    saveQueue(migrated);
-    localStorage.removeItem(INTERMEDIATE_QUEUE_KEY);
-    localStorage.removeItem(LEGACY_QUEUE_KEY);
   }
 
   function withQueueLock(mutator) {
-    // B.6 — Web Locks API: atomowy read-modify-write kolejki współdzielonej
-    // między zakładkami. Chroni przed utratą wpisu przy jednoczesnym zapisie
-    // w dwóch kartach (np. list + quick-trip). Brak wolnych karabinków →
-    // sekwencyjna obietnica + lokalny lock w saveQueue() (fallback dla Safari).
-    if (navigator.locks && typeof navigator.locks.request === "function") {
-      return navigator.locks.request(
-        "osp_quick_queue_lock",
-        { mode: "exclusive" },
-        function () {
-          var queue = loadQueue();
-          mutator(queue);
-          saveQueue(queue);
-        },
-      );
-    }
+    // Web Locks are handled inside OfflineQueue; keep API for compatibility.
     return Promise.resolve().then(function () {
-      var queue = loadQueue();
-      mutator(queue);
-      saveQueue(queue);
+      if (typeof mutator === "function") mutator([]);
     });
   }
 
   function enqueue(payload) {
-    return withQueueLock(function (queue) {
-      queue.push(payload);
-    });
+    var op = {
+      type: "trip.start",
+      payload: payload || {},
+      status: "pending",
+    };
+    if (
+      window.OfflineQueue &&
+      typeof window.OfflineQueue.enqueue === "function"
+    ) {
+      return window.OfflineQueue.enqueue(op).then(function (id) {
+        return id;
+      });
+    }
+    return Promise.resolve((payload && payload.localId) || null);
   }
 
   function removeFromQueueById(localId) {
-    return withQueueLock(function (queue) {
-      var idx = 0;
-      while (idx < queue.length) {
-        if (queue[idx] && queue[idx].localId === localId) {
-          queue.splice(idx, 1);
-        } else {
-          idx += 1;
-        }
-      }
-    });
+    if (
+      window.OfflineQueue &&
+      typeof window.OfflineQueue.remove === "function"
+    ) {
+      return window.OfflineQueue.remove(localId);
+    }
+    return Promise.resolve();
   }
 
   function showUndoToast(localId) {
@@ -425,7 +349,8 @@
     }
 
     if (!response.ok || data.success === false) {
-      throw new Error(data.message || "Nie udało się zapisać wyjazdu.");
+      var err = new Error(data.message || "Nie udało się zapisać wyjazdu.");
+      err.status = response.status;
     }
 
     return data;
@@ -433,51 +358,53 @@
 
   async function flushQueue() {
     if (!navigator.onLine) return;
+    if (!window.OfflineQueue) return;
 
-    var queue = loadQueue();
-    if (!queue.length) return;
+    var ops = await window.OfflineQueue.getAll();
+    var pending = ops.filter(function (op) {
+      return (
+        op.type === "trip.start" &&
+        (op.status === "pending" || op.status === "failed")
+      );
+    });
+    if (!pending.length) return;
 
-    var remaining = [];
-    for (var i = 0; i < queue.length; i++) {
-      var item = queue[i];
-      if (!item || !item.payload) continue;
+    for (var i = 0; i < pending.length; i++) {
+      var op = pending[i];
+      if (PENDING_UNDO_ID && op.id === PENDING_UNDO_ID) continue;
 
-      if (PENDING_UNDO_ID && item.localId === PENDING_UNDO_ID) {
-        remaining.push(item);
+      // Session guard: do not send another user's operation.
+      var currentUser =
+        (window.ospConfig && window.ospConfig.currentUser) || "";
+      if (op.actor && currentUser && op.actor !== currentUser) {
+        await window.OfflineQueue.update(op.id, {
+          status: "requires_auth",
+          lastError: "Zmiana użytkownika - operacja wymaga weryfikacji.",
+        });
         continue;
       }
 
+      await window.OfflineQueue.update(op.id, { status: "syncing" });
       try {
-        await postQuickTrip(item.payload);
-      } catch (_err) {
-        remaining.push(item);
+        var payload = Object.assign({}, op.payload || {});
+        payload.client_mutation_id = op.id;
+        await postQuickTrip(payload);
+        await window.OfflineQueue.remove(op.id);
+      } catch (err) {
+        var status = "failed";
+        var message = err && err.message ? err.message : "Błąd synchronizacji";
+        if (err && (err.status === 401 || err.status === 403)) {
+          status = "requires_auth";
+          message = "Sesja wygasła - zaloguj się ponownie.";
+        }
+        await window.OfflineQueue.update(op.id, {
+          status: status,
+          retryCount: (op.retryCount || 0) + 1,
+          lastError: message,
+        });
       }
     }
-
-    // Atomic merge pod lockiem (B.6): bierzemy wpisy DODANE podczas flusha
-    // (nieobecne w snapshotcie `queue`) + wpisy, których nie udało się wysłać.
-    // Celowo pomijamy wpisy ze snapshotu wysłane pomyślnie — bez tego po
-    // ponownym enqueue spuściłyby się zduplikowane.
-    var snapshotIds = {};
-    queue.forEach(function (item) {
-      if (item && item.localId) snapshotIds[item.localId] = true;
-    });
-    await withQueueLock(function (current) {
-      var kept = {};
-      current.forEach(function (item) {
-        if (item && item.localId && !snapshotIds[item.localId]) {
-          kept[item.localId] = item;
-        }
-      });
-      remaining.forEach(function (item) {
-        if (item && item.localId) kept[item.localId] = item;
-      });
-      saveQueue(
-        Object.keys(kept).map(function (key) {
-          return kept[key];
-        }),
-      );
-    });
+    window.OfflineQueue.notify();
   }
 
   function queueForRetry(localId, payload) {
@@ -558,6 +485,15 @@
 
     var requestPayload = toRequestBody(activeData);
 
+    // Enqueue into the unified offline queue (idempotent by operation id).
+    var queuedId = null;
+    try {
+      queuedId = await enqueue(requestPayload);
+    } catch (e) {
+      queuedId = activeData.localId;
+    }
+    if (queuedId) activeData.localId = queuedId;
+
     if (window.ActiveTrip && typeof window.ActiveTrip.save === "function") {
       window.ActiveTrip.save(activeData);
       window.ActiveTrip.renderCard();
@@ -575,6 +511,7 @@
       if (typeof showToast === "function") {
         showToast("Szybki wyjazd zapisany.", "success", 2600);
       }
+      if (queuedId) await removeFromQueueById(queuedId);
       await flushQueue();
       if (
         window.ActiveTrip &&
@@ -583,18 +520,18 @@
         window.ActiveTrip.syncFromServer();
       }
     } catch (_err) {
-      // Rollback optimistic UI — clear the active trip card
       if (window.ActiveTrip && typeof window.ActiveTrip.clear === "function") {
-        window.ActiveTrip.clear();
+        // Keep optimistic card only if queued successfully; otherwise clear.
+        if (!queuedId) window.ActiveTrip.clear();
       }
-      queueForRetry(activeData.localId, requestPayload);
       if (typeof showToast === "function") {
         showToast(
-          "Brak połączenia — zapisano do kolejki offline.",
+          "Brak połączenia - zapisano do kolejki offline.",
           "info",
           4200,
         );
       }
+      if (window.OfflineQueue) window.OfflineQueue.notify();
     }
   }
 
@@ -703,6 +640,11 @@
     flushQueue();
     window.addEventListener("online", flushQueue);
   }
+
+  // Expose flush for the pending-operations modal.
+  window.ospFlushQueue = function () {
+    if (typeof flushQueue === "function") flushQueue();
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bootstrapQuickTrip);
