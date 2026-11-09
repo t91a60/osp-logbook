@@ -73,41 +73,78 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
 
                 if equipment_used:
                     eq_rows: list[tuple] = []
-                    valid_ids = set()
                     for eq in equipment_used:
                         eq_id = _to_int(eq.get("equipment_id"))
-                        if eq_id:
-                            # Validate equipment exists and is not deleted
-                            cur.execute(
-                                "SELECT id FROM equipment WHERE id = %s",
-                                (eq_id,),
+                        if not eq_id:
+                            continue
+                        cur.execute(
+                            """
+                            SELECT id, vehicle_id, name, category, unit, quantity,
+                                   active, track_runtime
+                            FROM equipment
+                            WHERE id = %s
+                            """,
+                            (eq_id,),
+                        )
+                        eq_row = cur.fetchone()
+                        if not eq_row or not eq_row.get("active"):
+                            logger.warning("Equipment ID %s is missing or retired, skipping", eq_id)
+                            continue
+                        if _to_int(eq_row.get("vehicle_id")) != vehicle_id:
+                            logger.warning(
+                                "Equipment ID %s does not belong to vehicle %s, skipping",
+                                eq_id,
+                                vehicle_id,
                             )
-                            if cur.fetchone():
-                                valid_ids.add(eq_id)
-                                qty = max(1, _to_int(eq.get("quantity_used")) or 1)
-                                mins = _to_int(eq.get("minutes_used"))
-                                eq_rows.append((trip_id, eq_id, qty, mins))
-                            else:
-                                logger.warning("Equipment ID %s not found, skipping", eq_id)
+                            continue
+
+                        qty = _to_int(eq.get("quantity_used"))
+                        if qty is None or qty <= 0:
+                            qty = 1
+                        available = _to_int(eq_row.get("quantity"))
+                        if available is not None and available > 0 and qty > available:
+                            logger.warning(
+                                "Equipment ID %s quantity %s exceeds available %s, skipping",
+                                eq_id,
+                                qty,
+                                available,
+                            )
+                            continue
+
+                        track_runtime = bool(eq_row.get("track_runtime"))
+                        mins = _to_int(eq.get("minutes_used"))
+                        if track_runtime and (mins is None or mins <= 0):
+                            logger.warning(
+                                "Equipment ID %s requires work minutes, skipping", eq_id
+                            )
+                            continue
+                        if not track_runtime:
+                            mins = None
+
+                        eq_rows.append(
+                            (
+                                trip_id,
+                                eq_id,
+                                qty,
+                                mins,
+                                eq_row.get("name"),
+                                eq_row.get("category"),
+                                eq_row.get("unit"),
+                                track_runtime,
+                            )
+                        )
                     if eq_rows:
                         cur.executemany(
                             """
-                            MERGE INTO trip_equipment AS target
-                            USING (VALUES (%s, %s, %s, %s))
-                            AS source(trip_id, equipment_id, quantity_used, minutes_used)
-                            ON target.trip_id = source.trip_id
-                            AND target.equipment_id = source.equipment_id
-                            WHEN MATCHED THEN
-                              UPDATE SET
-                                quantity_used = source.quantity_used,
-                                minutes_used = source.minutes_used
-                            WHEN NOT MATCHED THEN
-                              INSERT (trip_id, equipment_id, quantity_used, minutes_used)
-                              VALUES (
-                                source.trip_id, source.equipment_id,
-                                source.quantity_used, source.minutes_used
-                              )
-                        """,
+                            INSERT INTO trip_equipment
+                                (trip_id, equipment_id, quantity_used, minutes_used,
+                                 equipment_name, equipment_category, equipment_unit,
+                                 equipment_track_runtime)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            ON CONFLICT (trip_id, equipment_id) DO UPDATE SET
+                                quantity_used = EXCLUDED.quantity_used,
+                                minutes_used = EXCLUDED.minutes_used
+                            """,
                             eq_rows,
                         )
             conn.commit()

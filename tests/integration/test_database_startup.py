@@ -100,7 +100,7 @@ def apply_snapshot(dsn, *, previous=False):
 
 
 def assert_current_revision(dsn):
-    assert rows(dsn, "SELECT version_num FROM alembic_version") == [("20261008_0008",)]
+    assert rows(dsn, "SELECT version_num FROM alembic_version") == [("20261009_0009",)]
 
 
 def test_empty_database_initializes_through_application_and_restarts(isolated_database, pg_dsn):
@@ -169,7 +169,10 @@ def test_previous_schema_upgrade_preserves_history_and_matches_fresh_schema(
         cur.execute("SELECT * FROM trips ORDER BY id")
         old_trip_columns = [desc.name for desc in cur.description]
         trips = cur.fetchall()
-    equipment = rows(dsn, "SELECT * FROM trip_equipment ORDER BY id")
+    with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("SELECT * FROM trip_equipment ORDER BY id")
+        old_equipment_columns = [desc.name for desc in cur.description]
+        equipment = cur.fetchall()
 
     start_application(dsn)
     assert_current_revision(dsn)
@@ -182,14 +185,28 @@ def test_previous_schema_upgrade_preserves_history_and_matches_fresh_schema(
     assert "client_mutation_id" in new_columns
     old_indexes = [new_columns.index(name) for name in old_trip_columns]
     assert [[row[i] for i in old_indexes] for row in new_rows] == [list(row) for row in trips]
-    assert rows(dsn, "SELECT * FROM trip_equipment ORDER BY id") == equipment
+    with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("SELECT * FROM trip_equipment ORDER BY id")
+        new_eq_columns = [desc.name for desc in cur.description]
+        new_equipment = cur.fetchall()
+    old_eq_indexes = [new_eq_columns.index(name) for name in old_equipment_columns]
+    assert [[row[i] for i in old_eq_indexes] for row in new_equipment] == [
+        list(row) for row in equipment
+    ]
     contract = schema_contract(dsn)
     assert contract == schema_contract(pg_dsn)
     start_application(dsn)
     db.apply_pending_migrations()
     assert_current_revision(dsn)
     assert schema_contract(dsn) == contract
-    assert rows(dsn, "SELECT * FROM trip_equipment ORDER BY id") == equipment
+    with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("SELECT * FROM trip_equipment ORDER BY id")
+        final_eq_columns = [desc.name for desc in cur.description]
+        final_equipment = cur.fetchall()
+    final_eq_indexes = [final_eq_columns.index(name) for name in old_equipment_columns]
+    assert [[row[i] for i in final_eq_indexes] for row in final_equipment] == [
+        list(row) for row in equipment
+    ]
 
 
 def test_startup_rejects_invalid_legacy_data_without_stamping_head(isolated_database):

@@ -45,7 +45,19 @@ class TestTripRepositoryAdd:
         mock_get_cursor.return_value = mock_cur
         mock_cur.__enter__ = MagicMock(return_value=mock_cur)
         mock_cur.__exit__ = MagicMock(return_value=False)
-        mock_cur.fetchone.return_value = {"id": 42}
+        mock_cur.fetchone.side_effect = [
+            {"id": 42},
+            {
+                "id": 2,
+                "vehicle_id": 1,
+                "name": "Pompa",
+                "category": "Hydraulika",
+                "unit": "szt",
+                "quantity": 1,
+                "active": True,
+                "track_runtime": True,
+            },
+        ]
 
         trip_id = repo.add(
             vehicle_id="1",

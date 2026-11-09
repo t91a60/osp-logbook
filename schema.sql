@@ -92,19 +92,28 @@ CREATE TABLE IF NOT EXISTS equipment (
     unit TEXT NOT NULL DEFAULT 'szt',
     category TEXT NOT NULL DEFAULT 'Pozostałe',
     notes TEXT NOT NULL DEFAULT '',
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    track_runtime BOOLEAN NOT NULL DEFAULT FALSE,
+    retired_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS trip_equipment (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
-    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE RESTRICT,
     quantity_used INTEGER NOT NULL DEFAULT 1,
     minutes_used INTEGER,
     notes TEXT NOT NULL DEFAULT '',
+    equipment_name TEXT,
+    equipment_category TEXT,
+    equipment_unit TEXT,
+    equipment_track_runtime BOOLEAN NOT NULL DEFAULT FALSE,
     deleted_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (trip_id, equipment_id)
+    UNIQUE (trip_id, equipment_id),
+    CONSTRAINT chk_trip_equipment_quantity_positive CHECK (quantity_used > 0),
+    CONSTRAINT chk_trip_equipment_minutes_non_negative CHECK (minutes_used IS NULL OR minutes_used >= 0)
 );
 
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -152,7 +161,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_trips_client_mutation_id ON trips (client_m
 CREATE INDEX IF NOT EXISTS idx_fuel_active_date_created_desc ON fuel (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_maintenance_active_date_created_desc ON maintenance (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 
-INSERT INTO schema_version (version) VALUES (15) ON CONFLICT (version) DO NOTHING;
+INSERT INTO schema_version (version) VALUES (16) ON CONFLICT (version) DO NOTHING;
 -- version 12 = soft delete columns for trips/fuel/maintenance (migracja 0003)
 -- version 13 = soft delete for trip_equipment + idx_trip_equip_active (migracja 0004)
 -- version 14 = jeden aktywny wyjazd na pojazd (migracja 0007)
