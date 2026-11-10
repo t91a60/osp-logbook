@@ -193,76 +193,25 @@ function submitForm(formId, endpoint, onSuccess) {
   var csrfTokenMeta = document.querySelector('meta[name="csrf-token"]');
   var csrfToken = csrfTokenMeta ? csrfTokenMeta.getAttribute("content") : "";
 
-  // Background Sync / Offline Queue intercept
-  if (
-    !navigator.onLine &&
-    "serviceWorker" in navigator &&
-    "SyncManager" in window
-  ) {
-    var formDataObj = {};
-    new FormData(form).forEach((value, key) => {
-      formDataObj[key] = value;
-    });
-
-    _saveToOfflineQueue({
-      endpoint: endpoint,
-      payload: formDataObj,
-      csrfToken: csrfToken,
-    })
-      .then(() => {
-        return navigator.serviceWorker.ready;
-      })
-      .then((reg) => {
-        return reg.sync.register("sync-logbook-entries");
-      })
-      .then(() => {
-        showToast(
-          "Jesteś offline. Zapisano w kolejce. Wpis zsynchronizuje się automatycznie.",
-          "info",
-          4500,
-        );
-        clearFormAutosave(formId);
-        form.reset();
-        _flashButtonSuccess(btn, function () {
-          _resetSubmitButton(btn, original);
-        });
-        if (typeof onSuccess === "function") onSuccess();
-      })
-      .catch(() => {
-        showToast("Nie udało się zapisać offline.", "error");
-        _resetSubmitButton(btn, original);
-      });
-    return false;
-  }
-
-  // Fallback: offline without SyncManager (Firefox/Safari)
+  // Unified offline queue (P1): store the operation in IndexedDB and flush when connectivity returns.
   if (!navigator.onLine) {
     var formDataObj = {};
-    new FormData(form).forEach((value, key) => {
-      formDataObj[key] = value;
+    new FormData(form).forEach(function (value, key) { formDataObj[key] = value; });
+    var enqueuePromise = Promise.resolve();
+    if (window.OfflineQueue && typeof window.OfflineQueue.enqueue === 'function') {
+      enqueuePromise = window.OfflineQueue.enqueue({ type: 'form.submit', payload: formDataObj, endpoint: endpoint, csrfToken: csrfToken, actor: (window.ospConfig && window.ospConfig.currentUser) || '', status: 'pending' });
+    }
+    enqueuePromise.then(function () {
+      showToast('Jestes offline. Zapisano w kolejce. Zsynchronizuje sie przy ponownym polaczeniu.', 'info', 5000);
+      clearFormAutosave(formId);
+      form.reset();
+      _flashButtonSuccess(btn, function () { _resetSubmitButton(btn, original); });
+      if (typeof onSuccess === 'function') onSuccess();
+      if (window.OfflineQueue) window.OfflineQueue.notify();
+    }).catch(function () {
+      showToast('Nie udalo sie zapisac offline.', 'error');
+      _resetSubmitButton(btn, original);
     });
-    _saveToOfflineQueue({
-      endpoint: endpoint,
-      payload: formDataObj,
-      csrfToken: csrfToken,
-    })
-      .then(() => {
-        showToast(
-          "Jesteś offline. Zapisano w kolejce. Zsynchronizuje się przy ponownym połączeniu.",
-          "info",
-          5000,
-        );
-        clearFormAutosave(formId);
-        form.reset();
-        _flashButtonSuccess(btn, function () {
-          _resetSubmitButton(btn, original);
-        });
-        if (typeof onSuccess === "function") onSuccess();
-      })
-      .catch(() => {
-        showToast("Nie udało się zapisać offline.", "error");
-        _resetSubmitButton(btn, original);
-      });
     return false;
   }
 
@@ -320,27 +269,52 @@ function submitForm(formId, endpoint, onSuccess) {
   return false;
 }
 
-// IndexedDB Helper for Offline Queue
-function _saveToOfflineQueue(item) {
-  return new Promise((resolve, reject) => {
-    var req = indexedDB.open("osp-offline-db", 1);
-    req.onupgradeneeded = function (e) {
-      e.target.result.createObjectStore("sync-queue", {
-        keyPath: "id",
-        autoIncrement: true,
-      });
-    };
-    req.onsuccess = function () {
-      var db = req.result;
-      var tx = db.transaction("sync-queue", "readwrite");
-      var addReq = tx.objectStore("sync-queue").add(item);
-      addReq.onsuccess = () => resolve();
-      addReq.onerror = () => reject();
-    };
-    req.onerror = () => reject();
+// Unified offline form flush (P1)
+async function _flushOfflineForms() {
+  if (!navigator.onLine || !window.OfflineQueue) return;
+  var ops = await window.OfflineQueue.getAll();
+  var pending = ops.filter(function (op) {
+    return op.type === "form.submit" && (op.status === "pending" || op.status === "failed");
   });
+  if (!pending.length) return;
+
+  for (var i = 0; i < pending.length; i++) {
+    var op = pending[i];
+    var payload = op.payload || {};
+    var endpoint = op.endpoint || payload._endpoint || "/wyjazdy";
+    var csrf = op.csrfToken || "";
+
+    await window.OfflineQueue.update(op.id, { status: "syncing" });
+    try {
+      var form = new FormData();
+      Object.keys(payload).forEach(function (key) {
+        var v = payload[key];
+        if (v !== undefined && v !== null) form.append(key, v);
+      });
+      if (csrf) form.append("_csrf_token", csrf);
+
+      var res = await fetch(endpoint, {
+        method: "POST",
+        body: form,
+        headers: { Accept: "application/json", "X-CSRFToken": csrf },
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      await window.OfflineQueue.remove(op.id);
+    } catch (err) {
+      await window.OfflineQueue.update(op.id, {
+        status: "failed",
+        retryCount: (op.retryCount || 0) + 1,
+        lastError: (err && err.message) ? err.message : "Blad synchronizacji",
+      });
+    }
+  }
+  window.OfflineQueue.notify();
 }
 
+window.addEventListener("online", _flushOfflineForms);
+document.addEventListener("DOMContentLoaded", function () {
+  setTimeout(_flushOfflineForms, 1000);
+});
 // Auto-save
 function setupAutoSave(formId) {
   var form = document.getElementById(formId);
