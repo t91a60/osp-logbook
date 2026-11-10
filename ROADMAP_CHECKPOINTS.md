@@ -228,3 +228,13 @@ nie jest ich bazą docelową. Po włączeniu Dockera ponowić pełny suite i bui
 - Dowód: pełny `pytest tests/` -> 689 PASS, 88,79% coverage; Ruff PASS;
   Pyright 0 errors/warnings.
 - Acceptance criteria P0: TAK. Następny punkt: P1 (jeden bezpieczny system offline).
+
+## Sprint porzadkujacy + P4/P5/P6 (2026-11-10)
+
+- Legacy offline queue zmigrowana do OfflineQueue; usunieto _saveToOfflineQueue.
+- report_print zmigrowany na ReportRepository.
+- EquipmentRepository + protokol + testy.
+- P4: korekty atomowe, retencja, security checklist.
+- P5: backup/restore scripts + docs/DEPLOYMENT.md.
+- P6: dostepnosc klawiatury i status sync.
+- Bramki: Ruff PASS, Pyright 0, pytest 703 PASS, 86.67% coverage.
