@@ -309,15 +309,29 @@
   document.addEventListener("DOMContentLoaded", function () {
     var el = document.getElementById("syncStatus");
     if (el) {
-      el.addEventListener("click", function () {
+      var openPending = function () {
         if (
           window.OfflineQueue &&
           typeof window.OfflineQueue.showPending === "function"
         ) {
           window.OfflineQueue.showPending();
         }
+      };
+      el.addEventListener("click", openPending);
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openPending();
+        }
       });
     }
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      var modal = document.getElementById("pendingOpsModal");
+      if (modal && modal.style.display !== "none") {
+        modal.style.display = "none";
+      }
+    });
   });
 
   window.OfflineQueue = OfflineQueue;
