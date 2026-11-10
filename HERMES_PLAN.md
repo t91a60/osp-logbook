@@ -470,8 +470,8 @@ Production readiness nie może być oznaczona jako DONE, dopóki restore z backu
 
 # P6 — UX, dostępność i pilot OSP Międzyrzecze
 
-Status: IN_PROGRESS (2026-11-10). Dostępność klawiatury i status sync w kodzie;
-testy urządzeń i pilot wymagają fizycznego dostępu.
+Status: IN_PROGRESS (2026-11-11). Dostępność klawiatury, status sync, tap targets
+i focus-visible w kodzie; testy urządzeń i pilot wymagają fizycznego dostępu.
 
 ## Zadania
 
