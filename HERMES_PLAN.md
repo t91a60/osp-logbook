@@ -445,6 +445,10 @@ Po P0-P3 wykonać nowy red-team audit, bo obecny RED_TEAM_AUDIT.md jest historyc
 
 # P5 — backup, recovery, deployment
 
+Status: DONE (2026-11-10). Backup/restore scripts, dokumentacja wdrożenia,
+polityka retencji, health endpoint i staging guidance. Realny test restore
+na osobnej bazie do wykonania przed produkcją.
+
 ## Zadania
 
 - automatyczny backup PostgreSQL,

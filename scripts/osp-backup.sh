@@ -16,5 +16,12 @@ if [ -z "${DATABASE_URL:-}" ]; then
   exit 1
 fi
 
+RETENTION_DAYS="${OSP_BACKUP_RETENTION_DAYS:-30}"
+
 pg_dump "$DATABASE_URL" | gzip > "$BACKUP_DIR/db-$DATE.sql.gz"
-find "$BACKUP_DIR" -name "*.sql.gz" -mtime +30 -delete
+sha256sum "$BACKUP_DIR/db-$DATE.sql.gz" > "$BACKUP_DIR/db-$DATE.sql.gz.sha256"
+
+find "$BACKUP_DIR" -name "*.sql.gz" -mtime +"$RETENTION_DAYS" -delete
+find "$BACKUP_DIR" -name "*.sha256" -mtime +"$RETENTION_DAYS" -delete
+
+echo "Backup utworzony: $BACKUP_DIR/db-$DATE.sql.gz"
