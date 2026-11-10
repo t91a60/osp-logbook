@@ -114,6 +114,12 @@ class UseCaseFactory:
         return CorrectionRepository()
 
     @staticmethod
+    def get_equipment_repo():
+        from backend.infrastructure.repositories.equipment import EquipmentRepository
+
+        return EquipmentRepository()
+
+    @staticmethod
     def get_vehicle_repo() -> VehicleRepository:
         from backend.infrastructure.repositories.vehicles import VehicleRepository
 
