@@ -3,6 +3,7 @@ from datetime import date
 from flask import Flask, abort, render_template, request
 from flask.typing import ResponseReturnValue
 
+from backend.application import UseCaseFactory
 from backend.application.report import GenerateReportUseCase, ReportQuery, _resolve_period
 from backend.db import get_cursor, get_db
 from backend.helpers import login_required, parse_positive_int
@@ -75,18 +76,10 @@ def register_routes(app: Flask) -> None:
             _, first_day, last_day, period_label = _resolve_period(period, date.today())
             generated_on = date.today().isoformat()
 
-            cur.execute(
-                """
-                SELECT date, driver, purpose, odo_start, odo_end, notes
-                FROM trips
-                WHERE vehicle_id = %s
-                  AND deleted_at IS NULL
-                  AND date BETWEEN %s AND %s
-                ORDER BY date, created_at
-                """,
-                (vehicle_id, first_day, last_day),
+            repo = UseCaseFactory.get_report_repo()
+            trip_rows, carry_over = repo.get_print_vehicle_log(
+                vehicle_id, first_day, last_day, cur=cur
             )
-            trip_rows = cur.fetchall()
 
             rows = []
             total_km = 0
@@ -109,20 +102,9 @@ def register_routes(app: Flask) -> None:
                     }
                 )
 
-            cur.execute(
-                """
-                SELECT MAX(COALESCE(odo_end, odo_start)) AS km
-                FROM trips
-                WHERE vehicle_id = %s
-                  AND deleted_at IS NULL
-                  AND date < %s
-                """,
-                (vehicle_id, first_day),
-            )
-            carry_row = cur.fetchone()
-            carry_over = (carry_row["km"] or 0) if carry_row else 0
             period_total = carry_over + total_km
         finally:
+            cur.close()
             cur.close()
 
         return render_template(

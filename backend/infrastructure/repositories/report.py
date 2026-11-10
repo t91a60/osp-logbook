@@ -227,6 +227,43 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
+    def get_print_vehicle_log(
+        self,
+        vehicle_id: int,
+        first_day: str,
+        last_day: str,
+        cur: Any | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        def _execute(cursor: Any) -> tuple[list[dict[str, Any]], int]:
+            cursor.execute(
+                """
+                SELECT date, driver, purpose, odo_start, odo_end, notes
+                FROM trips
+                WHERE vehicle_id = %s
+                  AND deleted_at IS NULL
+                  AND date BETWEEN %s AND %s
+                ORDER BY date, created_at
+                """,
+                (vehicle_id, first_day, last_day),
+            )
+            trip_rows = list(cursor.fetchall())
+
+            cursor.execute(
+                """
+                SELECT MAX(COALESCE(odo_end, odo_start)) AS km
+                FROM trips
+                WHERE vehicle_id = %s
+                  AND deleted_at IS NULL
+                  AND date < %s
+                """,
+                (vehicle_id, first_day),
+            )
+            carry_row = cursor.fetchone()
+            carry_over = (carry_row["km"] or 0) if carry_row else 0
+            return trip_rows, carry_over
+
+        return self._run_with_cursor(cur, _execute)
+
     def _run_with_cursor(
         self,
         provided_cur: Any | None,

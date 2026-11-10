@@ -64,6 +64,14 @@ class ReportRepositoryProtocol(Protocol):
         cur: Any | None = None,
     ) -> list[dict[str, Any]]: ...
 
+    def get_print_vehicle_log(
+        self,
+        vehicle_id: int,
+        first_day: str,
+        last_day: str,
+        cur: Any | None = None,
+    ) -> tuple[list[dict[str, Any]], int]: ...
+
 
 class TripRepositoryProtocol(Protocol):
     def add(
