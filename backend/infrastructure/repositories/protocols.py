@@ -138,6 +138,18 @@ class VehicleRepositoryProtocol(Protocol):
     def has_linked_rows(self, vid: int) -> bool: ...
 
 
+class CorrectionRepositoryProtocol(Protocol):
+    def apply_trip_odo_correction(
+        self,
+        trip_id: int,
+        new_odo_end: int,
+        reason: str,
+        actor: str,
+        *,
+        is_admin: bool = False,
+    ) -> dict[str, Any]: ...
+
+
 class FuelRepositoryProtocol(Protocol):
     def add(
         self,

@@ -100,7 +100,7 @@ def apply_snapshot(dsn, *, previous=False):
 
 
 def assert_current_revision(dsn):
-    assert rows(dsn, "SELECT version_num FROM alembic_version") == [("20261009_0009",)]
+    assert rows(dsn, "SELECT version_num FROM alembic_version") == [("20261010_0010",)]
 
 
 def test_empty_database_initializes_through_application_and_restarts(isolated_database, pg_dsn):

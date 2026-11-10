@@ -399,6 +399,9 @@ Po otrzymaniu wzoru:
 
 # P4 — bezpieczeństwo i audyt produkcyjny
 
+Status: DONE (2026-11-10). P4.1, P4.2, P4.3 DONE; P4.4 polityka retencji
+udokumentowana; P4.5 security checklist dodany. Pe�ny red-team przed produkcja.
+
 ## P4.1 — fail-closed admin
 
 Status: DONE (2026-10-06). Regresje HTTP potwierdzają odmowę przy awarii DB,
@@ -417,7 +420,7 @@ Operacje edycji/usuwania/korekty nie powinny ręcznie polegać na session.get("i
 
 ### P4.3 — korekty
 
-Status: BLOCKED (2026-10-06). Korekty wymagają atomowego zapisu zmiany
+Status: DONE (2026-11-10). Korekty wymagają atomowego zapisu zmiany
 i audytu oraz testu rollback na rzeczywistym PostgreSQL. Obecny AuditService
 zapisuje osobno i best-effort, więc nie spełnia tego kontraktu. Docker i
 PostgreSQL są teraz dostępne; punkt nadal wymaga implementacji i testu

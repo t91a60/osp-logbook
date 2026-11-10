@@ -116,6 +116,20 @@ CREATE TABLE IF NOT EXISTS trip_equipment (
     CONSTRAINT chk_trip_equipment_minutes_non_negative CHECK (minutes_used IS NULL OR minutes_used >= 0)
 );
 
+CREATE TABLE IF NOT EXISTS corrections (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    target_type TEXT NOT NULL,
+    target_id INTEGER NOT NULL,
+    actor TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    old_values JSONB NOT NULL,
+    new_values JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_corrections_target ON corrections (target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_corrections_created_at ON corrections (created_at DESC);
+
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -161,7 +175,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_trips_client_mutation_id ON trips (client_m
 CREATE INDEX IF NOT EXISTS idx_fuel_active_date_created_desc ON fuel (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_maintenance_active_date_created_desc ON maintenance (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 
-INSERT INTO schema_version (version) VALUES (16) ON CONFLICT (version) DO NOTHING;
+INSERT INTO schema_version (version) VALUES (17) ON CONFLICT (version) DO NOTHING;
 -- version 12 = soft delete columns for trips/fuel/maintenance (migracja 0003)
 -- version 13 = soft delete for trip_equipment + idx_trip_equip_active (migracja 0004)
 -- version 14 = jeden aktywny wyjazd na pojazd (migracja 0007)

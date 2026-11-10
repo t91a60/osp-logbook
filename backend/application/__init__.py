@@ -24,6 +24,9 @@ if TYPE_CHECKING:
     from backend.infrastructure.repositories.trips import TripRepository
     from backend.infrastructure.repositories.vehicles import VehicleRepository
 
+# -- Corrections -------------------------------------------------------------
+from .corrections import CorrectTripCommand, CorrectTripUseCase
+
 # -- Dashboard ---------------------------------------------------------------
 from .dashboard import DashboardResult, GetDashboardUseCase
 
@@ -105,6 +108,12 @@ class UseCaseFactory:
         return TripRepository()
 
     @staticmethod
+    def get_correction_repo():
+        from backend.infrastructure.repositories.corrections import CorrectionRepository
+
+        return CorrectionRepository()
+
+    @staticmethod
     def get_vehicle_repo() -> VehicleRepository:
         from backend.infrastructure.repositories.vehicles import VehicleRepository
 
@@ -144,6 +153,10 @@ class UseCaseFactory:
     @staticmethod
     def get_finish_trip_use_case() -> FinishTripUseCase:
         return FinishTripUseCase(trip_repo=UseCaseFactory.get_trip_repo())
+
+    @staticmethod
+    def get_correct_trip_use_case() -> CorrectTripUseCase:
+        return CorrectTripUseCase(correction_repo=UseCaseFactory.get_correction_repo())
 
     @staticmethod
     def get_start_trip_use_case() -> StartTripUseCase:
@@ -236,6 +249,8 @@ __all__ = [
     # Trips
     "AddTripUseCase",
     "AddTripCommand",
+    "CorrectTripUseCase",
+    "CorrectTripCommand",
     "GetTripsUseCase",
     "GetTripsQuery",
     "StartTripUseCase",
