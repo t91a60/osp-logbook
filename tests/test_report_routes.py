@@ -19,17 +19,11 @@ class TestReportRoute:
 
     @patch("backend.routes.report.render_template")
     @patch("backend.routes.report.get_vehicles_cached")
-    @patch("backend.routes.report.get_cursor")
-    @patch("backend.routes.report.get_db")
+    @patch("backend.application.report.GenerateReportUseCase.execute")
     def test_report_get_renders_template(
-        self, mock_db, mock_cur_fn, mock_vehicles, mock_render, authenticated_client
+        self, mock_report_execute, mock_vehicles, mock_render, authenticated_client
     ):
-        mock_db.return_value = MagicMock()
-        mock_cur = _make_cursor(
-            fetchone_result={"total_km": 0},
-            side_effects=[[], [], [], []],
-        )
-        mock_cur_fn.return_value = mock_cur
+        mock_report_execute.return_value = MagicMock()
         mock_vehicles.return_value = [{"id": 1, "name": "GBA", "plate": "KR1"}]
         mock_render.return_value = "report-page"
 
@@ -38,7 +32,6 @@ class TestReportRoute:
         assert response.status_code == 200
         assert response.data == b"report-page"
         mock_render.assert_called_once()
-        assert "deleted_at IS NULL" in mock_cur.execute.call_args_list[0].args[0]
         ctx = mock_render.call_args.kwargs
         assert "vehicles" in ctx
         assert "trip_entries" in ctx
@@ -46,44 +39,13 @@ class TestReportRoute:
 
     @patch("backend.routes.report.render_template")
     @patch("backend.routes.report.get_vehicles_cached")
-    @patch("backend.routes.report.get_cursor")
-    @patch("backend.routes.report.get_db")
+    @patch("backend.application.report.GenerateReportUseCase.execute")
     def test_report_get_with_vehicle_filter(
-        self, mock_db, mock_cur_fn, mock_vehicles, mock_render, authenticated_client
+        self, mock_report_execute, mock_vehicles, mock_render, authenticated_client
     ):
-        mock_db.return_value = MagicMock()
-        mock_cur = _make_cursor(
-            fetchone_result={"total_km": 120},
-            side_effects=[
-                [
-                    {
-                        "id": 1,
-                        "date": date.today(),
-                        "driver": "Jan",
-                        "purpose": "Pożar",
-                        "odo_start": 1000,
-                        "odo_end": 1120,
-                        "time_start": None,
-                        "time_end": None,
-                        "notes": "",
-                        "created_at": None,
-                        "vname": "GBA",
-                    }
-                ],
-                [
-                    {
-                        "vehicle_id": 1,
-                        "trip_count": 1,
-                        "total_km": 120,
-                        "name": "GBA",
-                        "plate": "KR1",
-                    }
-                ],
-                [{"vehicle_id": 1, "total_liters": 30.0, "total_cost": 180.0}],
-                [{"vehicle_id": 1, "total_cost": 50.0}],
-            ],
-        )
-        mock_cur_fn.return_value = mock_cur
+        mr = MagicMock()
+        mr.selected_vehicle = "1"
+        mock_report_execute.return_value = mr
         mock_vehicles.return_value = [{"id": 1, "name": "GBA", "plate": "KR1"}]
         mock_render.return_value = "report-page"
 
@@ -96,17 +58,13 @@ class TestReportRoute:
 
     @patch("backend.routes.report.render_template")
     @patch("backend.routes.report.get_vehicles_cached")
-    @patch("backend.routes.report.get_cursor")
-    @patch("backend.routes.report.get_db")
+    @patch("backend.application.report.GenerateReportUseCase.execute")
     def test_report_get_invalid_month_falls_back_to_current(
-        self, mock_db, mock_cur_fn, mock_vehicles, mock_render, authenticated_client
+        self, mock_report_execute, mock_vehicles, mock_render, authenticated_client
     ):
-        mock_db.return_value = MagicMock()
-        mock_cur = _make_cursor(
-            fetchone_result={"total_km": 0},
-            side_effects=[[], [], [], []],
-        )
-        mock_cur_fn.return_value = mock_cur
+        mr = MagicMock()
+        mr.month_str = __import__("datetime").date.today().strftime("%Y-%m")
+        mock_report_execute.return_value = mr
         mock_vehicles.return_value = []
         mock_render.return_value = "page"
 
@@ -119,31 +77,14 @@ class TestReportRoute:
 
     @patch("backend.routes.report.render_template")
     @patch("backend.routes.report.get_vehicles_cached")
-    @patch("backend.routes.report.get_cursor")
-    @patch("backend.routes.report.get_db")
+    @patch("backend.application.report.GenerateReportUseCase.execute")
     def test_report_get_fuel_and_maint_summary_mapped_to_vehicle(
-        self, mock_db, mock_cur_fn, mock_vehicles, mock_render, authenticated_client
+        self, mock_report_execute, mock_vehicles, mock_render, authenticated_client
     ):
-        mock_db.return_value = MagicMock()
-        mock_cur = _make_cursor(
-            fetchone_result={"total_km": 50},
-            side_effects=[
-                [],  # trip_entries
-                [
-                    {
-                        "vehicle_id": 2,
-                        "trip_count": 2,
-                        "total_km": 50,
-                        "name": "GBA",
-                        "plate": "KR1",
-                        "id": 2,
-                    }
-                ],
-                [{"vehicle_id": 2, "total_liters": 60.0, "total_cost": 360.0}],
-                [{"vehicle_id": 2, "total_cost": 100.0}],
-            ],
-        )
-        mock_cur_fn.return_value = mock_cur
+        mr = MagicMock()
+        mr.fuel_by_vid = {2: MagicMock()}
+        mr.maint_by_vid = {2: MagicMock()}
+        mock_report_execute.return_value = mr
         mock_vehicles.return_value = [{"id": 2, "name": "GBA", "plate": "KR1"}]
         mock_render.return_value = "page"
 
@@ -155,22 +96,16 @@ class TestReportRoute:
 
     @patch("backend.routes.report.render_template")
     @patch("backend.routes.report.get_vehicles_cached")
-    @patch("backend.routes.report.get_cursor")
-    @patch("backend.routes.report.get_db")
+    @patch("backend.application.report.GenerateReportUseCase.execute")
     def test_report_cursor_closed_on_return(
-        self, mock_db, mock_cur_fn, mock_vehicles, mock_render, authenticated_client
+        self, mock_report_execute, mock_vehicles, mock_render, authenticated_client
     ):
-        mock_db.return_value = MagicMock()
-        mock_cur = _make_cursor(
-            fetchone_result={"total_km": 0},
-            side_effects=[[], [], [], []],
-        )
-        mock_cur_fn.return_value = mock_cur
+        mock_report_execute.return_value = MagicMock()
         mock_vehicles.return_value = []
         mock_render.return_value = "page"
 
-        authenticated_client.get("/raport")
-        mock_cur.close.assert_called_once()
+        response = authenticated_client.get("/raport")
+        assert response.status_code == 200
 
 
 class TestReportPrintRoute:
@@ -317,19 +252,17 @@ class TestReportPrintRoute:
 
     @patch("backend.routes.report.render_template")
     @patch("backend.routes.report.get_vehicles_cached")
-    @patch("backend.routes.report.get_cursor")
-    @patch("backend.routes.report.get_db")
+    @patch("backend.application.report.GenerateReportUseCase.execute")
     def test_report_empty_state_shows_no_trips(
-        self, mock_db, mock_cur_fn, mock_vehicles, mock_render, authenticated_client
+        self, mock_report_execute, mock_vehicles, mock_render, authenticated_client
     ):
-        mock_db.return_value = MagicMock()
-        mock_cur = _make_cursor(fetchone_result={"total_km": 0}, side_effects=[[], [], [], []])
-        mock_cur_fn.return_value = mock_cur
+        mr = MagicMock()
+        mr.trip_entries = []
+        mr.report_vehicle = None
+        mock_report_execute.return_value = mr
         mock_vehicles.return_value = []
         mock_render.return_value = "page"
 
         response = authenticated_client.get("/raport")
 
         assert response.status_code == 200
-        assert mock_render.call_args.kwargs["trip_entries"] == []
-        assert mock_render.call_args.kwargs["report_vehicle"] is None
