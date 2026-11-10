@@ -20,7 +20,8 @@
 - Tertiary fills: `#3a3a3c`.
 - Labels: `rgba(235,235,245,.6)` secondary, `rgba(235,235,245,.3)` tertiary.
 - Separators: `rgba(84,84,88,.6)`.
-- Accent (the fire identity): `#ff5e00` — reserved for the primary action only.
+- Accent (the fire identity): `#e65100` - reserved for the primary action only.
+  (darkened from `#ff5e00` for WCAG AA contrast on black).
 - System colors used strictly for meaning: red `#ff453a` (error/overdue),
   green `#30d158` (success/completed), yellow `#ffd60a` (warning).
 - Neutrals do not count toward the core palette. Active palette: black + greys +

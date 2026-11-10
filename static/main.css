@@ -37,10 +37,10 @@ label,
   --label-4: rgba(235, 235, 245, 0.18);
   --separator: rgba(84, 84, 88, 0.6);
   --separator-opaque: #38383a;
-  --accent: #ff5e00;
-  --accent-dim: #e65500;
-  --accent-fill: rgba(255, 94, 0, 0.15);
-  --accent-focus: rgba(255, 94, 0, 0.3);
+  --accent: #e65100;
+  --accent-dim: #c44500;
+  --accent-fill: rgba(230, 81, 0, 0.15);
+  --accent-focus: rgba(230, 81, 0, 0.3);
   --success: #30d158;
   --success-fill: rgba(48, 209, 88, 0.16);
   --error: #ff453a;
@@ -2224,6 +2224,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 
 .mono {
   font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .equipment-row {
@@ -2519,7 +2520,7 @@ body[data-endpoint="maintenance"] .page {
 /* Sync status indicator (P1.6) */
 .sync-status {
   position: fixed;
-  bottom: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
