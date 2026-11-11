@@ -66,6 +66,45 @@ def parse_positive_int(value: str | int | None, default: int = 1) -> int:
     return parsed if parsed > 0 else default
 
 
+def _parse_single_equipment_row(
+    eq_id_raw: str, eq_qty_raw: str, eq_min_raw: str
+) -> dict[str, Any] | None:
+    """Parse one equipment row; return None if the row is blank."""
+    if not (eq_id_raw or eq_qty_raw or eq_min_raw):
+        return None
+
+    try:
+        eq_id = int(eq_id_raw)
+    except (TypeError, ValueError):
+        raise ValueError("Wybierz poprawny sprzęt.") from None
+    if eq_id <= 0:
+        raise ValueError("Wybierz poprawny sprzęt.")
+
+    eq_min = None
+    if eq_min_raw:
+        try:
+            eq_min = int(eq_min_raw)
+        except (TypeError, ValueError):
+            raise ValueError("Czas użycia sprzętu musi być liczbą całkowitą.") from None
+        if eq_min is not None and eq_min <= 0:
+            raise ValueError("Czas użycia sprzętu musi być większy od 0.")
+
+    eq_qty = 1
+    if eq_qty_raw:
+        try:
+            eq_qty = int(eq_qty_raw)
+        except (TypeError, ValueError):
+            raise ValueError("Ilość sprzętu musi być liczbą całkowitą.") from None
+        if eq_qty <= 0:
+            raise ValueError("Ilość sprzętu musi być większa od 0.")
+
+    return {
+        "equipment_id": eq_id,
+        "quantity_used": eq_qty,
+        "minutes_used": eq_min,
+    }
+
+
 def parse_trip_equipment_form(form: Any) -> list[dict[str, Any]]:
     """Parse and validate trip equipment rows from submitted form data.
 
@@ -85,41 +124,9 @@ def parse_trip_equipment_form(form: Any) -> list[dict[str, Any]]:
         eq_qty_raw = (eq_qtys[i] if i < len(eq_qtys) else "").strip()
         eq_min_raw = (eq_mins[i] if i < len(eq_mins) else "").strip()
 
-        if not (eq_id_raw or eq_qty_raw or eq_min_raw):
-            continue
-
-        try:
-            eq_id = int(eq_id_raw)
-        except (TypeError, ValueError):
-            raise ValueError("Wybierz poprawny sprzęt.") from None
-        if eq_id <= 0:
-            raise ValueError("Wybierz poprawny sprzęt.")
-
-        if not eq_min_raw:
-            raise ValueError("Podaj czas użycia sprzętu (minuty).")
-        try:
-            eq_min = int(eq_min_raw)
-        except (TypeError, ValueError):
-            raise ValueError("Czas użycia sprzętu musi być liczbą całkowitą.") from None
-        if eq_min <= 0:
-            raise ValueError("Czas użycia sprzętu musi być większy od 0.")
-
-        eq_qty = 1
-        if eq_qty_raw:
-            try:
-                eq_qty = int(eq_qty_raw)
-            except (TypeError, ValueError):
-                raise ValueError("Ilość sprzętu musi być liczbą całkowitą.") from None
-            if eq_qty <= 0:
-                raise ValueError("Ilość sprzętu musi być większa od 0.")
-
-        equipment_used.append(
-            {
-                "equipment_id": eq_id,
-                "quantity_used": eq_qty,
-                "minutes_used": eq_min,
-            }
-        )
+        row = _parse_single_equipment_row(eq_id_raw, eq_qty_raw, eq_min_raw)
+        if row is not None:
+            equipment_used.append(row)
 
     return equipment_used
 

@@ -37,6 +37,12 @@ from backend.infrastructure.repositories.protocols import (
 )
 from backend.services.audit_service import AuditService
 
+
+class _ExistingTrip(Exception):
+    def __init__(self, trip_id: int):
+        self.trip_id = trip_id
+
+
 # ---------------------------------------------------------------------------
 # AddTripUseCase
 # ---------------------------------------------------------------------------
@@ -206,16 +212,24 @@ class StartTripUseCase:
         self._trip_repo = trip_repo
         self._vehicle_repo = vehicle_repo
 
-    def execute_instance(self, cmd: StartTripCommand) -> int:
+    def _resolve_mutation_id(self, cmd: StartTripCommand) -> str | None:
         mutation_id = (cmd.client_mutation_id or "").strip() or None
-        if mutation_id:
-            try:
-                uuid.UUID(mutation_id)
-            except ValueError:
-                raise ValidationError("Nieprawidłowy identyfikator operacji.") from None
-            existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
-            if existing:
-                return int(existing["id"])
+        if not mutation_id:
+            return None
+        try:
+            uuid.UUID(mutation_id)
+        except ValueError:
+            raise ValidationError("Nieprawidłowy identyfikator operacji.") from None
+        existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
+        if existing:
+            raise _ExistingTrip(existing["id"])
+        return mutation_id
+
+    def execute_instance(self, cmd: StartTripCommand) -> int:
+        try:
+            mutation_id = self._resolve_mutation_id(cmd)
+        except _ExistingTrip as exc:
+            return exc.trip_id
 
         try:
             trip_date = validate_iso_date(cmd.date_val, "Data", max_future_days=1)
@@ -226,12 +240,7 @@ class StartTripUseCase:
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
 
-        try:
-            odo_start = parse_positive_int_field(cmd.odo_start, "Km start")
-        except ValueError as exc:
-            raise ValidationError(str(exc)) from exc
-        if odo_start is None:
-            raise ValidationError("Km start jest wymagany.")
+        odo_start = self._parse_odo_start(cmd.odo_start)
 
         vehicle = self._vehicle_repo.get_active(cmd.vehicle_id)
         if not vehicle:
@@ -242,11 +251,7 @@ class StartTripUseCase:
                 "Pojazd ma już aktywny wyjazd. Zakończ go przed rozpoczęciem nowego."
             )
 
-        last_km, _last_date = self._vehicle_repo.get_last_km(vehicle["id"])
-        if last_km is not None and odo_start < last_km:
-            raise ValidationError(
-                f"Km start ({odo_start}) jest mniejszy niż ostatni znany licznik ({last_km})."
-            )
+        self._check_last_km(vehicle["id"], odo_start)
 
         try:
             trip_id = self._trip_repo.add(
@@ -269,7 +274,6 @@ class StartTripUseCase:
                 existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
                 if existing:
                     return int(existing["id"])
-            # The partial unique index is the authoritative race guard.
             raise ValidationError(
                 "Pojazd ma już aktywny wyjazd. Zakończ go przed rozpoczęciem nowego."
             ) from exc
@@ -281,6 +285,22 @@ class StartTripUseCase:
             username=actor,
         )
         return trip_id
+
+    def _parse_odo_start(self, value):
+        try:
+            odo_start = parse_positive_int_field(value, "Km start")
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+        if odo_start is None:
+            raise ValidationError("Km start jest wymagany.")
+        return odo_start
+
+    def _check_last_km(self, vehicle_id, odo_start):
+        last_km, _last_date = self._vehicle_repo.get_last_km(vehicle_id)
+        if last_km is not None and odo_start < last_km:
+            raise ValidationError(
+                f"Km start ({odo_start}) jest mniejszy niż ostatni znany licznik ({last_km})."
+            )
 
     @classmethod
     def execute(cls, cmd: StartTripCommand) -> int:
@@ -315,25 +335,49 @@ class FinishTripUseCase:
     def __init__(self, trip_repo: TripRepositoryProtocol):
         self._trip_repo = trip_repo
 
+    def _parse_trip_id(self, value):
+        try:
+            trip_id = int((value or "").strip())
+        except (TypeError, ValueError):
+            raise ValidationError("Nieprawidłowy identyfikator wyjazdu.") from None
+        if trip_id <= 0:
+            raise ValidationError("Nieprawidłowy identyfikator wyjazdu.")
+        return trip_id
+
+    def _parse_odo_end(self, value):
+        try:
+            odo_end = parse_positive_int_field(value, "Km koniec")
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+        if odo_end is None:
+            raise ValidationError("Km koniec jest wymagany.")
+        return odo_end
+
+    def _idempotent_result(self, trip, trip_id, odo_end, time_end):
+        if _to_int(trip.get("odo_end")) == odo_end and str(trip.get("time_end") or "") == time_end:
+            return trip_id
+        raise ValidationError("Wyjazd jest już zakończony.")
+
+    def _handle_race(self, trip_id, odo_end, time_end):
+        refreshed = self._trip_repo.get_by_id(trip_id)
+        if refreshed and str(refreshed.get("status") or "") == TripStatus.COMPLETED.value:
+            if (
+                _to_int(refreshed.get("odo_end")) == odo_end
+                and str(refreshed.get("time_end") or "") == time_end
+            ):
+                return trip_id
+            raise ValidationError("Wyjazd jest już zakończony.")
+        raise ValidationError("Nie udało się zakończyć wyjazdu. Spróbuj ponownie.")
+
     def execute_instance(self, cmd: FinishTripCommand) -> int:
         try:
             actor = ensure_non_empty_text(cmd.added_by, "Użytkownik")
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
 
-        try:
-            trip_id = int((cmd.trip_id or "").strip())
-        except (TypeError, ValueError):
-            raise ValidationError("Nieprawidłowy identyfikator wyjazdu.") from None
-        if trip_id <= 0:
-            raise ValidationError("Nieprawidłowy identyfikator wyjazdu.")
+        trip_id = self._parse_trip_id(cmd.trip_id)
 
-        try:
-            odo_end = parse_positive_int_field(cmd.odo_end, "Km koniec")
-        except ValueError as exc:
-            raise ValidationError(str(exc)) from exc
-        if odo_end is None:
-            raise ValidationError("Km koniec jest wymagany.")
+        odo_end = self._parse_odo_end(cmd.odo_end)
 
         try:
             time_end = _normalize_time_hhmm(cmd.time_end)
@@ -346,12 +390,7 @@ class FinishTripUseCase:
 
         status = str(trip.get("status") or "")
         if status == TripStatus.COMPLETED.value:
-            if (
-                _to_int(trip.get("odo_end")) == odo_end
-                and str(trip.get("time_end") or "") == time_end
-            ):
-                return trip_id
-            raise ValidationError("Wyjazd jest już zakończony.")
+            return self._idempotent_result(trip, trip_id, odo_end, time_end)
 
         if status != TripStatus.ACTIVE.value:
             raise ValidationError("Wyjazd nie jest aktywny.")
@@ -364,15 +403,7 @@ class FinishTripUseCase:
 
         row = self._trip_repo.finish(trip_id, odo_end, time_end)
         if row is None:
-            refreshed = self._trip_repo.get_by_id(trip_id)
-            if refreshed and str(refreshed.get("status") or "") == TripStatus.COMPLETED.value:
-                if (
-                    _to_int(refreshed.get("odo_end")) == odo_end
-                    and str(refreshed.get("time_end") or "") == time_end
-                ):
-                    return trip_id
-                raise ValidationError("Wyjazd jest już zakończony.")
-            raise ValidationError("Nie udało się zakończyć wyjazdu. Spróbuj ponownie.")
+            return self._handle_race(trip_id, odo_end, time_end)
 
         AuditService.log(
             "Zakończenie",

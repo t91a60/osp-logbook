@@ -18,6 +18,69 @@ logger = logging.getLogger(__name__)
 
 
 class TripRepository(BaseRepository, TripRepositoryProtocol):
+    @staticmethod
+    def _build_equipment_rows(cur, trip_id, vehicle_id, equipment_used):
+        eq_rows: list[tuple] = []
+        for eq in equipment_used:
+            eq_id = _to_int(eq.get("equipment_id"))
+            if not eq_id:
+                continue
+            cur.execute(
+                """
+                SELECT id, vehicle_id, name, category, unit, quantity,
+                       active, track_runtime
+                FROM equipment
+                WHERE id = %s
+                """,
+                (eq_id,),
+            )
+            eq_row = cur.fetchone()
+            if not eq_row or not eq_row.get("active"):
+                logger.warning("Equipment ID %s is missing or retired, skipping", eq_id)
+                continue
+            if _to_int(eq_row.get("vehicle_id")) != vehicle_id:
+                logger.warning(
+                    "Equipment ID %s does not belong to vehicle %s, skipping",
+                    eq_id,
+                    vehicle_id,
+                )
+                continue
+
+            qty = _to_int(eq.get("quantity_used"))
+            if qty is None or qty <= 0:
+                qty = 1
+            available = _to_int(eq_row.get("quantity"))
+            if available is not None and available > 0 and qty > available:
+                logger.warning(
+                    "Equipment ID %s quantity %s exceeds available %s, skipping",
+                    eq_id,
+                    qty,
+                    available,
+                )
+                continue
+
+            track_runtime = bool(eq_row.get("track_runtime"))
+            mins = _to_int(eq.get("minutes_used"))
+            if track_runtime and (mins is None or mins <= 0):
+                logger.warning("Equipment ID %s requires work minutes, skipping", eq_id)
+                continue
+            if not track_runtime:
+                mins = None
+
+            eq_rows.append(
+                (
+                    trip_id,
+                    eq_id,
+                    qty,
+                    mins,
+                    eq_row.get("name"),
+                    eq_row.get("category"),
+                    eq_row.get("unit"),
+                    track_runtime,
+                )
+            )
+        return eq_rows
+
     def add(
         self,
         vehicle_id: int | str | None,
@@ -72,67 +135,7 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                 trip_id = trip_row["id"]
 
                 if equipment_used:
-                    eq_rows: list[tuple] = []
-                    for eq in equipment_used:
-                        eq_id = _to_int(eq.get("equipment_id"))
-                        if not eq_id:
-                            continue
-                        cur.execute(
-                            """
-                            SELECT id, vehicle_id, name, category, unit, quantity,
-                                   active, track_runtime
-                            FROM equipment
-                            WHERE id = %s
-                            """,
-                            (eq_id,),
-                        )
-                        eq_row = cur.fetchone()
-                        if not eq_row or not eq_row.get("active"):
-                            logger.warning("Equipment ID %s is missing or retired, skipping", eq_id)
-                            continue
-                        if _to_int(eq_row.get("vehicle_id")) != vehicle_id:
-                            logger.warning(
-                                "Equipment ID %s does not belong to vehicle %s, skipping",
-                                eq_id,
-                                vehicle_id,
-                            )
-                            continue
-
-                        qty = _to_int(eq.get("quantity_used"))
-                        if qty is None or qty <= 0:
-                            qty = 1
-                        available = _to_int(eq_row.get("quantity"))
-                        if available is not None and available > 0 and qty > available:
-                            logger.warning(
-                                "Equipment ID %s quantity %s exceeds available %s, skipping",
-                                eq_id,
-                                qty,
-                                available,
-                            )
-                            continue
-
-                        track_runtime = bool(eq_row.get("track_runtime"))
-                        mins = _to_int(eq.get("minutes_used"))
-                        if track_runtime and (mins is None or mins <= 0):
-                            logger.warning(
-                                "Equipment ID %s requires work minutes, skipping", eq_id
-                            )
-                            continue
-                        if not track_runtime:
-                            mins = None
-
-                        eq_rows.append(
-                            (
-                                trip_id,
-                                eq_id,
-                                qty,
-                                mins,
-                                eq_row.get("name"),
-                                eq_row.get("category"),
-                                eq_row.get("unit"),
-                                track_runtime,
-                            )
-                        )
+                    eq_rows = self._build_equipment_rows(cur, trip_id, vehicle_id, equipment_used)
                     if eq_rows:
                         cur.executemany(
                             """
