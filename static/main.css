@@ -89,8 +89,8 @@ textarea:disabled,
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --transition: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-smooth: cubic-bezier(0.32, 0.72, 0, 1);
+  --transition: 200ms cubic-bezier(0.23, 1, 0.32, 1);
 
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
@@ -1618,7 +1618,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   overflow-y: auto;
   overscroll-behavior: contain;
   transform: translateY(100%);
-  transition: transform 0.36s var(--ease-spring);
+  transition: transform 0.36s var(--ease-smooth);
   will-change: transform;
   touch-action: pan-y;
 }
@@ -1815,7 +1815,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   font-weight: 500;
   color: var(--label);
   transform-origin: bottom center;
-  animation: toastIn 0.28s var(--ease-spring) both;
+  animation: toastIn 0.28s var(--ease-smooth) both;
   transition:
     transform 0.22s var(--ease-out),
     opacity 0.22s var(--ease-out);
@@ -1903,7 +1903,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   box-shadow: 0 6px 22px rgba(255, 94, 0, 0.35);
   z-index: 60;
   transition:
-    transform 160ms var(--ease-spring),
+    transform 160ms var(--ease-smooth),
     background-color var(--transition);
 }
 
@@ -2048,7 +2048,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 }
 
 .pull-snap-back {
-  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
