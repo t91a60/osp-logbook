@@ -22,11 +22,12 @@ def test_backup_restore_roundtrip(pg_dsn):
     src_name = "restore_src_" + uuid.uuid4().hex
     dst_name = "restore_dst_" + uuid.uuid4().hex
 
-    with psycopg2.connect(admin_dsn) as admin:
-        admin.autocommit = True
-        with admin.cursor() as cur:
-            cur.execute(f'CREATE DATABASE "{src_name}"')
-            cur.execute(f'CREATE DATABASE "{dst_name}"')
+    admin = psycopg2.connect(admin_dsn)
+    admin.autocommit = True
+    with admin.cursor() as cur:
+        cur.execute(f'CREATE DATABASE "{src_name}"')
+        cur.execute(f'CREATE DATABASE "{dst_name}"')
+    admin.close()
 
     src_dsn = admin_dsn.rsplit("/", 1)[0] + "/" + src_name + "?sslmode=disable"
     dst_dsn = admin_dsn.rsplit("/", 1)[0] + "/" + dst_name + "?sslmode=disable"
@@ -71,10 +72,11 @@ def test_backup_restore_roundtrip(pg_dsn):
             cur.execute("SELECT COUNT(*) FROM vehicles")
             assert cur.fetchone()[0] == 1
     finally:
-        with psycopg2.connect(admin_dsn) as admin:
-            admin.autocommit = True
-            with admin.cursor() as cur:
-                cur.execute(f'DROP DATABASE IF EXISTS "{src_name}"')
-                cur.execute(f'DROP DATABASE IF EXISTS "{dst_name}"')
+        admin = psycopg2.connect(admin_dsn)
+        admin.autocommit = True
+        with admin.cursor() as cur:
+            cur.execute(f'DROP DATABASE IF EXISTS "{src_name}"')
+            cur.execute(f'DROP DATABASE IF EXISTS "{dst_name}"')
+        admin.close()
         if os.path.exists(dump_path):
             os.remove(dump_path)
