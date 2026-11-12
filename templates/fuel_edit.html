@@ -1,0 +1,109 @@
+{% extends "base.html" %} {% block title %}Edytuj tankowanie - OSP Logbook{%
+endblock %} {% block content %}
+<div class="page">
+  <a href="{{ url_for('fuel') }}" class="back-link">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+    Tankowania
+  </a>
+
+  <div class="form-section">
+    <form method="POST">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+      <div class="form-grid">
+        <div class="form-field full">
+          <label class="form-label">Pojazd</label>
+          <select name="vehicle_id" class="form-select" required>
+            {% for v in vehicles %}
+            <option
+              value="{{ v.id }}"
+              {%
+              if
+              v.id=""
+              ="entry.vehicle_id"
+              %}selected{%
+              endif
+              %}
+            >
+              {{ v.name }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Data</label>
+          <input
+            type="date"
+            name="date"
+            class="form-input"
+            value="{{ entry.date }}"
+            required
+          />
+        </div>
+        <div class="form-field">
+          <label class="form-label">Kierowca</label>
+          <input
+            type="text"
+            name="driver"
+            class="form-input"
+            value="{{ entry.driver or '' }}"
+          />
+        </div>
+        <div class="form-field">
+          <label class="form-label">Licznik (km)</label>
+          <input
+            type="number"
+            name="odometer"
+            class="form-input"
+            value="{{ entry.odometer or '' }}"
+            min="0"
+          />
+        </div>
+        <div class="form-field">
+          <label class="form-label">Litry</label>
+          <input
+            type="number"
+            name="liters"
+            class="form-input"
+            value="{{ entry.liters or '' }}"
+            step="0.01"
+            min="0"
+          />
+        </div>
+        <div class="form-field">
+          <label class="form-label">Koszt</label>
+          <input
+            type="number"
+            name="cost"
+            class="form-input"
+            value="{{ entry.cost or '' }}"
+            step="0.01"
+            min="0"
+          />
+        </div>
+        <div class="form-field full">
+          <label class="form-label">Notatki</label>
+          <input
+            type="text"
+            name="notes"
+            class="form-input"
+            value="{{ entry.notes or '' }}"
+          />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
