@@ -48,7 +48,7 @@ class TestUnhandledErrorHandler:
 
         assert response.status_code == 500
 
-    @patch("backend.routes.api.AddTripUseCase.execute")
+    @patch("backend.routes.api.StartTripUseCase.execute")
     def test_api_route_unhandled_exception_returns_json_500(self, mock_add, authenticated_client):
         mock_add.side_effect = RuntimeError("api boom")
 

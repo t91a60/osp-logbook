@@ -24,6 +24,9 @@ if TYPE_CHECKING:
     from backend.infrastructure.repositories.trips import TripRepository
     from backend.infrastructure.repositories.vehicles import VehicleRepository
 
+# -- Corrections -------------------------------------------------------------
+from .corrections import CorrectTripCommand, CorrectTripUseCase
+
 # -- Dashboard ---------------------------------------------------------------
 from .dashboard import DashboardResult, GetDashboardUseCase
 
@@ -61,7 +64,16 @@ from .maintenance import (
 from .report import GenerateReportUseCase, ReportQuery, ReportResult
 
 # -- Trips -------------------------------------------------------------------
-from .trips import AddTripCommand, AddTripUseCase, GetTripsQuery, GetTripsUseCase
+from .trips import (
+    AddTripCommand,
+    AddTripUseCase,
+    FinishTripCommand,
+    FinishTripUseCase,
+    GetTripsQuery,
+    GetTripsUseCase,
+    StartTripCommand,
+    StartTripUseCase,
+)
 
 
 class UseCaseFactory:
@@ -94,6 +106,18 @@ class UseCaseFactory:
         from backend.infrastructure.repositories.trips import TripRepository
 
         return TripRepository()
+
+    @staticmethod
+    def get_correction_repo():
+        from backend.infrastructure.repositories.corrections import CorrectionRepository
+
+        return CorrectionRepository()
+
+    @staticmethod
+    def get_equipment_repo():
+        from backend.infrastructure.repositories.equipment import EquipmentRepository
+
+        return EquipmentRepository()
 
     @staticmethod
     def get_vehicle_repo() -> VehicleRepository:
@@ -131,6 +155,21 @@ class UseCaseFactory:
     @staticmethod
     def get_trips_use_case() -> GetTripsUseCase:
         return GetTripsUseCase(trip_repo=UseCaseFactory.get_trip_repo())
+
+    @staticmethod
+    def get_finish_trip_use_case() -> FinishTripUseCase:
+        return FinishTripUseCase(trip_repo=UseCaseFactory.get_trip_repo())
+
+    @staticmethod
+    def get_correct_trip_use_case() -> CorrectTripUseCase:
+        return CorrectTripUseCase(correction_repo=UseCaseFactory.get_correction_repo())
+
+    @staticmethod
+    def get_start_trip_use_case() -> StartTripUseCase:
+        return StartTripUseCase(
+            trip_repo=UseCaseFactory.get_trip_repo(),
+            vehicle_repo=UseCaseFactory.get_vehicle_repo(),
+        )
 
     # ── Report use cases ──────────────────────────────────────────────────
 
@@ -216,8 +255,14 @@ __all__ = [
     # Trips
     "AddTripUseCase",
     "AddTripCommand",
+    "CorrectTripUseCase",
+    "CorrectTripCommand",
     "GetTripsUseCase",
     "GetTripsQuery",
+    "StartTripUseCase",
+    "StartTripCommand",
+    "FinishTripUseCase",
+    "FinishTripCommand",
     # Fuel
     "AddFuelUseCase",
     "AddFuelCommand",

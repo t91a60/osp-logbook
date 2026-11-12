@@ -63,7 +63,7 @@ jobs:
           PGPASSWORD: postgres
           PGDATABASE: osp_test
         run: |
-          psql "$DATABASE_URL" -f schema.sql || true
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema.sql
 
       - name: Run tests with coverage
         run: .venv/bin/pytest tests/ --no-header -q --cov=backend --cov-report=term-missing --cov-fail-under=85

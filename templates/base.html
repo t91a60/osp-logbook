@@ -89,7 +89,9 @@
     {% endwith %}
 
     <!-- Main Content -->
-    <main class="container" id="main-content">{% block content %}{% endblock %}</main>
+    <main class="container" id="main-content">
+      {% block content %}{% endblock %}
+    </main>
 
     <!-- Bottom Navigation -->
     {% if session.user_id %}
@@ -239,6 +241,16 @@
     </nav>
     {% endif %}
 
+    <div
+      id="syncStatus"
+      class="sync-status sync-ok"
+      role="status"
+      aria-live="polite"
+    >
+      Online — zsynchronizowano
+    </div>
+
+    <script src="{{ asset_url('js/osp-offline.js') }}" defer></script>
     <script src="{{ asset_url('app.js') }}" defer></script>
 
     {% block extra_js %}{% endblock %}

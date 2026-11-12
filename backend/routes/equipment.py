@@ -148,13 +148,23 @@ def equipment_add() -> ResponseReturnValue:
     if category not in CATEGORIES:
         category = "Pozostałe"
 
+    track_runtime = request.form.get("track_runtime") == "on"
     conn = get_db()
     cur = get_cursor(conn)
     try:
         cur.execute(
-            "INSERT INTO equipment (vehicle_id, name, quantity, unit, category, notes) "
-            "VALUES (%s,%s,%s,%s,%s,%s)",
-            (form.vehicle_id, form.name, form.quantity, form.unit, category, form.notes),
+            "INSERT INTO equipment (vehicle_id, name, quantity, unit, category, "
+            "notes, track_runtime) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            (
+                form.vehicle_id,
+                form.name,
+                form.quantity,
+                form.unit,
+                category,
+                form.notes,
+                track_runtime,
+            ),
         )
         conn.commit()
         AuditService.log(
@@ -197,16 +207,18 @@ def equipment_edit(eid: int) -> ResponseReturnValue:
                 quantity = max(1, int(f.get("quantity", 1)))
             except (ValueError, TypeError):
                 quantity = 1
+            track_runtime = f.get("track_runtime") == "on"
 
             cur.execute(
                 "UPDATE equipment SET name=%s, quantity=%s, unit=%s, "
-                "category=%s, notes=%s WHERE id=%s",
+                "category=%s, notes=%s, track_runtime=%s WHERE id=%s",
                 (
                     name,
                     quantity,
                     f.get("unit", "szt").strip() or "szt",
                     category,
                     f.get("notes", "").strip(),
+                    track_runtime,
                     eid,
                 ),
             )
@@ -243,7 +255,10 @@ def equipment_delete(eid: int) -> ResponseReturnValue:
             flash("Sprzęt nie istnieje.", "error")
             return redirect(url_for("equipment.equipment_list"))
         vid = item["vehicle_id"]
-        cur.execute("DELETE FROM equipment WHERE id = %s", (eid,))
+        cur.execute(
+            "UPDATE equipment SET active = FALSE, retired_at = CURRENT_TIMESTAMP WHERE id = %s",
+            (eid,),
+        )
         conn.commit()
         AuditService.log(
             "Usunięcie",
@@ -311,8 +326,8 @@ def api_vehicle_equipment(vid: int) -> ResponseReturnValue:
     cur = get_cursor(conn)
     try:
         cur.execute(
-            "SELECT id, name, quantity, unit, category FROM equipment "
-            "WHERE vehicle_id = %s ORDER BY category, name",
+            "SELECT id, name, quantity, unit, category, track_runtime FROM equipment "
+            "WHERE vehicle_id = %s AND active = TRUE ORDER BY category, name",
             (vid,),
         )
         items = cur.fetchall()

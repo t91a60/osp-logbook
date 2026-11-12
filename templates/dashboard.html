@@ -33,7 +33,7 @@ block nav_actions %} {% if vehicle_cards %}
     <div id="activeTripCard" class="active-trip-card hidden" aria-live="polite">
       <div class="active-trip-pulse"></div>
       <div class="active-trip-content">
-        <div class="active-trip-label">WYJAZD W TOKU</div>
+        <div class="active-trip-label">Wyjazd w toku</div>
         <div class="active-trip-vehicle" id="activeTripVehicle">—</div>
         <div class="active-trip-driver" id="activeTripDriver">—</div>
         <div class="active-trip-purpose" id="activeTripPurpose">—</div>
@@ -416,6 +416,22 @@ block nav_actions %} {% if vehicle_cards %}
             value="{{ session.display_name }}"
             autocomplete="name"
             placeholder="Imię i nazwisko"
+          />
+        </div>
+
+        <div class="form-field mt-12">
+          <label class="form-label" for="quickOdoStart"
+            >Licznik start (km) *</label
+          >
+          <input
+            type="number"
+            id="quickOdoStart"
+            class="form-input xl"
+            inputmode="numeric"
+            min="1"
+            required
+            aria-required="true"
+            aria-label="Licznik przy wyjeździe"
           />
         </div>
 

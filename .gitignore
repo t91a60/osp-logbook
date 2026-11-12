@@ -73,3 +73,11 @@ dmypy.json
 
 # Ruff
 .ruff_cache/
+
+# Internal / agent-only docs (kept locally, not tracked)
+AGENTS.md
+HERMES_PLAN.md
+ROADMAP_CHECKPOINTS.md
+PLAN_DOMKNIECIE_KODU.md
+RED_TEAM_AUDIT.md
+NOTATKA_LICENCJA.md

@@ -34,8 +34,12 @@ CREATE TABLE IF NOT EXISTS trips (
     added_by TEXT NOT NULL DEFAULT '',
     time_start TEXT,
     time_end TEXT,
+    -- Legacy entries are historical, not inferred active trips.
+    status TEXT NOT NULL DEFAULT 'COMPLETED',
+    client_mutation_id UUID,
     deleted_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_trips_status CHECK (status IN ('ACTIVE', 'COMPLETED')),
     CONSTRAINT chk_trips_odo_start_non_negative CHECK (odo_start IS NULL OR odo_start >= 0),
     CONSTRAINT chk_trips_odo_end_non_negative CHECK (odo_end IS NULL OR odo_end >= 0),
     CONSTRAINT chk_trips_odo_range CHECK (
@@ -88,20 +92,43 @@ CREATE TABLE IF NOT EXISTS equipment (
     unit TEXT NOT NULL DEFAULT 'szt',
     category TEXT NOT NULL DEFAULT 'Pozostałe',
     notes TEXT NOT NULL DEFAULT '',
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    track_runtime BOOLEAN NOT NULL DEFAULT FALSE,
+    retired_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS trip_equipment (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
-    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE RESTRICT,
     quantity_used INTEGER NOT NULL DEFAULT 1,
     minutes_used INTEGER,
     notes TEXT NOT NULL DEFAULT '',
+    equipment_name TEXT,
+    equipment_category TEXT,
+    equipment_unit TEXT,
+    equipment_track_runtime BOOLEAN NOT NULL DEFAULT FALSE,
     deleted_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (trip_id, equipment_id)
+    UNIQUE (trip_id, equipment_id),
+    CONSTRAINT chk_trip_equipment_quantity_positive CHECK (quantity_used > 0),
+    CONSTRAINT chk_trip_equipment_minutes_non_negative CHECK (minutes_used IS NULL OR minutes_used >= 0)
 );
+
+CREATE TABLE IF NOT EXISTS corrections (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    target_type TEXT NOT NULL,
+    target_id INTEGER NOT NULL,
+    actor TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    old_values JSONB NOT NULL,
+    new_values JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_corrections_target ON corrections (target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_corrections_created_at ON corrections (created_at DESC);
 
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -143,12 +170,15 @@ CREATE INDEX IF NOT EXISTS idx_maintenance_due_date_pending ON maintenance (due_
 CREATE INDEX IF NOT EXISTS idx_trips_purpose_trgm ON trips USING gin(purpose gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_trips_driver_trgm ON trips USING gin(driver gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_trips_active_date_created_desc ON trips (date DESC, created_at DESC) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_trips_active_vehicle ON trips (vehicle_id) WHERE status = 'ACTIVE' AND deleted_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_trips_client_mutation_id ON trips (client_mutation_id) WHERE client_mutation_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_fuel_active_date_created_desc ON fuel (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_maintenance_active_date_created_desc ON maintenance (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 
-INSERT INTO schema_version (version) VALUES (13);
+INSERT INTO schema_version (version) VALUES (17) ON CONFLICT (version) DO NOTHING;
 -- version 12 = soft delete columns for trips/fuel/maintenance (migracja 0003)
 -- version 13 = soft delete for trip_equipment + idx_trip_equip_active (migracja 0004)
+-- version 14 = jeden aktywny wyjazd na pojazd (migracja 0007)
 
 INSERT INTO users (username, password, display_name, role, is_admin)
 VALUES ('admin', 'CHANGE_ME_RUN_FLASK_INIT', 'Administrator', 'admin', TRUE)

@@ -15,6 +15,7 @@ from backend.application import (
 )
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from backend.helpers import (
+    is_current_user_admin,
     login_required,
     parse_positive_int,
     parse_trip_equipment_form,
@@ -118,7 +119,7 @@ def register_routes(app: Flask) -> None:
             repo.delete(
                 trip_id=eid,
                 requester=session["username"],
-                is_admin=bool(session.get("is_admin")),
+                is_admin=is_current_user_admin(),
             )
             AuditService.log(
                 "Usunięcie",

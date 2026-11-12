@@ -13,15 +13,16 @@ from backend.application import (
     AddFuelUseCase,
     AddMaintenanceCommand,
     AddMaintenanceUseCase,
-    AddTripCommand,
-    AddTripUseCase,
+    FinishTripCommand,
+    FinishTripUseCase,
+    StartTripCommand,
+    StartTripUseCase,
     UseCaseFactory,
 )
-from backend.domain.exceptions import DomainError, ValidationError
+from backend.domain.exceptions import DomainError
 from backend.helpers import (
     login_required,
     normalize_iso_date,
-    parse_trip_equipment_form,
 )
 from backend.services.cache_service import get_or_set
 
@@ -92,33 +93,79 @@ def register_routes(app: Flask) -> None:
         else:
             purpose = purpose_sel or f.get("purpose", "")
 
-        try:
-            equipment_used = parse_trip_equipment_form(request.form)
-        except ValueError as exc:
-            raise ValidationError(str(exc)) from exc
-
-        cmd = AddTripCommand(
+        # Quick Trip is only a faster UI for StartTripUseCase. It always
+        # creates one ACTIVE trip with a mandatory start odometer.
+        cmd = StartTripCommand(
             vehicle_id=f.get("vehicle_id", ""),
-            date_val=f.get("date", ""),
             driver=f.get("driver", "").strip(),
-            odo_start=f.get("odo_start") or None,
-            odo_end=f.get("odo_end") or None,
-            purpose=purpose,
-            notes=f.get("notes", "").strip(),
-            added_by=session["username"],
+            date_val=f.get("date", ""),
             time_start=f.get("time_start") or None,
-            time_end=f.get("time_end") or None,
-            equipment_used=equipment_used or None,
+            odo_start=f.get("odo_start") or None,
+            purpose=purpose,
+            added_by=session["username"],
+            notes=f.get("notes", "").strip(),
+            client_mutation_id=f.get("client_mutation_id") or f.get("_client_mutation_id"),
         )
         try:
-            AddTripUseCase.execute(cmd)
+            trip_id = StartTripUseCase.execute(cmd)
         except DomainError:
             raise
         except Exception:
             current_app.logger.exception("Trip API error")
             return _json_error("Nie udało się zapisać wyjazdu. Spróbuj ponownie.", 500)
 
-        return jsonify({"success": True, "message": "✓ Wyjazd zapisany"})
+        if not isinstance(trip_id, int):
+            trip_id = None
+        return jsonify({"success": True, "message": "✓ Wyjazd rozpoczęty", "trip_id": trip_id})
+
+    @app.route("/api/trips/<int:trip_id>/finish", methods=["POST"], endpoint="api_finish_trip")
+    @login_required
+    @limiter.limit("30 per minute")
+    def api_finish_trip(trip_id: int) -> ResponseReturnValue:
+        f = request.form
+        cmd = FinishTripCommand(
+            trip_id=str(trip_id),
+            odo_end=f.get("odo_end") or None,
+            time_end=f.get("time_end") or None,
+            added_by=session["username"],
+            client_mutation_id=f.get("client_mutation_id") or f.get("_client_mutation_id"),
+        )
+        try:
+            result = FinishTripUseCase.execute(cmd)
+        except DomainError:
+            raise
+        except Exception:
+            current_app.logger.exception("Trip finish API error")
+            return _json_error("Nie udało się zakończyć wyjazdu. Spróbuj ponownie.", 500)
+        return jsonify({"success": True, "message": "✓ Wyjazd zakończony", "trip_id": result})
+
+    @app.route("/api/trips/active", methods=["GET"], endpoint="api_active_trips")
+    @login_required
+    def api_active_trips() -> ResponseReturnValue:
+        vid = request.args.get("vehicle_id")
+        repo = UseCaseFactory.get_trip_repo()
+        rows = repo.get_active_trips(vid if vid else None)
+        active = rows[0] if rows else None
+        if active is None:
+            return jsonify({"success": True, "active": None})
+        date_val = active.get("date")
+        if date_val is not None and hasattr(date_val, "isoformat"):
+            date_val = date_val.isoformat()
+        return jsonify(
+            {
+                "success": True,
+                "active": {
+                    "id": active.get("id"),
+                    "vehicle_id": active.get("vehicle_id"),
+                    "vehicle_name": active.get("vehicle_name"),
+                    "driver": active.get("driver"),
+                    "purpose": active.get("purpose"),
+                    "odo_start": active.get("odo_start"),
+                    "date": date_val,
+                    "time_start": active.get("time_start"),
+                },
+            }
+        )
 
     # ── Write API: add fuel ───────────────────────────────────────────────
 
@@ -231,14 +278,25 @@ def register_routes(app: Flask) -> None:
 
         if not vehicle_id or not liters:
             return _json_error("Pojazd i litry są wymagane.", 400)
+        try:
+            vehicle_id_int = int(vehicle_id)
+            liters_float = float(liters)
+        except (ValueError, TypeError):
+            return _json_error("Nieprawidłowe dane tankowania.", 400)
+        cost_float = None
+        if cost:
+            try:
+                cost_float = float(cost)
+            except (ValueError, TypeError):
+                return _json_error("Nieprawidłowy koszt.", 400)
 
         cmd = AddFuelCommand(
-            vehicle_id=int(vehicle_id),
+            vehicle_id=vehicle_id_int,
             date_val=normalize_iso_date(date_val) or date.today().isoformat(),
             driver=driver,
             odometer=None,
-            liters=float(liters),
-            cost=float(cost) if cost else None,
+            liters=liters_float,
+            cost=cost_float,
             notes=notes,
             added_by=session.get("username", ""),
         )
@@ -267,8 +325,13 @@ def register_routes(app: Flask) -> None:
         if not vehicle_id or not description:
             return _json_error("Pojazd i opis są wymagane.", 400)
 
+        try:
+            vehicle_id_int = int(vehicle_id)
+        except (ValueError, TypeError):
+            return _json_error("Nieprawidlowy pojazd.", 400)
+
         cmd = AddMaintenanceCommand(
-            vehicle_id=int(vehicle_id),
+            vehicle_id=vehicle_id_int,
             date_val=date.today().isoformat(),
             odometer=None,
             description=description,
@@ -297,7 +360,7 @@ def register_routes(app: Flask) -> None:
     def api_search() -> ResponseReturnValue:
         """Full-text search across trips, fuel, maintenance by notes/driver/purpose."""
         query = request.args.get("q", "").strip()
-        if len(query) < 2:
+        if len(query) < 2 or len(query) > 100:
             return jsonify([])
 
         from backend.db import get_cursor, get_db

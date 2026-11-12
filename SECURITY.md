@@ -14,6 +14,7 @@ OSP Logbook przechowuje dane osobowe użytkowników oraz dane operacyjne dotycz�
 ## Aktualnie wdrożone mechanizmy
 
 ### Authentication
+
 - hasła hashowane przez Werkzeug,
 - sesje Flask,
 - HttpOnly,
@@ -25,6 +26,7 @@ OSP Logbook przechowuje dane osobowe użytkowników oraz dane operacyjne dotycz�
 - dummy password hash ograniczający timing enumeration.
 
 ### CSRF i request security
+
 - CSRF dla mutacji,
 - rotacja tokenu po udanych mutacjach,
 - HMAC compare,
@@ -32,6 +34,7 @@ OSP Logbook przechowuje dane osobowe użytkowników oraz dane operacyjne dotycz�
 - Redis jako backend limiter/cache w produkcji.
 
 ### Headers
+
 - CSP z nonce dla skryptów,
 - style-src self,
 - X-Frame-Options DENY,
@@ -40,12 +43,14 @@ OSP Logbook przechowuje dane osobowe użytkowników oraz dane operacyjne dotycz�
 - Permissions-Policy.
 
 ### Database
+
 - parametryzowany SQL psycopg2,
 - walidacja identyfikatorów SQL w helperach,
 - Alembic migrations,
 - soft-delete dla głównych wpisów wyjazd/tankowanie/serwis.
 
 ### Infrastructure
+
 - Docker non-root user,
 - sekrety przez environment variables,
 - PostgreSQL,
@@ -56,8 +61,12 @@ OSP Logbook przechowuje dane osobowe użytkowników oraz dane operacyjne dotycz�
 
 Poniższe elementy mają być traktowane jako otwarte do czasu ich zamknięcia i testów:
 
-1. Admin authorization musi być fail-closed. Obecny helper może przy problemie DB polegać na starej wartości session is_admin.
-2. Część operacji ownership/admin w routes nadal używa session.get("is_admin") zamiast jednej świeżej decyzji autoryzacyjnej.
+1. DONE (2026-10-06): admin_required działa fail-closed. Błąd DB usuwa starą
+   flagę sesji i odrzuca operację; wymagany jest świeży odczyt boolean TRUE.
+   Regresje HTTP: `tests/test_admin_authorization.py`.
+2. DONE (2026-10-06): mutacje wyjazdów/tankowań/serwisu używają wspólnej
+   is_current_user_admin zamiast session.get("is_admin"). Kontrola właściciela
+   poprzedza zapis zakończenia serwisu. Regresje: `tests/test_mutation_authorization.py`.
 3. Offline mutations wymagają pełnej idempotency i ochrony przed duplikacją przy retry.
 4. Offline queue musi być powiązana z użytkownikiem, aby wpis utworzony przez A nie został wysłany jako B po zmianie sesji.
 5. Usuwanie sprzętu/pojazdu nie może niszczyć historycznej ewidencji.
@@ -74,6 +83,7 @@ Niedostępność administracji jest bezpieczniejsza niż wykonanie uprzywilejowa
 ## Audit
 
 Operacje wrażliwe powinny mieć ślad:
+
 - actor user id / username,
 - timestamp,
 - action,
@@ -82,6 +92,7 @@ Operacje wrażliwe powinny mieć ślad:
 - przy korektach: reason i informacja pozwalająca ustalić co zmieniono.
 
 Nigdy nie loguj:
+
 - hasła,
 - pełnego TOTP secret,
 - session cookie,
@@ -89,9 +100,37 @@ Nigdy nie loguj:
 - DATABASE_URL z hasłem,
 - tokenów uwierzytelniających.
 
+## Rozwiązane w red-team (P4.5)
+
+- HSTS header dodany (USE_HTTPS).
+- SECRET_KEY wymagany w produkcji.
+- RATELIMIT_STORAGE_URI z env (Redis).
+- Lockout fail-closed na błędzie cache.
+- MFA disable wymaga kodu TOTP.
+- Walidacja inputów quick-fuel/maintenance/search.
+- Open redirect przez referrer usunięty.
+- XSS: import.html, osp-offline.js, app.js toast (textContent).
+- M7: TEMPLATES_AUTO_RELOAD tylko w dev.
+
+## Retencja i archiwizacja (P4.4)
+
+- Audit log: retencja minimum 5 lat, potem archiwizacja do zimnego storage.
+- Rekordy soft-deleted (wyjazdy, tankowania, serwis, sprzet): retencja 1 rok
+  przed fizycznym usunieciem; przed usunieciem wymagany backup weryfikowany
+  restorem.
+- Backupy PostgreSQL: codziennie, retencja 30 dni, weryfikacja restore co kwartał.
+- Sekrety i konfiguracja: backup poza repozytorium, szyfrowane.
+
+## Security pass (P4.5)
+
+Po P0-P3 wymagany nowy red-team audit (obecny RED_TEAM_AUDIT.md jest historyczny).
+Zakres: autoryzacja, CSRF, offline queue, idempotencja, raporty, backup/restore,
+zarzadzanie sesja, walidacja licznikow i sprzetu.
+
 ## Offline security
 
 Offline jest wspieraną ścieżką, dlatego:
+
 - każda mutacja ma client_mutation_id,
 - retry jest idempotentny,
 - 401/403 nie może kasować danych lokalnych,
@@ -102,6 +141,7 @@ Offline jest wspieraną ścieżką, dlatego:
 ## Dane produkcyjne
 
 Agent/developer:
+
 - nie używa produkcyjnej bazy do testów,
 - nie kopiuje danych osobowych do fixture bez anonimizacji,
 - nie zapisuje .env/secrets w repo,
@@ -110,6 +150,7 @@ Agent/developer:
 ## Przed produkcją
 
 Wymagane:
+
 - security pass bez otwartych CRITICAL/HIGH,
 - test auth/admin revocation,
 - test offline duplicate/retry/session-expiry,

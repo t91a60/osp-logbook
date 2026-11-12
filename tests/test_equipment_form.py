@@ -34,8 +34,8 @@ class TestParseTripEquipmentEdgeCases:
         )
         assert parse_trip_equipment_form(form) == []
 
-    def test_partial_empty_row_with_id_only_requires_minutes(self):
-        """Row with eq_id but no minutes raises ValueError."""
+    def test_partial_empty_row_with_id_only_allows_missing_minutes(self):
+        """Minutes are optional in the form parser; repository enforces track_runtime."""
         form = DummyForm(
             {
                 "eq_id[]": ["1"],
@@ -43,8 +43,8 @@ class TestParseTripEquipmentEdgeCases:
                 "eq_min[]": [""],
             }
         )
-        with pytest.raises(ValueError, match="czas"):
-            parse_trip_equipment_form(form)
+        result = parse_trip_equipment_form(form)
+        assert result == [{"equipment_id": 1, "quantity_used": 1, "minutes_used": None}]
 
     def test_invalid_equipment_id(self):
         """Non-numeric eq_id raises ValueError."""

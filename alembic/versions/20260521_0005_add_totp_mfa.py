@@ -5,8 +5,6 @@ Revises: 20260521_0004
 Create Date: 2026-08-29
 """
 
-import sqlalchemy as sa
-
 from alembic import op
 
 revision = "20260521_0005"
@@ -16,19 +14,10 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "users",
-        sa.Column("totp_secret", sa.Text(), nullable=True),
-    )
-    op.add_column(
-        "users",
-        sa.Column(
-            "totp_enabled",
-            sa.Boolean(),
-            server_default=sa.text("FALSE"),
-            nullable=False,
-        ),
-    )
+    op.execute("""
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT;
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+    """)
 
 
 def downgrade() -> None:

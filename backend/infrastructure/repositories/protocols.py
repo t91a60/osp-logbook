@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from backend.domain.trips import TripStatus
+
 
 class DashboardRepositoryProtocol(Protocol):
     def get_vehicle_cards(self, cur: Any | None = None) -> list[dict[str, Any]]: ...
@@ -54,6 +56,22 @@ class ReportRepositoryProtocol(Protocol):
         cur: Any | None = None,
     ) -> dict[int, dict[str, Any]]: ...
 
+    def get_equipment_usage(
+        self,
+        first_day: str,
+        last_day: str,
+        vid: int = 0,
+        cur: Any | None = None,
+    ) -> list[dict[str, Any]]: ...
+
+    def get_print_vehicle_log(
+        self,
+        vehicle_id: int,
+        first_day: str,
+        last_day: str,
+        cur: Any | None = None,
+    ) -> tuple[list[dict[str, Any]], int]: ...
+
 
 class TripRepositoryProtocol(Protocol):
     def add(
@@ -70,6 +88,8 @@ class TripRepositoryProtocol(Protocol):
         time_start: str | None = None,
         time_end: str | None = None,
         equipment_used: list[dict] | None = None,
+        status: TripStatus = TripStatus.COMPLETED,
+        client_mutation_id: str | None = None,
     ) -> int: ...
 
     def get_page(
@@ -83,6 +103,19 @@ class TripRepositoryProtocol(Protocol):
     ) -> tuple[list[dict], int, int, int]: ...
 
     def get_by_id(self, trip_id: int | str) -> dict[str, Any] | None: ...
+
+    def get_active_by_vehicle(self, vehicle_id: int | str) -> dict[str, Any] | None: ...
+
+    def get_active_trips(self, vehicle_id: int | str | None = None) -> list[dict[str, Any]]: ...
+
+    def get_by_client_mutation_id(self, mutation_id: str | None) -> dict[str, Any] | None: ...
+
+    def finish(
+        self,
+        trip_id: int | str,
+        odo_end: int | str | None,
+        time_end: str | None,
+    ) -> dict[str, Any] | None: ...
 
     def delete(
         self,
@@ -111,6 +144,32 @@ class VehicleRepositoryProtocol(Protocol):
     def delete(self, vid: int) -> None: ...
 
     def has_linked_rows(self, vid: int) -> bool: ...
+
+
+class CorrectionRepositoryProtocol(Protocol):
+    def apply_trip_odo_correction(
+        self,
+        trip_id: int,
+        new_odo_end: int,
+        reason: str,
+        actor: str,
+        *,
+        is_admin: bool = False,
+    ) -> dict[str, Any]: ...
+
+
+class EquipmentRepositoryProtocol(Protocol):
+    def list(self, vehicle_id: int | str | None = None) -> list[dict[str, Any]]: ...
+
+    def get_by_id(self, equipment_id: int | str) -> dict[str, Any] | None: ...
+
+    def add(self, **fields: Any) -> int: ...
+
+    def update(self, equipment_id: int | str, **fields: Any) -> None: ...
+
+    def retire(self, equipment_id: int | str) -> None: ...
+
+    def active_for_vehicle(self, vehicle_id: int | str) -> list[dict[str, Any]]: ...
 
 
 class FuelRepositoryProtocol(Protocol):

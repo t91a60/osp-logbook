@@ -6,6 +6,10 @@ class Config:
     SECRET_KEY: str | None = os.environ.get("SECRET_KEY")
     DATABASE_URL: str | None = os.environ.get("DATABASE_URL")
 
+    # Production must have a strong secret key.
+    if os.environ.get("APP_ENV", "").lower() == "production" and not SECRET_KEY:
+        raise RuntimeError("SECRET_KEY is required in production.")
+
     DEBUG: bool = False
     USE_HTTPS: bool = os.environ.get("OSP_USE_HTTPS", "0") == "1"
     SESSION_COOKIE_NAME: str = os.environ.get("SESSION_COOKIE_NAME", "osp_logbook_session")
@@ -15,7 +19,7 @@ class Config:
     SESSION_COOKIE_PATH: str = "/"
     SESSION_REFRESH_EACH_REQUEST: bool = True
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
-    TEMPLATES_AUTO_RELOAD: bool = True
+    TEMPLATES_AUTO_RELOAD: bool = os.environ.get("FLASK_ENV", "").lower() == "development"
     # Default cache age for static files: 1 year (in seconds)
     SEND_FILE_MAX_AGE_DEFAULT: int = 31536000
 

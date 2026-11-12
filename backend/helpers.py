@@ -17,36 +17,40 @@ def login_required[**P](f: Callable[P, Any]) -> Callable[P, Any]:
     return decorated
 
 
+def is_current_user_admin() -> bool:
+    """Confirm the current role from DB; session flags never grant authority."""
+    if "user_id" not in session:
+        session.pop("is_admin", None)
+        return False
+    from backend.db import get_cursor, get_db
+
+    try:
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            cur.execute("SELECT is_admin FROM users WHERE id = %s", (session["user_id"],))
+            row = cur.fetchone()
+        finally:
+            cur.close()
+        verified = bool(row) and row.get("is_admin") is True
+    except Exception:
+        verified = False
+    if verified:
+        session["is_admin"] = True
+    else:
+        session.pop("is_admin", None)
+    return verified
+
+
 def admin_required[**P](f: Callable[P, Any]) -> Callable[P, Any]:
-    """Wymaga zalogowania ORAZ flagi is_admin — weryfikowane z bazy danych."""
+    """Require login and a freshly verified administrator role."""
 
     @wraps(f)
     def decorated(*args: P.args, **kwargs: P.kwargs) -> Any:
         if "user_id" not in session:
             return redirect(url_for("login"))
-        # Re-validate admin status from DB to prevent stale session privilege
-        from backend.db import get_cursor, get_db
-
-        try:
-            conn = get_db()
-            cur = get_cursor(conn)
-            try:
-                cur.execute(
-                    "SELECT is_admin FROM users WHERE id = %s",
-                    (session["user_id"],),
-                )
-                row = cur.fetchone()
-            finally:
-                cur.close()
-            if not row or not row["is_admin"]:  # type: ignore[call-overload]
-                session.pop("is_admin", None)
-                abort(403)
-            # Keep session in sync
-            session["is_admin"] = True
-        except Exception:
-            # If DB check fails, fall back to session value (fail-open for availability)
-            if not session.get("is_admin"):
-                abort(403)
+        if not is_current_user_admin():
+            abort(403)
         return f(*args, **kwargs)
 
     return decorated
@@ -60,6 +64,45 @@ def parse_positive_int(value: str | int | None, default: int = 1) -> int:
     except (TypeError, ValueError):
         return default
     return parsed if parsed > 0 else default
+
+
+def _parse_single_equipment_row(
+    eq_id_raw: str, eq_qty_raw: str, eq_min_raw: str
+) -> dict[str, Any] | None:
+    """Parse one equipment row; return None if the row is blank."""
+    if not (eq_id_raw or eq_qty_raw or eq_min_raw):
+        return None
+
+    try:
+        eq_id = int(eq_id_raw)
+    except (TypeError, ValueError):
+        raise ValueError("Wybierz poprawny sprzęt.") from None
+    if eq_id <= 0:
+        raise ValueError("Wybierz poprawny sprzęt.")
+
+    eq_min = None
+    if eq_min_raw:
+        try:
+            eq_min = int(eq_min_raw)
+        except (TypeError, ValueError):
+            raise ValueError("Czas użycia sprzętu musi być liczbą całkowitą.") from None
+        if eq_min is not None and eq_min <= 0:
+            raise ValueError("Czas użycia sprzętu musi być większy od 0.")
+
+    eq_qty = 1
+    if eq_qty_raw:
+        try:
+            eq_qty = int(eq_qty_raw)
+        except (TypeError, ValueError):
+            raise ValueError("Ilość sprzętu musi być liczbą całkowitą.") from None
+        if eq_qty <= 0:
+            raise ValueError("Ilość sprzętu musi być większa od 0.")
+
+    return {
+        "equipment_id": eq_id,
+        "quantity_used": eq_qty,
+        "minutes_used": eq_min,
+    }
 
 
 def parse_trip_equipment_form(form: Any) -> list[dict[str, Any]]:
@@ -81,41 +124,9 @@ def parse_trip_equipment_form(form: Any) -> list[dict[str, Any]]:
         eq_qty_raw = (eq_qtys[i] if i < len(eq_qtys) else "").strip()
         eq_min_raw = (eq_mins[i] if i < len(eq_mins) else "").strip()
 
-        if not (eq_id_raw or eq_qty_raw or eq_min_raw):
-            continue
-
-        try:
-            eq_id = int(eq_id_raw)
-        except (TypeError, ValueError):
-            raise ValueError("Wybierz poprawny sprzęt.") from None
-        if eq_id <= 0:
-            raise ValueError("Wybierz poprawny sprzęt.")
-
-        if not eq_min_raw:
-            raise ValueError("Podaj czas użycia sprzętu (minuty).")
-        try:
-            eq_min = int(eq_min_raw)
-        except (TypeError, ValueError):
-            raise ValueError("Czas użycia sprzętu musi być liczbą całkowitą.") from None
-        if eq_min <= 0:
-            raise ValueError("Czas użycia sprzętu musi być większy od 0.")
-
-        eq_qty = 1
-        if eq_qty_raw:
-            try:
-                eq_qty = int(eq_qty_raw)
-            except (TypeError, ValueError):
-                raise ValueError("Ilość sprzętu musi być liczbą całkowitą.") from None
-            if eq_qty <= 0:
-                raise ValueError("Ilość sprzętu musi być większa od 0.")
-
-        equipment_used.append(
-            {
-                "equipment_id": eq_id,
-                "quantity_used": eq_qty,
-                "minutes_used": eq_min,
-            }
-        )
+        row = _parse_single_equipment_row(eq_id_raw, eq_qty_raw, eq_min_raw)
+        if row is not None:
+            equipment_used.append(row)
 
     return equipment_used
 

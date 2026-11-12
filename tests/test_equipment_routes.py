@@ -110,9 +110,10 @@ class TestEquipmentMutationRoutes:
         assert response.status_code == 302
         assert response.headers["Location"].endswith("/sprzet?vehicle_id=3")
         mock_cursor.execute.assert_called_once_with(
-            "INSERT INTO equipment (vehicle_id, name, quantity, unit, category, notes) "
-            "VALUES (%s,%s,%s,%s,%s,%s)",
-            ("3", "Defibrylator AED", 2, "szt", "Ratownictwo medyczne", "Nowy sprzęt"),
+            "INSERT INTO equipment (vehicle_id, name, quantity, unit, category, "
+            "notes, track_runtime) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            ("3", "Defibrylator AED", 2, "szt", "Ratownictwo medyczne", "Nowy sprzęt", False),
         )
         mock_conn.commit.assert_called_once()
         mock_cursor.close.assert_called_once()
@@ -148,7 +149,7 @@ class TestEquipmentMutationRoutes:
             (9,),
         )
         assert mock_cursor.execute.call_args_list[1].args == (
-            "DELETE FROM equipment WHERE id = %s",
+            "UPDATE equipment SET active = FALSE, retired_at = CURRENT_TIMESTAMP WHERE id = %s",
             (9,),
         )
         mock_conn.commit.assert_called_once()

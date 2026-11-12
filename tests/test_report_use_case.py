@@ -92,6 +92,7 @@ def _make_repo():
     repo.get_trip_summary.return_value = []
     repo.get_fuel_summary.return_value = {}
     repo.get_maintenance_summary.return_value = {}
+    repo.get_equipment_usage.return_value = []
     return repo
 
 
@@ -147,7 +148,7 @@ class TestGenerateReportUseCase:
         today = date.today()
         assert result.month_str == today.strftime("%Y-%m")
 
-    def test_executes_five_queries(self):
+    def test_executes_six_queries(self):
         repo = _make_repo()
         uc = GenerateReportUseCase(report_repo=repo)
         uc.execute_instance(ReportQuery(), vehicles=[])
@@ -156,3 +157,16 @@ class TestGenerateReportUseCase:
         assert repo.get_trip_summary.call_count == 1
         assert repo.get_fuel_summary.call_count == 1
         assert repo.get_maintenance_summary.call_count == 1
+        assert repo.get_equipment_usage.call_count == 1
+
+    def test_equipment_usage_passed_to_result(self):
+        repo = _make_repo()
+        repo.get_equipment_usage.return_value = [
+            {"trip_id": 1, "equipment_name": "Pompa", "quantity_used": 1}
+        ]
+        uc = GenerateReportUseCase(report_repo=repo)
+        result = uc.execute_instance(ReportQuery(), vehicles=[])
+        assert result.equipment_usage == [
+            {"trip_id": 1, "equipment_name": "Pompa", "quantity_used": 1}
+        ]
+        assert repo.get_equipment_usage.call_count == 1
