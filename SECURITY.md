@@ -100,6 +100,18 @@ Nigdy nie loguj:
 - DATABASE_URL z hasłem,
 - tokenów uwierzytelniających.
 
+## Rozwiązane w red-team (P4.5)
+
+- HSTS header dodany (USE_HTTPS).
+- SECRET_KEY wymagany w produkcji.
+- RATELIMIT_STORAGE_URI z env (Redis).
+- Lockout fail-closed na błędzie cache.
+- MFA disable wymaga kodu TOTP.
+- Walidacja inputów quick-fuel/maintenance/search.
+- Open redirect przez referrer usunięty.
+- XSS: import.html, osp-offline.js, app.js toast (textContent).
+- M7: TEMPLATES_AUTO_RELOAD tylko w dev.
+
 ## Retencja i archiwizacja (P4.4)
 
 - Audit log: retencja minimum 5 lat, potem archiwizacja do zimnego storage.
