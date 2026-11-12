@@ -72,14 +72,18 @@ function _showToastItem(container, message, type, duration) {
   var toast = document.createElement("div");
   toast.className = "toast " + type;
   toast.setAttribute("role", "alert");
-  toast.innerHTML =
-    '<span class="toast-icon">' +
-    _toastIcon(type || "info") +
-    "</span>" +
-    '<span class="toast-message">' +
-    String(message || "") +
-    "</span>" +
-    '<div class="toast-progress"></div>';
+  var iconSpan = document.createElement("span");
+  iconSpan.className = "toast-icon";
+  iconSpan.innerHTML = _toastIcon(type || "info");
+  var msgSpan = document.createElement("span");
+  msgSpan.className = "toast-message";
+  msgSpan.textContent = String(message || "");
+  var progress = document.createElement("div");
+  progress.className = "toast-progress";
+  toast.textContent = "";
+  toast.appendChild(iconSpan);
+  toast.appendChild(msgSpan);
+  toast.appendChild(progress);
 
   container.appendChild(toast);
 
@@ -278,8 +282,18 @@ async function _flushOfflineForms() {
   });
   if (!pending.length) return;
 
+  var currentUser = (window.ospConfig && window.ospConfig.currentUser) || "";
   for (var i = 0; i < pending.length; i++) {
     var op = pending[i];
+    // Session guard: do not send another user's operation.
+    if (op.actor && currentUser && op.actor !== currentUser) {
+      await window.OfflineQueue.update(op.id, {
+        status: "requires_auth",
+        lastError: "Zmiana uzytkownika - operacja wymaga weryfikacji.",
+      });
+      continue;
+    }
+
     var payload = op.payload || {};
     var endpoint = op.endpoint || payload._endpoint || "/wyjazdy";
     var csrf = op.csrfToken || "";
@@ -298,6 +312,13 @@ async function _flushOfflineForms() {
         body: form,
         headers: { Accept: "application/json", "X-CSRFToken": csrf },
       });
+      if (res.status === 401 || res.status === 403) {
+        await window.OfflineQueue.update(op.id, {
+          status: "requires_auth",
+          lastError: "Sesja wygasla - zaloguj sie ponownie.",
+        });
+        continue;
+      }
       if (!res.ok) throw new Error("HTTP " + res.status);
       await window.OfflineQueue.remove(op.id);
     } catch (err) {

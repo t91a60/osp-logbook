@@ -140,10 +140,16 @@ class TestTwoFaDisable:
             totp_secret=pyotp.random_base32(), totp_enabled=True
         )
 
-        resp = authenticated_client.post(
-            "/konto/2fa",
-            data={"_csrf_token": CSRF, "action": "disable", "password": "correct-password"},
-        )
+        with patch("backend.routes.auth._verify_totp", return_value=True):
+            resp = authenticated_client.post(
+                "/konto/2fa",
+                data={
+                    "_csrf_token": CSRF,
+                    "action": "disable",
+                    "password": "correct-password",
+                    "totp_code": "123456",
+                },
+            )
 
         assert resp.status_code == 302
         mock_conn.commit.assert_called()

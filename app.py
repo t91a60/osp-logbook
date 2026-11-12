@@ -30,10 +30,11 @@ def get_limiter() -> Limiter:
     """
     global _limiter
     if _limiter is None:
+        storage_uri = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
         _limiter = Limiter(
             key_func=get_remote_address,
             default_limits=[],
-            storage_uri="memory://",
+            storage_uri=storage_uri,
         )
     return _limiter
 

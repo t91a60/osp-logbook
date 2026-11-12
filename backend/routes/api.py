@@ -278,14 +278,25 @@ def register_routes(app: Flask) -> None:
 
         if not vehicle_id or not liters:
             return _json_error("Pojazd i litry są wymagane.", 400)
+        try:
+            vehicle_id_int = int(vehicle_id)
+            liters_float = float(liters)
+        except (ValueError, TypeError):
+            return _json_error("Nieprawidłowe dane tankowania.", 400)
+        cost_float = None
+        if cost:
+            try:
+                cost_float = float(cost)
+            except (ValueError, TypeError):
+                return _json_error("Nieprawidłowy koszt.", 400)
 
         cmd = AddFuelCommand(
-            vehicle_id=int(vehicle_id),
+            vehicle_id=vehicle_id_int,
             date_val=normalize_iso_date(date_val) or date.today().isoformat(),
             driver=driver,
             odometer=None,
-            liters=float(liters),
-            cost=float(cost) if cost else None,
+            liters=liters_float,
+            cost=cost_float,
             notes=notes,
             added_by=session.get("username", ""),
         )
@@ -314,8 +325,13 @@ def register_routes(app: Flask) -> None:
         if not vehicle_id or not description:
             return _json_error("Pojazd i opis są wymagane.", 400)
 
+        try:
+            vehicle_id_int = int(vehicle_id)
+        except (ValueError, TypeError):
+            return _json_error("Nieprawidlowy pojazd.", 400)
+
         cmd = AddMaintenanceCommand(
-            vehicle_id=int(vehicle_id),
+            vehicle_id=vehicle_id_int,
             date_val=date.today().isoformat(),
             odometer=None,
             description=description,
@@ -344,7 +360,7 @@ def register_routes(app: Flask) -> None:
     def api_search() -> ResponseReturnValue:
         """Full-text search across trips, fuel, maintenance by notes/driver/purpose."""
         query = request.args.get("q", "").strip()
-        if len(query) < 2:
+        if len(query) < 2 or len(query) > 100:
             return jsonify([])
 
         from backend.db import get_cursor, get_db

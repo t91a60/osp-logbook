@@ -240,31 +240,40 @@
     OfflineQueue.getAll().then(function (rows) {
       if (!list) return;
       if (!rows || !rows.length) {
-        list.innerHTML = "<p>Brak oczekujących operacji.</p>";
+        list.textContent = "";
+        var empty = document.createElement("p");
+        empty.textContent = "Brak oczekujących operacji.";
+        list.appendChild(empty);
         return;
       }
-      list.innerHTML = rows
-        .map(function (op) {
-          return (
-            '<div style="border-bottom:1px solid #eee;padding:8px 0;">' +
-            "<strong>" +
-            (op.type || "operacja") +
-            "</strong> " +
-            '<span style="font-size:12px;color:#666;">' +
-            (op.status || "") +
-            "</span><br>" +
-            '<span style="font-size:12px;">' +
-            (op.lastError || "") +
-            "</span>" +
-            (op.status === "requires_auth" || op.status === "failed"
-              ? ' <button type="button" data-retry="' +
-                op.id +
-                '" class="btn btn-sm">Ponów</button>'
-              : "") +
-            "</div>"
-          );
-        })
-        .join("");
+      list.textContent = "";
+      rows.forEach(function (op) {
+        var div = document.createElement("div");
+        div.style.cssText = "border-bottom:1px solid #eee;padding:8px 0;";
+        var strong = document.createElement("strong");
+        strong.textContent = op.type || "operacja";
+        div.appendChild(strong);
+        div.appendChild(document.createTextNode(" "));
+        var status = document.createElement("span");
+        status.style.cssText = "font-size:12px;color:#666;";
+        status.textContent = op.status || "";
+        div.appendChild(status);
+        div.appendChild(document.createElement("br"));
+        var err = document.createElement("span");
+        err.style.cssText = "font-size:12px;";
+        err.textContent = op.lastError || "";
+        div.appendChild(err);
+        if (op.status === "requires_auth" || op.status === "failed") {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-sm";
+          btn.setAttribute("data-retry", op.id);
+          btn.textContent = "Ponów";
+          div.appendChild(document.createTextNode(" "));
+          div.appendChild(btn);
+        }
+        list.appendChild(div);
+      });
 
       list.querySelectorAll("[data-retry]").forEach(function (btn) {
         btn.addEventListener("click", function () {

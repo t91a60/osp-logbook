@@ -60,26 +60,7 @@ block content %}
           .then(function (data) {
             var result = document.getElementById("importResult");
             result.classList.remove("hidden");
-            if (data.success) {
-              result.innerHTML =
-                '<div class="alert alert-success" role="status">✓ ' +
-                data.message +
-                "</div>";
-            } else {
-              result.innerHTML =
-                '<div class="alert alert-warning" role="alert">✗ ' +
-                (data.message || "Błąd importu") +
-                "</div>";
-            }
-            btn.disabled = false;
-            btn.textContent = "Importuj";
-          })
-          .catch(function () {
-            showToast("Błąd połączenia", "error");
-            btn.disabled = false;
-            btn.textContent = "Importuj";
-          });
-      });
-  });
-</script>
-{% endblock %}
+            var alertDiv = document.createElement("div");
+            alertDiv.className = data.success ? "alert alert-success" : "alert alert-warning";
+            alertDiv.setAttribute("role", data.success ? "status" : "alert");
+            alertDiv.textContent = (data.success ? "OK: " : "BLAD: ") + (data.message || "Blad importu");

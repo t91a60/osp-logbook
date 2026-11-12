@@ -36,7 +36,7 @@ def _csrf_failure_response() -> Any:
 
     flash(message, "error")
     if "user_id" in session:
-        return redirect(request.referrer or url_for("dashboard"))
+        return redirect(url_for("dashboard"))
     return redirect(url_for("login"))
 
 
@@ -147,6 +147,8 @@ def register_security_headers(app: Flask) -> None:
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        if app.config.get("USE_HTTPS"):
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
         response.headers["Content-Security-Policy"] = (
             f"default-src 'self'; {script_src}; "
@@ -173,14 +175,14 @@ def register_error_handlers(app: Flask) -> None:
         if request.path.startswith("/api/"):
             return jsonify({"success": False, "message": str(error)}), 400
         flash(str(error), "error")
-        return redirect(request.referrer or url_for("dashboard")), 302
+        return redirect(url_for("dashboard")), 302
 
     @app.errorhandler(NotFoundError)
     def handle_not_found(error: Any) -> Any:
         if request.path.startswith("/api/"):
             return jsonify({"success": False, "message": str(error)}), 404
         flash(str(error), "error")
-        return redirect(request.referrer or url_for("dashboard")), 302
+        return redirect(url_for("dashboard")), 302
 
     @app.errorhandler(ForbiddenError)
     def handle_forbidden(error: Any) -> Any:

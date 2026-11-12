@@ -7,6 +7,7 @@ Bezpieczeństwo:
 - B.8: MFA/TOTP (pyotp) — krok 2 logowania + self-service /konto/2fa.
 """
 
+import logging
 import secrets
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -23,6 +24,8 @@ from backend.infrastructure.cache.redis_cache import MISSING
 from backend.services.audit_service import AuditService
 from backend.services.cache_service import cache
 
+logger = logging.getLogger(__name__)
+
 _USER_SELECT = "id, username, password, display_name, is_admin, totp_secret, totp_enabled"
 
 
@@ -32,13 +35,18 @@ def _lockout_key(username: str) -> str:
 
 def _is_locked_out(app: Flask, username: str) -> bool:
     max_attempts = app.config.get("LOGIN_MAX_FAILED_ATTEMPTS", 5)
-    value = cache.get(_lockout_key(username))
+    try:
+        value = cache.get(_lockout_key(username))
+    except Exception:
+        logger.warning("Lockout cache unavailable; failing closed for %s", username)
+        return True
     if value is MISSING:
         return False
     try:
         return int(value) >= int(max_attempts)
     except (TypeError, ValueError):
-        return False
+        logger.warning("Lockout value invalid for %s; failing closed.", username)
+        return True
 
 
 def _record_failed_login(app: Flask, username: str) -> None:
@@ -261,7 +269,14 @@ def register_routes(app: Flask) -> None:
 
             if action == "disable":
                 password = request.form.get("password", "")
+                totp_code = request.form.get("totp_code", "").strip()
                 if check_password_hash(user["password"], password):
+                    if not user.get("totp_secret") or not totp_code:
+                        flash("Podaj kod weryfikacyjny z aplikacji.", "error")
+                        return redirect(url_for("two_fa"))
+                    if not _verify_totp(user["totp_secret"], totp_code):
+                        flash("Nieprawidłowy kod weryfikacyjny.", "error")
+                        return redirect(url_for("two_fa"))
                     conn = get_db()
                     cur = get_cursor(conn)
                     try:
