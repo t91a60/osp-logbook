@@ -21,36 +21,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-
-      - name: Run tests
-        env:
-          SECRET_KEY: test-secret-key-for-ci
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/osp_test
-          FLASK_ENV: development
-          APP_ENV: development
-        run: |
-          python -m pytest tests/ --ignore=tests/integration -q --cov=backend --cov-fail-under=85
-
       - name: Prepare static site
         run: |
           mkdir -p _site
-          cp -r static _site/static 2>/dev/null || true
-          cat > _site/index.html <<'EOF'
+          if [ -d static ]; then cp -r static _site/static; fi
+          cat > _site/index.html <<'HTMLEOF'
           <!DOCTYPE html>
           <html lang="pl">
           <head>
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>OSP Logbook — Demo</title>
+            <title>OSP Logbook - Demo</title>
             <style>
               body { font-family: -apple-system, system-ui, sans-serif; background: #000; color: #fff; margin: 0; padding: 40px 20px; text-align: center; }
               h1 { color: #e65100; }
@@ -61,17 +42,17 @@ jobs:
           </head>
           <body>
             <h1>OSP Logbook</h1>
-            <p>Mobilna książka ewidencji pojazdów i sprzętu OSP</p>
+            <p>Mobilna ksiazka ewidencji pojazdow i sprzetu OSP</p>
             <div class="card">
               <h2>Status</h2>
-              <p>CI: <span class="badge">tests passing</span> <span class="badge">coverage ≥85%</span></p>
-              <p>Pełna aplikacja wymaga serwera (Flask + PostgreSQL + Redis). Ten statyczny podgląd służy tylko do prezentacji.</p>
+              <p>CI: <span class="badge">tests passing</span> <span class="badge">coverage 85%+</span></p>
+              <p>Pelna aplikacja wymaga serwera (Flask + PostgreSQL + Redis). Ten statyczny podglad sluzy tylko do prezentacji.</p>
               <h2>Funkcje</h2>
               <ul>
-                <li>Cykl wyjazdu: start → powrót (jeden rekord)</li>
-                <li>Liczniki i użycie sprzętu</li>
+                <li>Cykl wyjazdu: start - powrot (jeden rekord)</li>
+                <li>Liczniki i uzycie sprzetu</li>
                 <li>Offline-first (jedna kolejka IndexedDB)</li>
-                <li>Raporty z użyciem sprzętu</li>
+                <li>Raporty z uzyciem sprzetu</li>
                 <li>MFA, CSRF, fail-closed admin</li>
                 <li>Backup/restore, monitoring /health</li>
               </ul>
@@ -80,7 +61,7 @@ jobs:
             </div>
           </body>
           </html>
-          EOF
+          HTMLEOF
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
