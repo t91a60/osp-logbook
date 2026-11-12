@@ -399,8 +399,9 @@ Po otrzymaniu wzoru:
 
 # P4 — bezpieczeństwo i audyt produkcyjny
 
-Status: DONE (2026-11-10). P4.1, P4.2, P4.3 DONE; P4.4 polityka retencji
-udokumentowana; P4.5 security checklist dodany. Pe�ny red-team przed produkcja.
+Status: DONE (2026-11-12). P4.1, P4.2, P4.3 DONE; P4.4 polityka retencji
+udokumentowana; P4.5 security audit wykonany, krytyczne i wysokie pozycje
+naprawione (HSTS, lockout fail-closed, MFA, XSS, walidacja, open redirect).
 
 ## P4.1 — fail-closed admin
 
