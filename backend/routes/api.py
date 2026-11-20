@@ -13,6 +13,8 @@ from backend.application import (
     AddFuelUseCase,
     AddMaintenanceCommand,
     AddMaintenanceUseCase,
+    AddTripCommand,
+    AddTripUseCase,
     FinishTripCommand,
     FinishTripUseCase,
     StartTripCommand,
@@ -23,6 +25,7 @@ from backend.domain.exceptions import DomainError
 from backend.helpers import (
     login_required,
     normalize_iso_date,
+    parse_trip_equipment_form,
 )
 from backend.services.cache_service import get_or_set
 
@@ -93,6 +96,43 @@ def register_routes(app: Flask) -> None:
         else:
             purpose = purpose_sel or f.get("purpose", "")
 
+        odo_end = f.get("odo_end") or None
+        time_end = f.get("time_end") or None
+
+        # A fully completed form creates a COMPLETED trip in one record.
+        # A quick form with only the start fields creates an ACTIVE trip.
+        if odo_end or time_end:
+            try:
+                equipment_used = parse_trip_equipment_form(request.form)
+            except ValueError as exc:
+                return _json_error(str(exc), 400)
+            cmd = AddTripCommand(
+                vehicle_id=f.get("vehicle_id", ""),
+                date_val=f.get("date", ""),
+                driver=f.get("driver", "").strip(),
+                odo_start=f.get("odo_start") or None,
+                odo_end=odo_end,
+                purpose=purpose,
+                notes=f.get("notes", "").strip(),
+                added_by=session["username"],
+                time_start=f.get("time_start") or None,
+                time_end=time_end,
+                equipment_used=equipment_used or None,
+                client_mutation_id=(
+                    f.get("client_mutation_id") or f.get("_client_mutation_id")
+                ),
+            )
+            try:
+                trip_id = AddTripUseCase.execute(cmd)
+            except DomainError:
+                raise
+            except Exception:
+                current_app.logger.exception("Completed trip API error")
+                return _json_error("Nie udało się zapisać wyjazdu. Spróbuj ponownie.", 500)
+            return jsonify(
+                {"success": True, "message": "✓ Wyjazd zapisany", "trip_id": trip_id}
+            )
+
         # Quick Trip is only a faster UI for StartTripUseCase. It always
         # creates one ACTIVE trip with a mandatory start odometer.
         cmd = StartTripCommand(
@@ -123,12 +163,17 @@ def register_routes(app: Flask) -> None:
     @limiter.limit("30 per minute")
     def api_finish_trip(trip_id: int) -> ResponseReturnValue:
         f = request.form
+        try:
+            equipment_used = parse_trip_equipment_form(request.form)
+        except ValueError as exc:
+            return _json_error(str(exc), 400)
         cmd = FinishTripCommand(
             trip_id=str(trip_id),
             odo_end=f.get("odo_end") or None,
             time_end=f.get("time_end") or None,
             added_by=session["username"],
             client_mutation_id=f.get("client_mutation_id") or f.get("_client_mutation_id"),
+            equipment_used=equipment_used or None,
         )
         try:
             result = FinishTripUseCase.execute(cmd)

@@ -16,6 +16,7 @@ from typing import Any
 import pyotp
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask.typing import ResponseReturnValue
+from pyotp.totp import TOTP
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.db import get_cursor, get_db
@@ -63,7 +64,7 @@ def _verify_totp(secret: str | None, code: str | None) -> bool:
         return False
 
     try:
-        return bool(pyotp.TOTP(secret).verify(code.strip(), valid_window=1))
+        return bool(TOTP(secret).verify(code.strip(), valid_window=1))
     except Exception:
         return False
 
@@ -315,7 +316,7 @@ def register_routes(app: Flask) -> None:
 
         assert totp_secret is not None  # wygenerowany powyżej w GET albo pobrany z DB
         issuer = app.config.get("TOTP_ISSUER", "OSP Logbook")
-        otp_uri = pyotp.TOTP(totp_secret).provisioning_uri(
+        otp_uri = TOTP(totp_secret).provisioning_uri(
             name=user["username"], issuer_name=issuer
         )
         return render_template(

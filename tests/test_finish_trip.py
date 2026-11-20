@@ -35,14 +35,13 @@ def use_case(trip_repo):
 
 
 def make_command(**overrides):
-    values = {
-        "trip_id": "42",
-        "odo_end": "1010",
-        "time_end": "09:15",
-        "added_by": "jan",
-    }
-    values.update(overrides)
-    return FinishTripCommand(**values)
+    return FinishTripCommand(
+        trip_id=str(overrides.get("trip_id", "42")),
+        odo_end=str(overrides["odo_end"]) if "odo_end" in overrides else "1010",
+        time_end=str(overrides["time_end"]) if "time_end" in overrides else "09:15",
+        added_by=str(overrides["added_by"]) if "added_by" in overrides else "jan",
+        equipment_used=overrides.get("equipment_used"),
+    )
 
 
 class TestFinishTripSuccess:

@@ -38,6 +38,54 @@ class TestValidationHelpers:
 
 
 class TestApiTripEndpoint:
+    @patch("backend.routes.api.AddTripUseCase.execute")
+    def test_completed_trip_form_uses_completed_use_case(
+        self,
+        mock_execute,
+        authenticated_client,
+    ):
+        mock_execute.return_value = 43
+        with authenticated_client.session_transaction() as sess:
+            csrf = sess["_csrf_token"]
+
+        response = authenticated_client.post(
+            "/api/trips",
+            data={
+                "_csrf_token": csrf,
+                "vehicle_id": "1",
+                "date": "2024-01-01",
+                "time_start": "08:00",
+                "time_end": "09:15",
+                "driver": "Jan Kowalski",
+                "odo_start": "1000",
+                "odo_end": "1010",
+                "purpose_select": "Ćwiczenia",
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.get_json()["trip_id"] == 43
+        mock_execute.assert_called_once()
+
+    @patch("backend.routes.api.FinishTripUseCase.execute")
+    def test_finish_trip_success(self, mock_execute, authenticated_client):
+        mock_execute.return_value = 42
+        with authenticated_client.session_transaction() as sess:
+            csrf = sess["_csrf_token"]
+
+        response = authenticated_client.post(
+            "/api/trips/42/finish",
+            data={
+                "_csrf_token": csrf,
+                "odo_end": "1010",
+                "time_end": "09:15",
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.get_json()["success"] is True
+        mock_execute.assert_called_once()
+
     @patch("backend.routes.api.StartTripUseCase.execute")
     def test_add_trip_missing_vehicle_returns_400(self, mock_execute, authenticated_client):
         from backend.domain.exceptions import ValidationError
@@ -61,8 +109,9 @@ class TestApiTripEndpoint:
         assert response.status_code == 400
         assert response.get_json()["success"] is False
 
-    @patch("backend.routes.api.StartTripUseCase.execute")
+    @patch("backend.routes.api.AddTripUseCase.execute")
     def test_add_trip_success(self, mock_execute, authenticated_client):
+        mock_execute.return_value = 43
 
         with authenticated_client.session_transaction() as sess:
             csrf = sess["_csrf_token"]

@@ -67,6 +67,7 @@ class AddTripCommand:
         time_start:      Optional HH:MM string.
         time_end:        Optional HH:MM string.
         equipment_used:  List of equipment dicts from the form parser.
+            client_mutation_id: Optional offline mutation UUID.
     """
 
     vehicle_id: str
@@ -80,6 +81,7 @@ class AddTripCommand:
     time_start: str | None = None
     time_end: str | None = None
     equipment_used: list[dict] | None = None
+    client_mutation_id: str | None = None
 
 
 class AddTripUseCase:
@@ -108,6 +110,16 @@ class AddTripUseCase:
         Raises:
             ValidationError: if any field fails validation.
         """
+        mutation_id = (cmd.client_mutation_id or "").strip() or None
+        if mutation_id:
+            try:
+                uuid.UUID(mutation_id)
+            except ValueError:
+                raise ValidationError("Nieprawidłowy identyfikator operacji.") from None
+            existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
+            if existing:
+                return int(existing["id"])
+
         # ── 1. Validate fields ──────────────────────────────────────────
         try:
             trip_date = validate_iso_date(cmd.date_val, "Data", max_future_days=1)
@@ -133,19 +145,27 @@ class AddTripUseCase:
             raise ValidationError("Nieprawidłowy pojazd.")
 
         # ── 3. Persist ──────────────────────────────────────────────────
-        trip_id = self._trip_repo.add(
-            vehicle_id=vehicle["id"],
-            date_val=trip_date,
-            driver=driver,
-            odo_start=odo_start,
-            odo_end=odo_end,
-            purpose=purpose,
-            notes=cmd.notes,
-            added_by=cmd.added_by,
-            time_start=cmd.time_start or None,
-            time_end=cmd.time_end or None,
-            equipment_used=cmd.equipment_used or None,
-        )
+        try:
+            trip_id = self._trip_repo.add(
+                vehicle_id=vehicle["id"],
+                date_val=trip_date,
+                driver=driver,
+                odo_start=odo_start,
+                odo_end=odo_end,
+                purpose=purpose,
+                notes=cmd.notes,
+                added_by=cmd.added_by,
+                time_start=cmd.time_start or None,
+                time_end=cmd.time_end or None,
+                equipment_used=cmd.equipment_used or None,
+                client_mutation_id=mutation_id,
+            )
+        except IntegrityError:
+            if mutation_id:
+                existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
+                if existing:
+                    return int(existing["id"])
+            raise
 
         # ── 4. Side effects (best-effort, non-fatal) ────────────────────
         AuditService.log(
@@ -327,6 +347,7 @@ class FinishTripCommand:
     time_end: str | None
     added_by: str
     client_mutation_id: str | None = None
+    equipment_used: list[dict] | None = None
 
 
 class FinishTripUseCase:
@@ -401,7 +422,15 @@ class FinishTripUseCase:
                 f"Km koniec ({odo_end}) jest mniejszy niż km start ({odo_start})."
             )
 
-        row = self._trip_repo.finish(trip_id, odo_end, time_end)
+        if cmd.equipment_used:
+            row = self._trip_repo.finish(
+                trip_id,
+                odo_end,
+                time_end,
+                equipment_used=cmd.equipment_used,
+            )
+        else:
+            row = self._trip_repo.finish(trip_id, odo_end, time_end)
         if row is None:
             return self._handle_race(trip_id, odo_end, time_end)
 

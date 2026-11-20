@@ -293,6 +293,8 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
         trip_id: int | str,
         odo_end: int | str | None,
         time_end: str | None,
+        *,
+        equipment_used: list[dict] | None = None,
     ) -> dict | None:
         resolved_trip_id = _to_int(trip_id)
         if resolved_trip_id is None:
@@ -322,6 +324,28 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                 ),
             )
             row = cur.fetchone()
+            if row and equipment_used:
+                eq_rows = self._build_equipment_rows(
+                    cur,
+                    resolved_trip_id,
+                    row["vehicle_id"],
+                    equipment_used,
+                )
+                if eq_rows:
+                    cur.executemany(
+                        """
+                        INSERT INTO trip_equipment
+                            (trip_id, equipment_id, quantity_used, minutes_used,
+                             equipment_name, equipment_category, equipment_unit,
+                             equipment_track_runtime)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (trip_id, equipment_id) DO UPDATE SET
+                            quantity_used = EXCLUDED.quantity_used,
+                            minutes_used = EXCLUDED.minutes_used,
+                            deleted_at = NULL
+                        """,
+                        eq_rows,
+                    )
             conn.commit()
             if row:
                 try:

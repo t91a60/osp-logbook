@@ -123,3 +123,30 @@ class TestAddTripUseCaseSideEffects:
         with patch("backend.application.trips.AuditService"):
             uc.execute_instance(_valid_cmd(vehicle_id="5"))
         mock_trip_repo.add.assert_called_once()
+
+    def test_existing_mutation_id_returns_existing_trip(
+        self,
+        mock_trip_repo,
+        mock_vehicle_repo,
+    ):
+        mock_trip_repo.get_by_client_mutation_id.return_value = {"id": 77}
+        uc = AddTripUseCase(trip_repo=mock_trip_repo, vehicle_repo=mock_vehicle_repo)
+
+        result = uc.execute_instance(
+            _valid_cmd(client_mutation_id="123e4567-e89b-12d3-a456-426614174000")
+        )
+
+        assert result == 77
+        mock_trip_repo.add.assert_not_called()
+
+    def test_invalid_mutation_id_is_rejected(
+        self,
+        mock_trip_repo,
+        mock_vehicle_repo,
+    ):
+        uc = AddTripUseCase(trip_repo=mock_trip_repo, vehicle_repo=mock_vehicle_repo)
+
+        with pytest.raises(ValidationError, match="identyfikator"):
+            uc.execute_instance(_valid_cmd(client_mutation_id="not-a-uuid"))
+
+        mock_trip_repo.add.assert_not_called()

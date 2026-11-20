@@ -115,6 +115,8 @@ class TripRepositoryProtocol(Protocol):
         trip_id: int | str,
         odo_end: int | str | None,
         time_end: str | None,
+        *,
+        equipment_used: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any] | None: ...
 
     def delete(

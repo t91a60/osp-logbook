@@ -32,6 +32,11 @@ fi
 
 echo "Weryfikacja integralnosci backupu..."
 gzip -t "$BACKUP_FILE"
+CHECKSUM_FILE="${BACKUP_FILE}.sha256"
+if [ -f "$CHECKSUM_FILE" ]; then
+    echo "Weryfikacja sumy SHA-256..."
+    (cd "$(dirname "$BACKUP_FILE")" && sha256sum -c "$(basename "$CHECKSUM_FILE")")
+fi
 
 TMP_SQL="$(mktemp)"
 trap 'rm -f "$TMP_SQL"' EXIT

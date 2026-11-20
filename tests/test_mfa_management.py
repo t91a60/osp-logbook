@@ -89,7 +89,7 @@ class TestTwoFaEnable:
             data={
                 "_csrf_token": CSRF,
                 "action": "enable",
-                "twofa_code": pyotp.TOTP(secret).now(),
+                "twofa_code": pyotp.totp.TOTP(secret).now(),
             },
         )
 

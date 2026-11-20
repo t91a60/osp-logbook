@@ -301,7 +301,7 @@ class TestMfaLogin:
         user = _auth_user(username=username, totp_secret=secret, totp_enabled=True)
 
         _, fresh_csrf = self._setup_login(client, user)
-        code = pyotp.TOTP(secret).now()
+        code = pyotp.totp.TOTP(secret).now()
 
         # Krok 2 — poprawny kod.
         with (

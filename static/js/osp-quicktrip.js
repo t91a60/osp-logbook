@@ -351,6 +351,7 @@
     if (!response.ok || data.success === false) {
       var err = new Error(data.message || "Nie udało się zapisać wyjazdu.");
       err.status = response.status;
+      throw err;
     }
 
     return data;
@@ -403,6 +404,12 @@
           lastError: message,
         });
       }
+    }
+    if (
+      window.ActiveTrip &&
+      typeof window.ActiveTrip.syncFromServer === "function"
+    ) {
+      window.ActiveTrip.syncFromServer();
     }
     window.OfflineQueue.notify();
   }

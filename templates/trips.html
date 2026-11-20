@@ -520,6 +520,15 @@
       if (!pc || !pc.value.trim()) { showToast('Opisz cel wyjazdu.', 'error'); return false; }
     }
     if (!validateEquipmentUsage()) { return false; }
+    if (window.ActiveTrip && typeof window.ActiveTrip.isCompleteMode === 'function'
+        && window.ActiveTrip.isCompleteMode()) {
+      if (typeof submitTripCompletion === 'function') {
+        submitTripCompletion('tripForm');
+        return false;
+      }
+      showToast('Nie można zakończyć wyjazdu w tej wersji strony.', 'error');
+      return false;
+    }
     return submitForm('tripForm', '{{ url_for("api_add_trip") }}', function() {
       if (window.ActiveTrip && typeof window.ActiveTrip.clear === 'function') {
         window.ActiveTrip.clear();
