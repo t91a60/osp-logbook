@@ -101,7 +101,9 @@ def register_routes(app: Flask) -> None:
 
         # A fully completed form creates a COMPLETED trip in one record.
         # A quick form with only the start fields creates an ACTIVE trip.
-        if odo_end or time_end:
+        if f.get("trip_mode") == "completed" or odo_end or time_end:
+            if not f.get("odo_start") or not odo_end:
+                return _json_error("Podaj licznik początkowy i końcowy wyjazdu.", 400)
             try:
                 equipment_used = parse_trip_equipment_form(request.form)
             except ValueError as exc:
@@ -174,6 +176,7 @@ def register_routes(app: Flask) -> None:
             added_by=session["username"],
             client_mutation_id=f.get("client_mutation_id") or f.get("_client_mutation_id"),
             equipment_used=equipment_used or None,
+            notes=f.get("notes"),
         )
         try:
             result = FinishTripUseCase.execute(cmd)

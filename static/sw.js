@@ -1,119 +1,42 @@
 const CACHE_NAME = "__SW_CACHE_NAME__";
-const PRECACHE_URLS = [
-  "/static/main.css",
-  "/static/mobile.css",
-  "/static/login.css",
-  "/static/report.css",
-  "/static/print_vehicle_log.css",
-  "/static/app.js",
-  "/static/manifest.json",
-  "/static/offline.html",
-  "/static/icons/flame.svg",
-  "/static/icons/apple-touch-icon.png",
-  "/static/icons/icon-192.png",
+const ASSETS = [
+  "/static/offline.html", "/static/main.css", "/static/mobile.css",
+  "/static/login.css", "/static/report.css", "/static/print_vehicle_log.css",
+  "/static/app.js", "/static/js/osp-offline.js", "/static/js/osp-quicktrip.js",
+  "/static/manifest.json", "/static/icons/flame.svg",
+  "/static/icons/apple-touch-icon.png", "/static/icons/icon-192.png",
   "/static/icons/icon-512.png",
 ];
+const REVISION = CACHE_NAME.slice("osp-logbook-".length);
 
 self.addEventListener("install", (event) => {
-  // Pre-cache the app shell (CSS/JS/manifest)
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)),
-  );
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(ASSETS.flatMap((path) => [path, `${path}?v=${REVISION}`])
+      .map((url) => new Request(url, { cache: "reload" })));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
-  // Clean up old caches
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)),
-        ),
-      )
-      .then(() => clients.claim()),
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((key) => key.startsWith("osp-logbook-") && key !== CACHE_NAME)
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
-
-function isNavigationRequest(request) {
-  return (
-    request.mode === "navigate" ||
-    request.destination === "" ||
-    request.headers.get("accept")?.includes("text/html")
-  );
-}
-
-function offlineAssetFallback(url) {
-  const pathname = new URL(url).pathname;
-  if (pathname.endsWith(".css")) {
-    return new Response("", { headers: { "Content-Type": "text/css" } });
-  }
-  if (pathname.endsWith(".js")) {
-    return new Response("", {
-      headers: { "Content-Type": "application/javascript" },
-    });
-  }
-  if (pathname.endsWith(".json")) {
-    return new Response("{}", {
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-  return Response.error();
-}
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  const pathname = new URL(req.url).pathname;
-
-  // Static assets: cache-first strategy
-  if (
-    pathname.startsWith("/static/") &&
-    (pathname.endsWith(".css") ||
-      pathname.endsWith(".js") ||
-      pathname.endsWith(".json") ||
-      pathname.endsWith(".png") ||
-      pathname.endsWith(".svg"))
-  ) {
-    event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        return caches.match(pathname).then((plain) => {
-          if (plain) return plain;
-          return fetch(req).then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-            }
-            return res;
-          });
-        }).catch(() => offlineAssetFallback(req.url));
-      }),
-    );
-    return;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== self.location.origin) return;
+  if (req.mode === "navigate") {
+    event.respondWith(fetch(req).catch(async () =>
+      (await (await caches.open(CACHE_NAME)).match("/static/offline.html")) || Response.error()));
+  } else if (ASSETS.includes(url.pathname) && (!url.search || url.search === `?v=${REVISION}`)) {
+    event.respondWith((async () =>
+      (await (await caches.open(CACHE_NAME)).match(req)) || fetch(req))());
   }
-
-  // HTML/navigation: network-first with cache fallback
-  if (isNavigationRequest(req)) {
-    event.respondWith(
-      fetch(req)
-        .then((networkResp) => {
-          // Optionally cache navigations
-          if (networkResp && networkResp.ok) {
-            const copy = networkResp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return networkResp;
-        })
-        .catch(() =>
-          caches
-            .match(req)
-            .then((cached) => cached || caches.match("/static/offline.html")),
-        ),
-    );
-    return;
-  }
-
-  // Default: just try network then fallback to cache
-  event.respondWith(fetch(req).catch(() => caches.match(req)));
+  // API calls and mutations never reach Cache Storage.
 });

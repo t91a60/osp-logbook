@@ -6,10 +6,6 @@ class Config:
     SECRET_KEY: str | None = os.environ.get("SECRET_KEY")
     DATABASE_URL: str | None = os.environ.get("DATABASE_URL")
 
-    # Production must have a strong secret key.
-    if os.environ.get("APP_ENV", "").lower() == "production" and not SECRET_KEY:
-        raise RuntimeError("SECRET_KEY is required in production.")
-
     DEBUG: bool = False
     USE_HTTPS: bool = os.environ.get("OSP_USE_HTTPS", "0") == "1"
     SESSION_COOKIE_NAME: str = os.environ.get("SESSION_COOKIE_NAME", "osp_logbook_session")
@@ -54,9 +50,11 @@ class ProductionConfig(Config):
     }
 
 
+def production_mode() -> bool:
+    # Either supported launch flag makes startup fail closed.
+    return any(os.environ.get(key, "").strip().lower() == "production"
+               for key in ("APP_ENV", "FLASK_ENV"))
+
+
 def get_config() -> type[Config]:
-    match os.environ.get("FLASK_ENV", "development"):
-        case "production":
-            return ProductionConfig
-        case _:
-            return DevelopmentConfig
+    return ProductionConfig if production_mode() else DevelopmentConfig

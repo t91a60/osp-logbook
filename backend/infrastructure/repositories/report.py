@@ -6,13 +6,11 @@ from typing import Any
 from backend.db import get_cursor, get_db
 from backend.infrastructure.repositories.base import BaseRepository
 from backend.infrastructure.repositories.protocols import ReportRepositoryProtocol
-from backend.services.cache_service import cached
 
 
 class ReportRepository(BaseRepository, ReportRepositoryProtocol):
     """Repository odpowiedzialny za zapytania do raportów okresowych."""
 
-    @cached(ttl=300, tags=["report", "report:{vid}"])
     def get_trip_entries(
         self,
         first_day: str,
@@ -21,7 +19,9 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
         cur: Any | None = None,
     ) -> list[dict[str, Any]]:
         def _execute(cursor: Any) -> list[dict[str, Any]]:
-            trip_where_parts = ["t.deleted_at IS NULL", "t.date BETWEEN %s AND %s"]
+            trip_where_parts = [
+                "t.deleted_at IS NULL", "t.status = 'COMPLETED'", "t.date BETWEEN %s AND %s",
+            ]
             trip_params = [first_day, last_day]
             if vid:
                 trip_where_parts.append("t.vehicle_id = %s")
@@ -48,7 +48,6 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    @cached(ttl=300, tags=["report", "report:{vid}"])
     def get_total_km(
         self,
         first_day: str,
@@ -57,7 +56,9 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
         cur: Any | None = None,
     ) -> int:
         def _execute(cursor: Any) -> int:
-            total_km_where_parts = ["deleted_at IS NULL", "date BETWEEN %s AND %s"]
+            total_km_where_parts = [
+                "deleted_at IS NULL", "status = 'COMPLETED'", "date BETWEEN %s AND %s",
+            ]
             total_km_params = [first_day, last_day]
             if vid:
                 total_km_where_parts.append("vehicle_id = %s")
@@ -82,7 +83,6 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    @cached(ttl=300, tags=["report", "report:{vid}"])
     def get_trip_summary(
         self,
         first_day: str,
@@ -94,6 +94,7 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
             join_conditions = [
                 "t.vehicle_id = v.id",
                 "t.deleted_at IS NULL",
+                "t.status = 'COMPLETED'",
                 "t.date BETWEEN %s AND %s",
             ]
             trip_params = [first_day, last_day]
@@ -122,7 +123,6 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    @cached(ttl=300, tags=["report", "report:{vid}"])
     def get_fuel_summary(
         self,
         first_day: str,
@@ -155,7 +155,6 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    @cached(ttl=300, tags=["report", "report:{vid}"])
     def get_maintenance_summary(
         self,
         first_day: str,
@@ -186,7 +185,6 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
 
         return self._run_with_cursor(cur, _execute)
 
-    @cached(ttl=300, tags=["report", "report:{vid}"])
     def get_equipment_usage(
         self,
         first_day: str,
@@ -197,6 +195,7 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
         def _execute(cursor: Any) -> list[dict[str, Any]]:
             where_parts = [
                 "t.deleted_at IS NULL",
+                "t.status = 'COMPLETED'",
                 "t.date BETWEEN %s AND %s",
                 "te.deleted_at IS NULL",
             ]
@@ -241,6 +240,7 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
                 FROM trips
                 WHERE vehicle_id = %s
                   AND deleted_at IS NULL
+                  AND status = 'COMPLETED'
                   AND date BETWEEN %s AND %s
                 ORDER BY date, created_at
                 """,
@@ -254,6 +254,7 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
                 FROM trips
                 WHERE vehicle_id = %s
                   AND deleted_at IS NULL
+                  AND status = 'COMPLETED'
                   AND date < %s
                 """,
                 (vehicle_id, first_day),

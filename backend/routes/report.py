@@ -105,7 +105,6 @@ def register_routes(app: Flask) -> None:
             period_total = carry_over + total_km
         finally:
             cur.close()
-            cur.close()
 
         return render_template(
             "print_vehicle_log.html",

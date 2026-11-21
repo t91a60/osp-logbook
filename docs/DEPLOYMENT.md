@@ -1,47 +1,63 @@
-# Wdrożenie i odtwarzanie (P5)
+# Wdrożenie pilotażowe OSP Logbook
 
-## Wymagania
+Najpierw przygotuj staging z fikcyjnymi danymi. Każda jednostka powinna mieć
+osobną instancję, bazę i konto PostgreSQL, Redis, domenę i sekrety. Aplikacja nie
+zapewnia izolacji wielu OSP w jednej instancji.
 
-- PostgreSQL 17+ (TLS wymagane w produkcji).
-- Redis 7 (opcjonalnie, cache).
-- Python 3.12, Gunicorn.
-- HTTPS przed publicznym wystawieniem.
+## Konfiguracja i uruchomienie
 
-## Backup
+1. Przygotuj PostgreSQL 17, Redis 7 i rejestrację błędów. Nie udostępniaj portów
+   bazy, Redis ani Gunicorna w internecie. Skonfiguruj chroniony plik zmiennych
+   środowiskowych na podstawie `.env.example`, poza repozytorium.
+2. Ustaw `FLASK_ENV=production`, `SECRET_KEY` (losowy, min. 32 znaki),
+   `DATABASE_URL` z TLS (najlepiej `sslmode=verify-full` z zaufanym CA),
+   `RATELIMIT_STORAGE_URI` oraz `REDIS_URL` prywatnej usługi Redis. Dla pustej
+   bazy ustaw też losowe `BOOTSTRAP_ADMIN_PASSWORD` (min. 16 znaków) i opcjonalnie
+   `BOOTSTRAP_ADMIN_USERNAME`.
+3. Skonfiguruj HTTPS. Przykład w `etc/nginx/` słucha na HTTP: nie publikuj
+   go bez TLS. Dodaj certyfikat i przekierowanie HTTP na HTTPS albo ustaw zaufany
+   terminator TLS i odpowiednio dopasuj przekazywane nagłówki. `OSP_TRUST_PROXY=1`
+   ustaw tylko gdy aplikacja jest osiągalna wyłącznie przez zaufany ostatni proxy,
+   nadpisujący `X-Forwarded-For` i `X-Forwarded-Proto` wiarygodnymi wartościami.
+4. Zbuduj obraz: `docker build -t osp-logbook:pilot .`. Uruchom go z ustawieniami
+   z punktu 2 we właściwej prywatnej sieci. Alternatywa:
+   `gunicorn --config gunicorn.conf.py app:app`. `etc/systemd/` zawiera szablon
+   z gniazdem Unix do dopasowania do hosta. `render.yaml` nie jest zweryfikowaną
+   instrukcją hostingu produkcyjnego.
+5. Aplikacja wykonuje `alembic upgrade head` podczas startu. Przed aktualizacją
+   zrób kopię, zweryfikuj odtwarzanie i przećwicz aktualizację na odtworzonej
+   kopii testowej. Nie uruchamiaj różnych wersji aplikacji przy jednej bazie
+   równocześnie. Sprawdź `/health` po HTTPS, a osobno próbne logowanie, Redis
+   i raport. `/health` sprawdza bazę, nie zastępuje tych prób.
+6. Sprawdź logowanie administratora, włącz MFA i usuń `BOOTSTRAP_ADMIN_PASSWORD`
+   z konfiguracji po utworzeniu konta. Potwierdź ponowny start bez tego hasła.
+   Każda osoba powinna mieć własne konto.
+
+## Kopia, odtworzenie i powrót po awarii
+
+Ustaw chroniony `OSP_BACKUP_DIR` i zapewnij `DATABASE_URL` dla zadania kopii.
+Wymagane są Bash, `pg_dump`, `psql`, `gzip` i `sha256sum`; użyj klienta
+PostgreSQL zgodnego z wersją serwera. Polecenia na hoście administracyjnym:
 
 ```bash
-DATABASE_URL=... OSP_BACKUP_RETENTION_DAYS=30 /opt/osp-logbook/scripts/osp-backup.sh
+bash scripts/osp-backup.sh
+# OSP_RESTORE_DATABASE_URL wskazuje osobną, pustą bazę testową:
+bash scripts/osp-restore.sh /sciezka/do/db-YYYYMMDD-HHMMSS-identyfikator.sql.gz
 ```
 
-Cron (codziennie 02:00):
+Zaplanuj automatyczne kopie, alerty i wysyłkę szyfrowanych kopii poza host.
+Przechowuj `.sha256` razem z archiwum. Suma wykrywa uszkodzenia, ale nie
+uwierzytelnia pliku ani go nie szyfruje. Odtwarzaj tylko z zaufanego źródła.
+Nie przekazuj DSN z hasłem w argumentach poleceń wpisywanych do historii powłoki.
 
-```
-0 2 * * * /opt/osp-logbook/scripts/osp-backup.sh >> /var/log/osp-backup.log 2>&1
-```
+Po odtworzeniu uruchom izolowaną aplikację i sprawdź logowanie, liczbę rekordów,
+tabelę migracji i próbkę raportów. Zmierz czas odtworzenia. Nie cofaj samego
+obrazu po migracji bez sprawdzenia zgodności schematu. Jeśli potrzebujesz starszej
+kopii, odtwórz ją do osobnej bazy i uzgodnij, jak uzupełnić nowsze wpisy.
 
-## Restore (test na osobnej bazie)
+## Pierwsza jednostka
 
-```bash
-/opt/osp-logbook/scripts/osp-restore.sh /mnt/backup/osp-logbook/db-20260101.sql.gz postgresql://user:pass@localhost/osp_restore
-```
-
-Weryfikacja: `/health` zwraca `OK`, `alembic_version` = aktualny head,
-`SELECT COUNT(*) FROM trips`.
-
-## Migracje
-
-Startup uruchamia `alembic upgrade head`. Przed wdrożeniem produkcyjnym:
-
-1. Wykonaj backup.
-2. Przetestuj migrację na staging/kopii bazy.
-3. Wdróż z rollback planem (przywróć backup).
-
-## Staging
-
-Osobna instancja + osobna baza. Nie używaj danych produkcyjnych w staging bez anonimizacji.
-
-## Monitoring
-
-- `/health` → 200 OK / 500 DB ERROR.
-- `scripts/osp-health.sh` — status usług, dysk, pamięć.
-- Logi aplikacji bez sekretów (hasła, TOTP, sesje).
+Przejdź [listę odbiorową pilotażu](AUDYT_PILOTAZOWY.md). Przez ustalony okres
+prowadź obie ewidencje i uzgadniaj rozbieżności. Po utracie telefonu, usunięciu
+pamięci przeglądarki lub braku potwierdzenia synchronizacji użyj ewidencji
+awaryjnej i sprawdź, czy rekord jest już na serwerze, zanim wprowadzisz go ponownie.

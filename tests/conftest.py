@@ -17,7 +17,14 @@ os.environ.setdefault("FLASK_ENV", "development")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-testing")
 os.environ.setdefault("DATABASE_URL", "postgresql://localhost/osp_test")
 
-from app import create_app
+with (
+    patch.dict(os.environ, {"APP_ENV": "testing", "BOOTSTRAP_ADMIN_PASSWORD": ""}),
+    patch("backend.db.apply_pending_migrations"),
+    patch("backend.db.init_db"),
+    patch("backend.db.log_schema_version"),
+):
+    from app import create_app
+
 from backend.config import DevelopmentConfig
 
 

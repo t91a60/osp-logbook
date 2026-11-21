@@ -5,20 +5,23 @@ from uuid import uuid4
 import psycopg2
 import pytest
 from alembic.config import Config
+from psycopg2.extras import RealDictCursor
 from sqlalchemy.exc import IntegrityError
+from werkzeug.datastructures import MultiDict
 from werkzeug.security import check_password_hash
 
 from alembic import command
 from app import create_app
 from backend import db
 from backend.config import DevelopmentConfig
+from backend.infrastructure.repositories.report import ReportRepository
 
 pytestmark = pytest.mark.integration
 ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
-def isolated_database(pg_dsn, monkeypatch):
+def isolated_database(pg_dsn, redis_url, monkeypatch):
     name = "startup_" + uuid4().hex
     with closing(psycopg2.connect(pg_dsn)) as admin:
         admin.autocommit = True
@@ -32,7 +35,7 @@ def isolated_database(pg_dsn, monkeypatch):
     monkeypatch.setenv("BOOTSTRAP_ADMIN_PASSWORD", "test-startup-password")
     monkeypatch.setenv("BOOTSTRAP_ADMIN_USERNAME", "admin")
     monkeypatch.setenv("BOOTSTRAP_ADMIN_FORCE_RESET", "0")
-    monkeypatch.delenv("RATELIMIT_STORAGE_URI", raising=False)
+    monkeypatch.setenv("RATELIMIT_STORAGE_URI", redis_url)
     monkeypatch.setattr(db, "_db_pool", None)
     try:
         yield dsn
@@ -45,7 +48,7 @@ def isolated_database(pg_dsn, monkeypatch):
 def start_application(dsn):
     class StartupConfig(DevelopmentConfig):
         DATABASE_URL = dsn
-        SECRET_KEY = "test-database-startup"
+        SECRET_KEY = "test-database-startup-synthetic-only-2026"
         TESTING = False
         RATELIMIT_ENABLED = False
 
@@ -100,7 +103,7 @@ def apply_snapshot(dsn, *, previous=False):
 
 
 def assert_current_revision(dsn):
-    assert rows(dsn, "SELECT version_num FROM alembic_version") == [("20261010_0010",)]
+    assert rows(dsn, "SELECT version_num FROM alembic_version") == [("20261121_0011",)]
 
 
 def test_empty_database_initializes_through_application_and_restarts(isolated_database, pg_dsn):
@@ -236,3 +239,65 @@ def test_missing_bootstrap_password_aborts_startup(isolated_database, monkeypatc
     monkeypatch.delenv("BOOTSTRAP_ADMIN_PASSWORD")
     with pytest.raises(RuntimeError, match="initialize database"):
         start_application(isolated_database)
+
+
+def test_http_trip_replays_are_bound_to_actor_and_preserve_equipment(isolated_database):
+    dsn = isolated_database
+    app = start_application(dsn)
+    with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("INSERT INTO vehicles (name) VALUES ('Pilot vehicle') RETURNING id")
+        vehicle_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO equipment (vehicle_id, name, track_runtime) "
+            "VALUES (%s, 'Pump', TRUE) RETURNING id", (vehicle_id,),
+        )
+        equipment_id = cur.fetchone()[0]
+
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session.update(user_id=1, username="admin", _csrf_token="test-token")
+    auth = client.get("/api/session").get_json()
+    headers = {"X-OSP-Actor": auth["user_id"], "X-CSRFToken": auth["csrf_token"]}
+    start = {
+        "vehicle_id": str(vehicle_id), "date": "2026-05-01", "driver": "Test",
+        "purpose": "Training", "odo_start": "100", "time_start": "10:00",
+        "client_mutation_id": str(uuid4()),
+    }
+    incomplete = {**start, "trip_mode": "completed"}
+    assert client.post("/api/trips", data=incomplete, headers=headers).status_code == 400
+    saved = client.post("/api/trips", data=start, headers=headers)
+    assert saved.status_code == 200, saved.get_json()
+    trip_id = saved.get_json()["trip_id"]
+    report = ReportRepository()
+    report_range = ("2026-05-01", "2026-05-31", vehicle_id)
+    with closing(psycopg2.connect(dsn)) as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+        assert report.get_trip_entries(*report_range, cur=cur) == []
+    assert client.post("/api/trips", data=start, headers=headers).get_json()["trip_id"] == trip_id
+    assert client.post(
+        "/api/trips", data=start, headers={**headers, "X-OSP-Actor": "2"},
+    ).status_code == 403
+
+    finish_path = f"/api/trips/{trip_id}/finish"
+    finish = MultiDict({
+        "odo_end": "110", "time_end": "10:30", "client_mutation_id": str(uuid4()),
+        "eq_id[]": str(equipment_id), "eq_qty[]": "1", "eq_min[]": "15", "notes": "After training",
+    })
+    invalid = finish.copy()
+    invalid["eq_id[]"] = "99999"
+    assert client.post(finish_path, data=invalid, headers=headers).status_code == 400
+    assert rows(dsn, "SELECT status FROM trips") == [("ACTIVE",)]
+    completed = client.post(finish_path, data=finish, headers=headers)
+    assert completed.status_code == 200, completed.get_json()
+    assert client.post(finish_path, data=finish, headers=headers).get_json()["trip_id"] == trip_id
+    finish["eq_min[]"] = "20"
+    assert client.post(finish_path, data=finish, headers=headers).status_code == 400
+    assert rows(dsn, "SELECT id, status, odo_end, notes FROM trips") == [
+        (trip_id, "COMPLETED", 110, "After training"),
+    ]
+    assert rows(dsn, "SELECT trip_id, equipment_id, minutes_used FROM trip_equipment") == [
+        (trip_id, equipment_id, 15),
+    ]
+    with closing(psycopg2.connect(dsn)) as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+        assert report.get_trip_entries(*report_range, cur=cur)[0]["id"] == trip_id
+        assert report.get_total_km(*report_range, cur=cur) == 10
+        assert report.get_equipment_usage(*report_range, cur=cur)[0]["minutes_used"] == 15

@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import logging
-
 from backend.db import get_cursor, get_db
-from backend.domain.exceptions import ForbiddenError, NotFoundError
+from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from backend.domain.trips import TripStatus
 from backend.helpers import (
     build_date_where,
@@ -14,17 +12,17 @@ from backend.infrastructure.repositories.base import BaseRepository, _to_int
 from backend.infrastructure.repositories.protocols import TripRepositoryProtocol
 from backend.services.cache_service import invalidate_prefix
 
-logger = logging.getLogger(__name__)
-
 
 class TripRepository(BaseRepository, TripRepositoryProtocol):
     @staticmethod
     def _build_equipment_rows(cur, trip_id, vehicle_id, equipment_used):
         eq_rows: list[tuple] = []
+        seen = set()
         for eq in equipment_used:
             eq_id = _to_int(eq.get("equipment_id"))
-            if not eq_id:
-                continue
+            if not eq_id or eq_id in seen:
+                raise ValidationError("Każdą pozycję sprzętu można wskazać tylko raz.")
+            seen.add(eq_id)
             cur.execute(
                 """
                 SELECT id, vehicle_id, name, category, unit, quantity,
@@ -36,34 +34,23 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             )
             eq_row = cur.fetchone()
             if not eq_row or not eq_row.get("active"):
-                logger.warning("Equipment ID %s is missing or retired, skipping", eq_id)
-                continue
+                raise ValidationError(f"Sprzęt nr {eq_id} nie jest dostępny. Sprawdź ewidencję.")
             if _to_int(eq_row.get("vehicle_id")) != vehicle_id:
-                logger.warning(
-                    "Equipment ID %s does not belong to vehicle %s, skipping",
-                    eq_id,
-                    vehicle_id,
+                raise ValidationError(
+                    f"Sprzęt nr {eq_id} nie jest przypisany do tego pojazdu."
                 )
-                continue
 
             qty = _to_int(eq.get("quantity_used"))
             if qty is None or qty <= 0:
                 qty = 1
             available = _to_int(eq_row.get("quantity"))
             if available is not None and available > 0 and qty > available:
-                logger.warning(
-                    "Equipment ID %s quantity %s exceeds available %s, skipping",
-                    eq_id,
-                    qty,
-                    available,
-                )
-                continue
+                raise ValidationError(f"Ilość sprzętu nr {eq_id} przekracza stan ewidencji.")
 
             track_runtime = bool(eq_row.get("track_runtime"))
             mins = _to_int(eq.get("minutes_used"))
             if track_runtime and (mins is None or mins <= 0):
-                logger.warning("Equipment ID %s requires work minutes, skipping", eq_id)
-                continue
+                raise ValidationError(f"Podaj czas pracy sprzętu nr {eq_id}.")
             if not track_runtime:
                 mins = None
 
@@ -155,7 +142,6 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             try:
                 invalidate_prefix("dashboard:")
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
-                invalidate_prefix(f"report:{vehicle_id}:")
             except Exception:
                 # Don't fail the DB write if cache invalidation has issues
                 pass
@@ -276,10 +262,10 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
         try:
             cur.execute(
                 """
-                SELECT id, vehicle_id, status, odo_start, odo_end, time_start, time_end
+                SELECT id, vehicle_id, status, added_by, deleted_at,
+                       odo_start, odo_end, time_start, time_end
                 FROM trips
                 WHERE client_mutation_id = %s
-                  AND deleted_at IS NULL
                 LIMIT 1
                 """,
                 (mutation_id,),
@@ -295,6 +281,8 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
         time_end: str | None,
         *,
         equipment_used: list[dict] | None = None,
+        mutation_digest: str | None = None,
+        notes: str | None = None,
     ) -> dict | None:
         resolved_trip_id = _to_int(trip_id)
         if resolved_trip_id is None:
@@ -308,7 +296,9 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                 UPDATE trips
                    SET odo_end = %s,
                        time_end = %s,
-                       status = %s
+                       status = %s,
+                       finish_mutation_digest = %s,
+                       notes = COALESCE(%s, notes)
                  WHERE id = %s
                    AND status = %s
                    AND deleted_at IS NULL
@@ -319,6 +309,8 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                     resolved_odo_end,
                     time_end,
                     TripStatus.COMPLETED.value,
+                    mutation_digest,
+                    notes,
                     resolved_trip_id,
                     TripStatus.ACTIVE.value,
                 ),
@@ -351,7 +343,6 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                 try:
                     invalidate_prefix("dashboard:")
                     invalidate_prefix(f"api:last_km:{row['vehicle_id']}")
-                    invalidate_prefix(f"report:{row['vehicle_id']}:")
                 except Exception:
                     pass
             return row
@@ -402,7 +393,6 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             try:
                 invalidate_prefix("dashboard:")
                 invalidate_prefix(f"api:last_km:{row['vehicle_id']}")
-                invalidate_prefix(f"report:{row['vehicle_id']}:")
             except Exception:
                 pass
         except Exception:

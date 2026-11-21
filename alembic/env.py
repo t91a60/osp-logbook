@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, make_url, pool
 
 from alembic import context
 
@@ -29,13 +29,18 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix='sqlalchemy.',
+    url = make_url(config.get_main_option("sqlalchemy.url") or "")
+    if url.drivername in ("postgres", "postgresql"):
+        url = url.set(drivername="postgresql+psycopg2")
+    connectable = create_engine(
+        url,
         poolclass=pool.NullPool,
+        connect_args={"sslmode": url.query.get("sslmode", "require"), "connect_timeout": 10},
     )
 
-    with connectable.connect() as connection:
+    with connectable.begin() as connection:
+        # Serialize concurrent Gunicorn/replica startup before Alembic reads its version.
+        connection.exec_driver_sql("SELECT pg_advisory_xact_lock(6283098804138614201)")
         context.configure(connection=connection, target_metadata=target_metadata)
 
         with context.begin_transaction():

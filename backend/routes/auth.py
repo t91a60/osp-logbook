@@ -28,6 +28,7 @@ from backend.services.cache_service import cache
 logger = logging.getLogger(__name__)
 
 _USER_SELECT = "id, username, password, display_name, is_admin, totp_secret, totp_enabled"
+_DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_urlsafe(32))
 
 
 def _lockout_key(username: str) -> str:
@@ -150,8 +151,7 @@ def register_routes(app: Flask) -> None:
 
         # B.2 — Always call check_password_hash to prevent timing-based username
         # enumeration. Use a dummy hash when user doesn't exist.
-        default_hash = generate_password_hash("dummy")
-        stored_hash = user["password"] if user else default_hash
+        stored_hash = user["password"] if user else _DUMMY_PASSWORD_HASH
         password_ok = check_password_hash(stored_hash, password) and user is not None
 
         if not password_ok:
@@ -303,8 +303,12 @@ def register_routes(app: Flask) -> None:
 
             return redirect(url_for("two_fa"))
 
-        # GET — zapewniamy istnienie sekretu (wygenenruj przy pierwszym wejściu).
-        if not totp_secret and not totp_enabled:
+        if totp_enabled:
+            # An authenticated session alone must not reveal the second factor.
+            return render_template("2fa.html", enabled=True)
+
+        # GET — provide the secret only while enrollment is pending.
+        if not totp_secret:
             totp_secret = pyotp.random_base32()
             conn = get_db()
             cur = get_cursor(conn)

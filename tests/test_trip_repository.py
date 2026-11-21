@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from backend.domain.exceptions import ForbiddenError, NotFoundError
+from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from backend.infrastructure.repositories.trips import TripRepository
 
 
@@ -78,8 +78,7 @@ class TestTripRepositoryAdd:
 
     @patch("backend.infrastructure.repositories.trips.get_cursor")
     @patch("backend.infrastructure.repositories.trips.get_db")
-    def test_add_skips_nonexistent_equipment(self, mock_get_db, mock_get_cursor):
-        """Nonexistent/deleted equipment is skipped, not a raw FK violation (D.4)."""
+    def test_add_rolls_back_when_equipment_does_not_exist(self, mock_get_db, mock_get_cursor):
         repo = TripRepository()
         mock_conn = MagicMock()
         mock_get_db.return_value = mock_conn
@@ -90,21 +89,22 @@ class TestTripRepositoryAdd:
         # 1st fetchone: trip RETURNING id; 2nd fetchone: equipment SELECT -> missing
         mock_cur.fetchone.side_effect = [{"id": 42}, None]
 
-        trip_id = repo.add(
-            vehicle_id="1",
-            date_val="2024-01-01",
-            driver="Jan",
-            odo_start="100",
-            odo_end="150",
-            purpose="Test",
-            notes="",
-            added_by="admin",
-            equipment_used=[{"equipment_id": 999, "quantity_used": 1, "minutes_used": 20}],
-        )
+        with pytest.raises(ValidationError, match="nie jest dostępny"):
+            repo.add(
+                vehicle_id="1",
+                date_val="2024-01-01",
+                driver="Jan",
+                odo_start="100",
+                odo_end="150",
+                purpose="Test",
+                notes="",
+                added_by="admin",
+                equipment_used=[{"equipment_id": 999, "quantity_used": 1, "minutes_used": 20}],
+            )
 
-        assert trip_id == 42
         mock_cur.executemany.assert_not_called()
-        mock_conn.commit.assert_called_once()
+        mock_conn.commit.assert_not_called()
+        mock_conn.rollback.assert_called_once()
 
     @patch("backend.infrastructure.repositories.trips.get_cursor")
     @patch("backend.infrastructure.repositories.trips.get_db")
@@ -291,7 +291,7 @@ class TestTripRepositoryFinish:
         assert "UPDATE trips" in sql
         assert "status = %s" in sql
         assert "RETURNING" in sql
-        assert params == (1010, "09:15", "COMPLETED", 42, "ACTIVE")
+        assert params == (1010, "09:15", "COMPLETED", None, None, 42, "ACTIVE")
         mock_conn.commit.assert_called_once()
         mock_invalidate.assert_any_call("dashboard:")
         mock_invalidate.assert_any_call("api:last_km:7")

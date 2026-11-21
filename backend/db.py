@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
 from alembic import command
+from backend.config import production_mode
 
 logger = logging.getLogger(__name__)
 
@@ -175,7 +176,7 @@ def apply_pending_migrations() -> None:
 
     alembic_cfg = AlembicConfig(str(ALEMBIC_INI_PATH))
     alembic_cfg.set_main_option("script_location", str(ALEMBIC_SCRIPT_PATH))
-    alembic_cfg.set_main_option("sqlalchemy.url", database_url)
+    alembic_cfg.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
     command.upgrade(alembic_cfg, "head")
 
 
@@ -241,6 +242,7 @@ def init_db() -> None:
                     """
                     INSERT INTO users (username, password, display_name, role, is_admin)
                     VALUES (%s, %s, %s, %s, %s)
+                    ON CONFLICT (username) DO NOTHING
                     RETURNING id;
                     """,
                     ("admin", generated_password, "Administrator", "admin", True),
@@ -277,8 +279,7 @@ def init_db() -> None:
 def register_db(app: Flask) -> None:
     """Registers DB teardown cleanup with the app context."""
     app.teardown_appcontext(close_db)
-    app_env = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "").strip().lower()
-    is_production = app_env == "production"
+    is_production = production_mode()
     try:
         apply_pending_migrations()
         logger.info("Database migrations checked at startup")

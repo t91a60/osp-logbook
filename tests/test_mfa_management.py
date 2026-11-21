@@ -68,6 +68,9 @@ class TestTwoFaPage:
         body = resp.get_data(as_text=True)
         assert "Wyłącz 2FA" in body
         assert 'name="action" value="disable"' in body
+        assert 'name="totp_code"' in body
+        assert "otpauth://" not in body
+        assert "data:image/svg+xml;base64," not in body
 
 
 class TestTwoFaEnable:

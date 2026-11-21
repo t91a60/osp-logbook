@@ -179,368 +179,118 @@ function _resetSubmitButton(btn, original) {
   btn.innerHTML = original;
 }
 
-// AJAX Form Submit (with X-CSRFToken) — with debounce guard
-var _submitFormLocks = {};
-function _appendPayloadToForm(form, payload) {
-  Object.keys(payload || {}).forEach(function (key) {
-    var value = payload[key];
-    if (value === undefined || value === null) return;
-    if (Array.isArray(value)) {
-      value.forEach(function (item) {
-        form.append(key, item);
-      });
-    } else {
-      form.append(key, value);
-    }
-  });
+function pageAccountId() {
+  var node = document.querySelector('meta[name="osp-account-id"]');
+  return node ? node.content : "";
 }
 
+var _submitFormLocks = {};
+
 function submitForm(formId, endpoint, onSuccess) {
-  if (_submitFormLocks[formId]) return false;
-  _submitFormLocks[formId] = true;
-  setTimeout(function () {
-    _submitFormLocks[formId] = false;
-  }, 2000);
-
   var form = document.getElementById(formId);
-  if (!form) return false;
+  if (!form || _submitFormLocks[formId]) return false;
+  var button = form.querySelector('button[type="submit"]');
+  var original = _setButtonLoading(button);
+  var fields = new FormData(form);
+  _submitFormLocks[formId] = true;
 
-  var btn = form.querySelector('button[type="submit"]');
-  var original = _setButtonLoading(btn);
-
-  var csrfTokenMeta = document.querySelector('meta[name="csrf-token"]');
-  var csrfToken = csrfTokenMeta ? csrfTokenMeta.getAttribute("content") : "";
-
-  // Unified offline queue (P1): store the operation in IndexedDB and flush when connectivity returns.
-  if (!navigator.onLine) {
-    var formDataObj = {};
-    new FormData(form).forEach(function (value, key) {
-      if (Object.prototype.hasOwnProperty.call(formDataObj, key)) {
-        if (!Array.isArray(formDataObj[key])) {
-          formDataObj[key] = [formDataObj[key]];
+  (async function () {
+    try {
+      if (endpoint === "/api/trips") {
+        fields.set("trip_mode", "completed");
+        var result = await window.OfflineQueue.submit(endpoint, fields);
+        if (result.state === "rejected") throw new Error(result.message);
+        if (result.state === "queued") {
+          showToast("Zapisano na urządzeniu. Wyjazd oczekuje na potwierdzenie serwera.", "info");
+        } else {
+          showToast(result.data.message || "Zapisano wyjazd.", "success");
         }
-        formDataObj[key].push(value);
       } else {
-        formDataObj[key] = value;
+        if (!navigator.onLine) throw new Error("Zapis wymaga połączenia. Formularz nie został wyczyszczony.");
+        var response;
+        try {
+          response = await fetch(endpoint, {
+            method: "POST", body: fields, redirect: "error",
+            headers: { Accept: "application/json", "X-OSP-Actor": pageAccountId() },
+            signal: AbortSignal.timeout(15000),
+          });
+        } catch (_) {
+          throw new Error("Nieznany wynik zapisu. Sprawdź listę wpisów przed ponowieniem.");
+        }
+        var data = await response.json().catch(function () { return null; });
+        if (!response.ok || !data || data.success !== true) {
+          throw new Error(data && data.message || "Nie potwierdzono zapisu. Sprawdź listę wpisów.");
+        }
+        showToast(data.message || "Zapisano.", "success");
       }
-    });
-    var mutationId = "";
-    if (window.crypto && typeof window.crypto.randomUUID === "function") {
-      mutationId = window.crypto.randomUUID();
-    } else {
-      mutationId =
-        "op-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
-    }
-    formDataObj._client_mutation_id = mutationId;
-    var enqueuePromise = Promise.resolve();
-    if (window.OfflineQueue && typeof window.OfflineQueue.enqueue === 'function') {
-      enqueuePromise = window.OfflineQueue.enqueue({ id: mutationId, type: 'form.submit', payload: formDataObj, endpoint: endpoint, csrfToken: csrfToken, actor: (window.ospConfig && window.ospConfig.currentUser) || '', status: 'pending' });
-    }
-    enqueuePromise.then(function () {
-      showToast('Jestes offline. Zapisano w kolejce. Zsynchronizuje sie przy ponownym polaczeniu.', 'info', 5000);
       clearFormAutosave(formId);
       form.reset();
-      _flashButtonSuccess(btn, function () { _resetSubmitButton(btn, original); });
-      if (typeof onSuccess === 'function') onSuccess();
-      if (window.OfflineQueue) window.OfflineQueue.notify();
-    }).catch(function () {
-      showToast('Nie udalo sie zapisac offline.', 'error');
-      _resetSubmitButton(btn, original);
-    });
-    return false;
-  }
-
-  var controller = new AbortController();
-  var timeoutId = setTimeout(function () {
-    controller.abort();
-  }, 15000);
-
-  fetch(endpoint, {
-    method: "POST",
-    body: new FormData(form),
-    headers: {
-      Accept: "application/json",
-      "X-CSRFToken": csrfToken,
-    },
-    signal: controller.signal,
-  })
-    .then(function (r) {
-      clearTimeout(timeoutId);
-      return r
-        .json()
-        .catch(function () {
-          return {};
-        })
-        .then(function (payload) {
-          if (!r.ok) throw new Error(payload.message || "Blad zapisywania.");
-          return payload;
-        });
-    })
-    .then(function (data) {
-      if (!data.success) throw new Error(data.message || "Blad");
-
-      showToast(data.message || "Zapisano", "success", 2600);
-      clearFormAutosave(formId);
-      form.reset();
-
-      var purposeSelect = document.getElementById("purposeSelect");
-      if (purposeSelect) purposeSelect.value = "";
-      var purposeCustom = document.getElementById("purposeCustomWrap");
-      if (purposeCustom) purposeCustom.classList.add("hidden");
-
-      _flashButtonSuccess(btn, function () {
-        _resetSubmitButton(btn, original);
-      });
-
       if (typeof onSuccess === "function") onSuccess();
-    })
-    .catch(function (err) {
-      clearTimeout(timeoutId);
+    } catch (err) {
       _hapticError();
-      showToast(err.message || "Blad sieci", "error", 3800);
-      _resetSubmitButton(btn, original);
-    });
-
+      showToast(err.message || "Nie udało się zapisać.", "error");
+    } finally {
+      _resetSubmitButton(button, original);
+      _submitFormLocks[formId] = false;
+    }
+  })();
   return false;
 }
 
-// Unified offline form flush (P1)
-async function _flushOfflineForms() {
-  if (!navigator.onLine || !window.OfflineQueue) return;
-  var ops = await window.OfflineQueue.getAll();
-  var pending = ops.filter(function (op) {
-    return op.type === "form.submit" && (op.status === "pending" || op.status === "failed");
-  });
-  if (!pending.length) return;
-
-  var currentUser = (window.ospConfig && window.ospConfig.currentUser) || "";
-  for (var i = 0; i < pending.length; i++) {
-    var op = pending[i];
-    // Session guard: do not send another user's operation.
-    if (op.actor && currentUser && op.actor !== currentUser) {
-      await window.OfflineQueue.update(op.id, {
-        status: "requires_auth",
-        lastError: "Zmiana uzytkownika - operacja wymaga weryfikacji.",
-      });
-      continue;
-    }
-
-    var payload = op.payload || {};
-    var endpoint = op.endpoint || payload._endpoint || "/wyjazdy";
-    var csrf = op.csrfToken || "";
-
-    await window.OfflineQueue.update(op.id, { status: "syncing" });
-    try {
-      var form = new FormData();
-      _appendPayloadToForm(form, payload);
-      if (csrf) form.append("_csrf_token", csrf);
-
-      var res = await fetch(endpoint, {
-        method: "POST",
-        body: form,
-        headers: { Accept: "application/json", "X-CSRFToken": csrf },
-      });
-      if (res.status === 401 || res.status === 403) {
-        await window.OfflineQueue.update(op.id, {
-          status: "requires_auth",
-          lastError: "Sesja wygasla - zaloguj sie ponownie.",
-        });
-        continue;
-      }
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      await window.OfflineQueue.remove(op.id);
-    } catch (err) {
-      await window.OfflineQueue.update(op.id, {
-        status: "failed",
-        retryCount: (op.retryCount || 0) + 1,
-        lastError: (err && err.message) ? err.message : "Blad synchronizacji",
-      });
-    }
-  }
-  window.OfflineQueue.notify();
-}
-
-window.addEventListener("online", _flushOfflineForms);
-document.addEventListener("DOMContentLoaded", function () {
-  setTimeout(_flushOfflineForms, 1000);
-});
-
-// Flush one queued trip completion through the idempotent finish endpoint.
-async function _flushOfflineTripFinishes() {
-  if (!navigator.onLine || !window.OfflineQueue) return;
-  var ops = await window.OfflineQueue.getAll();
-  var pending = ops.filter(function (op) {
-    return op.type === "trip.finish" &&
-      (op.status === "pending" || op.status === "failed");
-  });
-  if (!pending.length) return;
-
-  var currentUser =
-    (window.ospConfig && window.ospConfig.currentUser) || "";
-  for (var i = 0; i < pending.length; i++) {
-    var op = pending[i];
-    if (op.actor && currentUser && op.actor !== currentUser) {
-      await window.OfflineQueue.update(op.id, {
-        status: "requires_auth",
-        lastError: "Zmiana użytkownika - operacja wymaga weryfikacji.",
-      });
-      continue;
-    }
-
-    var payload = op.payload || {};
-    var csrf = op.csrfToken || "";
-    await window.OfflineQueue.update(op.id, { status: "syncing" });
-    try {
-      var form = new FormData();
-      _appendPayloadToForm(form, payload);
-      if (csrf) form.append("_csrf_token", csrf);
-
-      var res = await fetch(op.endpoint, {
-        method: "POST",
-        body: form,
-        headers: { Accept: "application/json", "X-CSRFToken": csrf },
-      });
-      var data = {};
-      try {
-        data = await res.json();
-      } catch (_err) {
-        data = {};
-      }
-      if (res.status === 401 || res.status === 403) {
-        await window.OfflineQueue.update(op.id, {
-          status: "requires_auth",
-          lastError: "Sesja wygasła - zaloguj się ponownie.",
-        });
-        continue;
-      }
-      if (!res.ok || data.success === false) {
-        throw new Error(data.message || "HTTP " + res.status);
-      }
-
-      await window.OfflineQueue.remove(op.id);
-      if (window.ActiveTrip &&
-          typeof window.ActiveTrip.syncFromServer === "function") {
-        await new Promise(function (resolve) {
-          window.ActiveTrip.syncFromServer(resolve);
-        });
-      }
-    } catch (err) {
-      await window.OfflineQueue.update(op.id, {
-        status: "failed",
-        retryCount: (op.retryCount || 0) + 1,
-        lastError: (err && err.message) ? err.message : "Błąd synchronizacji",
-      });
-    }
-  }
-  window.OfflineQueue.notify();
-}
-
 async function submitTripCompletion(formId) {
-  var active = window.ActiveTrip && window.ActiveTrip.load
-    ? window.ActiveTrip.load()
-    : null;
-  if (!active || !active.tripId) {
-    showToast("Brak aktywnego wyjazdu do zakończenia.", "error");
+  if (_submitFormLocks[formId]) return false;
+  var active = window.ActiveTrip.load();
+  var selectedVehicle = new URLSearchParams(window.location.search).get("vehicle_id");
+  var form = document.getElementById(formId);
+  if (!form || !active || !active.tripId || (selectedVehicle && selectedVehicle !== active.vehicleId)) {
+    showToast("Brak potwierdzonego aktywnego wyjazdu dla tego pojazdu.", "error");
     return false;
   }
-
-  var odoEnd = document.getElementById("odo_end");
-  var timeEnd = document.getElementById("trip_time_end");
-  var odoEndValue = odoEnd ? String(odoEnd.value || "").trim() : "";
-  var timeEndValue = timeEnd ? String(timeEnd.value || "").trim() : "";
-  if (!odoEndValue || parseInt(odoEndValue, 10) <= 0) {
-    showToast("Podaj km końcowy.", "error");
+  var fields = new FormData(form);
+  if (!/^[1-9]\d*$/.test(fields.get("odo_end") || "") || !fields.get("time_end")) {
+    showToast("Podaj licznik końcowy i godzinę powrotu.", "error");
     return false;
   }
-  if (!timeEndValue) {
-    showToast("Podaj godzinę powrotu.", "error");
-    return false;
-  }
-
-  var csrf = getCsrfToken();
-  var endpoint = "/api/trips/" + encodeURIComponent(active.tripId) + "/finish";
-  var payload = { odo_end: odoEndValue, time_end: timeEndValue };
-  var mutationId = "";
-  if (window.crypto && typeof window.crypto.randomUUID === "function") {
-    mutationId = window.crypto.randomUUID();
-  } else {
-    mutationId =
-      "op-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
-  }
-  payload.client_mutation_id = mutationId;
-
-  if (!navigator.onLine) {
-    if (!window.OfflineQueue) {
-      showToast("Brak obsługi kolejki offline.", "error");
-      return false;
-    }
-    await window.OfflineQueue.enqueue({
-      id: mutationId,
-      type: "trip.finish",
-      endpoint: endpoint,
-      payload: payload,
-      csrfToken: csrf,
-      actor: (window.ospConfig && window.ospConfig.currentUser) || "",
-      status: "pending",
-    });
-    showToast("Wyjazd zakończono offline. Zostanie zsynchronizowany po powrocie sieci.", "info", 5000);
-    window.OfflineQueue.notify();
-    clearFormAutosave(formId);
-    return true;
-  }
-
-  var form = new FormData();
-  var sourceForm = document.getElementById(formId);
-  if (sourceForm) {
-    new FormData(sourceForm).forEach(function (value, key) {
-      if (key.startsWith("eq_")) {
-        if (!Object.prototype.hasOwnProperty.call(payload, key)) {
-          payload[key] = [];
-        }
-        payload[key].push(value);
-      }
-    });
-  }
-  _appendPayloadToForm(form, payload);
-  form.append("_csrf_token", csrf);
+  var payload = Array.from(fields).filter(function (item) {
+    return ["odo_end", "time_end", "notes"].includes(item[0]) || item[0].startsWith("eq_");
+  });
+  var button = form.querySelector('button[type="submit"]');
+  var original = _setButtonLoading(button);
+  _submitFormLocks[formId] = true;
   try {
-    var response = await fetch(endpoint, {
-      method: "POST",
-      body: form,
-      headers: { Accept: "application/json", "X-CSRFToken": csrf },
-    });
-    var data = {};
-    try {
-      data = await response.json();
-    } catch (_err) {
-      data = {};
-    }
-    if (!response.ok || data.success === false) {
-      throw new Error(data.message || "Nie udało się zakończyć wyjazdu.");
-    }
-    showToast(data.message || "Wyjazd zakończony.", "success");
-    clearFormAutosave(formId);
-    if (window.ActiveTrip &&
-        typeof window.ActiveTrip.clear === "function") {
+    var result = await window.OfflineQueue.submit("/api/trips/" + active.tripId + "/finish", payload);
+    if (result.state === "rejected") throw new Error(result.message);
+    if (result.state === "queued") {
+      showToast("Zapisano powrót na urządzeniu. Oczekuje na potwierdzenie serwera.", "info");
+    } else {
+      showToast("Wyjazd zakończony.", "success");
       window.ActiveTrip.clear();
+    }
+    clearFormAutosave(formId);
+    if (result.state === "saved") {
+      window.location.assign("/wyjazdy?vehicle_id=" + encodeURIComponent(active.vehicleId));
     }
     return true;
   } catch (err) {
-    showToast(err.message || "Błąd sieci.", "error");
+    showToast(err.message || "Nie udało się zapisać powrotu.", "error");
     return false;
+  } finally {
+    _resetSubmitButton(button, original);
+    _submitFormLocks[formId] = false;
   }
 }
 
-window.submitTripCompletion = submitTripCompletion;
-window.addEventListener("online", _flushOfflineTripFinishes);
-document.addEventListener("DOMContentLoaded", function () {
-  setTimeout(_flushOfflineTripFinishes, 1200);
-});
+function draftKey(formId) {
+  var actor = pageAccountId();
+  return actor ? "osp-form-v2:" + actor + ":" + formId : "";
+}
+
 // Auto-save
 function setupAutoSave(formId) {
   var form = document.getElementById(formId);
   if (!form) return;
-  var key = "form_" + formId;
+  var key = draftKey(formId);
+  if (!key) return;
 
   try {
     var saved = JSON.parse(localStorage.getItem(key));
@@ -580,7 +330,8 @@ function setupAutoSave(formId) {
 
 function clearFormAutosave(formId) {
   try {
-    localStorage.removeItem("form_" + formId);
+    var key = draftKey(formId);
+    if (key) localStorage.removeItem(key);
   } catch (e) {}
 }
 
@@ -1012,28 +763,32 @@ var CUSTOM_PURPOSE_VALUE = "__inne__";
 
 // Active Trip Module
 var ActiveTrip = (window.ActiveTrip = {
-  STORAGE_KEY: "osp_active_trip",
   _timerInterval: null,
+  storageKey: function () {
+    var actor = pageAccountId();
+    return actor ? "osp-active-trip-v2:" + actor : "";
+  },
 
   save: function (data) {
     try {
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
+      if (this.storageKey()) localStorage.setItem(this.storageKey(), JSON.stringify(data));
     } catch (e) {}
   },
 
   load: function () {
     try {
-      var raw = localStorage.getItem(this.STORAGE_KEY);
+      if (!this.storageKey()) return null;
+      var raw = localStorage.getItem(this.storageKey());
       if (!raw) return null;
       var parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") return parsed;
       // Corrupted data — clean up
-      localStorage.removeItem(this.STORAGE_KEY);
+      localStorage.removeItem(this.storageKey());
       return null;
     } catch (e) {
       // Corrupted data — clean up
       try {
-        localStorage.removeItem(this.STORAGE_KEY);
+        if (this.storageKey()) localStorage.removeItem(this.storageKey());
       } catch (_e) {}
       return null;
     }
@@ -1041,7 +796,7 @@ var ActiveTrip = (window.ActiveTrip = {
 
   clear: function () {
     try {
-      localStorage.removeItem(this.STORAGE_KEY);
+      if (this.storageKey()) localStorage.removeItem(this.storageKey());
     } catch (e) {}
     clearInterval(this._timerInterval);
     this._timerInterval = null;
@@ -1067,6 +822,11 @@ var ActiveTrip = (window.ActiveTrip = {
     if (driverEl) driverEl.textContent = data.driver || "—";
     if (purposeEl) purposeEl.textContent = data.purpose || "—";
     card.classList.remove("hidden");
+    var link = "/wyjazdy?complete=1&vehicle_id=" + encodeURIComponent(data.vehicleId);
+    var complete = document.getElementById("activeTripCompleteLink");
+    var finish = document.getElementById("activeTripFinishLink");
+    if (complete) complete.href = link;
+    if (finish) finish.href = link + "#trip_time_end";
     this._startTimer(data.timeStartMs);
   },
 
@@ -1085,12 +845,15 @@ var ActiveTrip = (window.ActiveTrip = {
 
   isCompleteMode: function () {
     var params = new URLSearchParams(window.location.search);
-    return params.has("complete") || !!this.load();
+    return params.has("complete");
   },
 
   syncFromServer: function (callback) {
     var self = this;
-    fetch("/api/trips/active", { headers: { Accept: "application/json" } })
+    if (!pageAccountId()) return;
+    var vehicle = this.isCompleteMode() && new URLSearchParams(window.location.search).get("vehicle_id");
+    var url = "/api/trips/active" + (vehicle ? "?vehicle_id=" + encodeURIComponent(vehicle) : "");
+    fetch(url, { headers: { Accept: "application/json", "X-OSP-Actor": pageAccountId() } })
       .then(function (res) {
         return res.ok ? res.json() : null;
       })
@@ -1109,6 +872,7 @@ var ActiveTrip = (window.ActiveTrip = {
             vehicleId: String(active.vehicle_id || ""),
             vehicleName: active.vehicle_name || "—",
             driver: active.driver || "—",
+            odoStart: active.odo_start,
             purpose: active.purpose || "—",
             dateStr: active.date || "",
             timeStartStr: active.time_start || "",
@@ -1120,6 +884,7 @@ var ActiveTrip = (window.ActiveTrip = {
         }
         self.renderCard();
         if (typeof callback === "function") callback();
+        if (self.isCompleteMode()) prefillFromActiveTrip();
       })
       .catch(function () {
         self.renderCard();
@@ -1279,6 +1044,8 @@ function prefillFromActiveTrip() {
   var data = ActiveTrip.load();
   if (!data) return;
   if (!ActiveTrip.isCompleteMode()) return;
+  var selectedVehicle = new URLSearchParams(window.location.search).get("vehicle_id");
+  if (selectedVehicle && selectedVehicle !== data.vehicleId) return;
 
   var banner = document.getElementById("activeTripRestoreBanner");
   if (banner) {
@@ -1372,6 +1139,7 @@ function prefillFromActiveTrip() {
   if (endField) endField.classList.add("xl");
 
   loadLastKm(data.vehicleId, "lastKmHint");
+  if (typeof loadEquipment === "function") loadEquipment(data.vehicleId);
 }
 
 // Page init

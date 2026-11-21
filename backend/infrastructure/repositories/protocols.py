@@ -117,6 +117,8 @@ class TripRepositoryProtocol(Protocol):
         time_end: str | None,
         *,
         equipment_used: list[dict[str, Any]] | None = None,
+        mutation_digest: str | None = None,
+        notes: str | None = None,
     ) -> dict[str, Any] | None: ...
 
     def delete(

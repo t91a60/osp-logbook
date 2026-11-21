@@ -2,32 +2,25 @@
 
 OSP Logbook to mobile-first, offline-capable elektroniczna książka ewidencji pojazdów i sprzętu OSP.
 
-Pierwszym i referencyjnym wdrożeniem jest OSP Międzyrzecze. Projekt ma uprościć rejestrowanie wyjazdów, liczników, kierowców, użycia sprzętu, tankowań i serwisu oraz przygotowywanie późniejszych raportów.
+Projekt ma uprościć rejestrowanie wyjazdów, liczników, kierowców, użycia sprzętu,
+tankowań i serwisu oraz przygotowywanie raportów.
 
 ## Status projektu
 
 Projekt jest w fazie przygotowania do pilotażu produkcyjnego.
 
-Aktualny kod ma rozbudowane podstawy bezpieczeństwa, PWA/offline, PostgreSQL/Redis, CI i testy, ale przed codziennym użyciem muszą zostać domknięte kluczowe elementy opisane w HERMES_PLAN.md, przede wszystkim:
-- jeden wyjazd = jeden rekord ACTIVE -> COMPLETED,
-- obowiązkowy licznik start/koniec w normalnym flow,
-- jedna idempotentna kolejka offline,
-- integralność historii sprzętu,
-- pełne raportowanie użycia sprzętu,
-- test backup/restore i real-device offline tests.
-
-Nie traktuj obecnego main jako finalnego production-ready release.
+Cykl `ACTIVE → COMPLETED` aktualizuje jeden rekord. Jeżeli formularz wyjazdu został
+wcześniej otwarty, może zapisać operację lokalnie i wysłać ją po odzyskaniu połączenia.
+Paliwo i serwis wymagają połączenia. Nowe prywatne strony nie są otwierane z pamięci
+podręcznej bez sieci. Zobacz [audyt pilotażowy](docs/AUDYT_PILOTAZOWY.md) oraz
+[instrukcję wdrożenia](docs/DEPLOYMENT.md). Nie traktuj tej wersji jako gotowej do
+zastąpienia dotychczasowej ewidencji.
 
 ## Dokumentacja dla agentów/developerów
 
-Czytaj w kolejności:
-1. PRODUCT_SCOPE.md — zakres produktu i reguły domenowe.
-2. AGENTS.md — zasady pracy agentów.
-3. HERMES_PLAN.md — aktualna roadmapa.
-4. SECURITY.md — bezpieczeństwo i blokery.
-5. CONTRIBUTING.md — development workflow.
-
-RED_TEAM_AUDIT.md pozostaje historycznym audytem. PLAN_DOMKNIECIE_KODU.md jest dokumentem archiwalnym wskazującym na aktualną roadmapę.
+Czytaj w kolejności: [zakres produktu](PRODUCT_SCOPE.md),
+[audyt pilotażowy](docs/AUDYT_PILOTAZOWY.md),
+[bezpieczeństwo](SECURITY.md) i [współtworzenie](CONTRIBUTING.md).
 
 ## Stack
 
@@ -52,6 +45,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 cp .env.example .env
+set -a; . ./.env; set +a
 python run.py
 ```
 
@@ -61,6 +55,10 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-dev.txt
 Copy-Item .env.example .env
+Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object {
+  $key, $value = $_ -split '=', 2
+  Set-Item -Path "Env:$key" -Value $value
+}
 python run.py
 ```
 
@@ -76,9 +74,11 @@ See .env.example.
 Minimum:
 - SECRET_KEY
 - DATABASE_URL
-- BOOTSTRAP_ADMIN_PASSWORD
+- BOOTSTRAP_ADMIN_PASSWORD (tylko przy tworzeniu pierwszego administratora)
 
-Production additionally requires Redis-backed rate limiting and secure deployment configuration.
+Production additionally requires Redis-backed rate limiting, a random `SECRET_KEY`
+of at least 32 characters, and a bootstrap password of at least 16 characters
+when provided. Set up HTTPS at the trusted proxy before enabling access.
 
 ## Tests
 
@@ -86,9 +86,13 @@ Production additionally requires Redis-backed rate limiting and secure deploymen
 ruff check backend tests app.py run.py
 pyright
 pytest tests/ -q
+node --test tests/js/*.test.cjs
 ```
 
-Integration tests require PostgreSQL/Redis/Docker according to the test configuration.
+Integration tests use Docker by default or existing disposable services supplied
+as `OSP_TEST_POSTGRES_DSN` and `OSP_TEST_REDIS_URL`. **Never point these
+variables at a live or staging database:** integration fixtures create, modify
+and remove data. The restore test also requires `pg_dump` and `psql`.
 
 ### Database initialization and upgrades
 

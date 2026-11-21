@@ -31,6 +31,8 @@ jobs:
       SECRET_KEY: test-secret-key-for-ci
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/osp_test
       RATELIMIT_STORAGE_URI: redis://127.0.0.1:6379/0
+      OSP_TEST_POSTGRES_DSN: postgresql://postgres:postgres@127.0.0.1:5432/osp_test
+      OSP_TEST_REDIS_URL: redis://127.0.0.1:6379/0
 
     steps:
       - uses: actions/checkout@v5
@@ -55,15 +57,8 @@ jobs:
       - name: Type check with pyright
         run: .venv/bin/pyright
 
-      - name: Apply schema
-        env:
-          PGHOST: 127.0.0.1
-          PGPORT: 5432
-          PGUSER: postgres
-          PGPASSWORD: postgres
-          PGDATABASE: osp_test
-        run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema.sql
+      - name: Browser-script regression tests
+        run: node --test tests/js/*.test.cjs
 
       - name: Run tests with coverage
         run: .venv/bin/pytest tests/ --no-header -q --cov=backend --cov-report=term-missing --cov-fail-under=85

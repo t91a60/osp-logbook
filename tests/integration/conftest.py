@@ -1,3 +1,4 @@
+import os
 import pathlib
 
 import psycopg2
@@ -13,7 +14,10 @@ def redis_container():
 
 
 @pytest.fixture(scope="session")
-def redis_url(redis_container):
+def redis_url(request):
+    if dsn := os.environ.get("OSP_TEST_REDIS_URL"):
+        return dsn
+    redis_container = request.getfixturevalue("redis_container")
     host = redis_container.get_container_host_ip()
     port = redis_container.get_exposed_port(6379)
     return f"redis://{host}:{port}/0"
@@ -31,7 +35,10 @@ def pg_container():
 
 
 @pytest.fixture(scope="session")
-def pg_dsn(pg_container):
+def pg_dsn(request):
+    if dsn := os.environ.get("OSP_TEST_POSTGRES_DSN"):
+        return dsn
+    pg_container = request.getfixturevalue("pg_container")
     return pg_container.get_connection_url().replace("postgresql+psycopg2://", "postgresql://")
 
 

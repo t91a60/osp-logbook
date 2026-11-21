@@ -1,0 +1,222 @@
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const root = path.resolve(__dirname, "../..");
+const queueJs = fs.readFileSync(path.join(root, "static/js/osp-offline.js"), "utf8");
+const workerJs = fs.readFileSync(path.join(root, "static/sw.js"), "utf8")
+  .replace("__SW_CACHE_NAME__", "osp-logbook-test");
+
+function harness() {
+  const rows = new Map();
+  const state = { account: "1", serverAccount: "1", cs: "fresh-token", abort: false, calls: [] };
+  const handlers = {};
+  function element(tag) {
+    return {
+      tag, children: [],
+      append(...nodes) { this.children.push(...nodes); },
+      appendChild(node) { this.append(node); },
+      replaceChildren() { this.children = []; },
+      showModal() { this.open = true; },
+      addEventListener(name, callback) { handlers[name] = callback; },
+    };
+  }
+  const body = element("body");
+  const status = element("button");
+  const navigator = { onLine: false };
+  const indexedDB = {
+    open() {
+      const open = {};
+      queueMicrotask(() => {
+        open.result = {
+          close() {},
+          transaction() {
+            const tx = {
+              objectStore() {
+                function task(mutation) {
+                  const req = {};
+                  queueMicrotask(() => {
+                    if (state.abort) {
+                      tx.error = new Error("QuotaExceededError");
+                      tx.onabort();
+                    } else {
+                      req.result = mutation();
+                      tx.oncomplete();
+                    }
+                  });
+                  return req;
+                }
+                return {
+                  getAll: () => task(() => Array.from(rows.values(), (row) => structuredClone(row))),
+                  put: (row) => task(() => rows.set(row.id, structuredClone(row))),
+                  delete: (id) => task(() => rows.delete(id)),
+                };
+              },
+            };
+            return tx;
+          },
+        };
+        open.onsuccess();
+      });
+      return open;
+    },
+  };
+  const window = { crypto: { randomUUID }, addEventListener() {}, confirm: () => state.confirm };
+  const document = {
+    body,
+    createElement: element,
+    addEventListener(name, callback) { handlers[name] = callback; },
+    querySelector: () => ({ content: state.account }),
+    getElementById: id => id === "syncStatus" ? status : body.children.find(node => node.id === id),
+  };
+  const fetch = async (url, req) => {
+    if (url === "/api/session") {
+      return state.serverAccount ? Response.json({ user_id: state.serverAccount, csrf_token: state.cs })
+        : Response.json({ success: false }, { status: 401 });
+    }
+    state.calls.push(req);
+    return state.response ? state.response() : Response.json({ success: true, trip_id: 42 });
+  };
+  vm.runInNewContext(queueJs, {
+    window, document, indexedDB, navigator, fetch, FormData,
+    AbortController, setTimeout, clearTimeout, setInterval: () => {},
+  });
+  return { queue: window.OfflineQueue, rows, navigator, state, body, handlers };
+}
+
+test("a rejected record is inspectable by its owner and requires confirmation to discard", async () => {
+  const { queue, rows, navigator, state, body, handlers } = harness();
+  await queue.submit("/api/trips/42/finish", [["odo_end", "110"], ["notes", "<próba>"]]);
+  navigator.onLine = true;
+  state.response = () => Response.json({ success: false, message: "Konflikt" }, { status: 409 });
+  await queue.flush();
+  handlers.DOMContentLoaded();
+  function find(node, text) {
+    if (node.textContent === text) return node;
+    return node.children?.map(child => find(child, text)).find(Boolean);
+  }
+  state.account = "2";
+  await handlers.click();
+  assert.equal(find(body, "Licznik końcowy: 110"), undefined);
+  state.account = "1";
+  await handlers.click();
+  assert.ok(find(body, "Licznik końcowy: 110"));
+  assert.ok(find(body, "Uwagi: <próba>"));
+  const discard = find(body, "Usuń lokalny wpis");
+  assert.ok(discard);
+  await discard.onclick();
+  assert.equal(rows.size, 1);
+  state.confirm = true;
+  await discard.onclick();
+  assert.equal(rows.size, 0);
+});
+
+test("outbox retains an uncertain write and retries with identical UUID and fresh CSRF", async () => {
+  const { queue, rows, navigator, state } = harness();
+  navigator.onLine = true;
+  state.response = () => { throw new Error("lost reply"); };
+  assert.equal((await queue.submit("/api/trips/42/finish", [
+    ["eq_id[]", "2"], ["eq_id[]", "3"], ["_csrf_token", "obsolete"],
+  ])).state, "queued");
+  assert.equal(rows.size, 1);
+  const id = state.calls[0].body.get("client_mutation_id");
+  assert.equal(rows.get(id).fields.length, 2);
+  state.cs = "after-relogin";
+  delete state.response;
+  await queue.flush();
+  assert.equal(rows.size, 0);
+  assert.equal(state.calls[1].body.get("client_mutation_id"), id);
+  assert.deepEqual(state.calls[1].body.getAll("eq_id[]"), ["2", "3"]);
+  assert.equal(state.calls[1].headers["X-CSRFToken"], "after-relogin");
+  assert.equal(state.calls[1].headers["X-OSP-Actor"], "1");
+});
+
+test("account switch, missing session and legacy records do not trigger sending", async () => {
+  const { queue, rows, navigator, state } = harness();
+  await queue.submit("/api/trips", [["vehicle_id", "1"]]);
+  rows.set("legacy", { id: "legacy", actor: "1", endpoint: "/api/trips", status: "pending" });
+  navigator.onLine = true;
+  state.serverAccount = state.account = "2";
+  await queue.flush();
+  state.account = "1";
+  await queue.flush(); // stale tab from account 1, cookie belongs to account 2
+  state.serverAccount = "";
+  await queue.flush();
+  assert.equal(state.calls.length, 0);
+  assert.equal(rows.size, 2);
+  state.serverAccount = "1";
+  await queue.flush();
+  assert.equal(state.calls.length, 1);
+  assert.equal(rows.size, 1);
+  assert.ok(rows.has("legacy"));
+});
+
+test("HTML 200, denial and a malformed success are not confirmations", async () => {
+  const { queue, rows, navigator, state } = harness();
+  await queue.submit("/api/trips", [["vehicle_id", "1"]]);
+  navigator.onLine = true;
+  for (const make of [
+    () => new Response("<form>Log in</form>"),
+    () => Response.json({ success: false }, { status: 403 }),
+    () => Response.json({ success: true }),
+  ]) {
+    state.response = make;
+    await queue.flush();
+    assert.equal(rows.size, 1);
+  }
+});
+
+test("unsupported endpoints and transaction failures cannot look like local saves", async () => {
+  const { queue, rows, state } = harness();
+  await assert.rejects(queue.submit("/api/fuel", []));
+  state.abort = true;
+  await assert.rejects(queue.submit("/api/trips", []), /QuotaExceededError/);
+  assert.equal(rows.size, 0);
+});
+
+test("worker handles static and navigation only, never retaining a private response", async () => {
+  const listeners = {};
+  const deleted = [];
+  const match = [];
+  const cache = {
+    match: async (request) => { match.push(request); return "static"; },
+  };
+  const caches = {
+    keys: async () => ["unrelated-app", "osp-logbook-old", "osp-logbook-test"],
+    open: async () => cache,
+    delete: async (key) => { deleted.push(key); },
+  };
+  const self = {
+    location: { origin: "https://osp.example" },
+    clients: { claim: async () => {} },
+    addEventListener: (name, cb) => { listeners[name] = cb; },
+  };
+  let offline = false;
+  vm.runInNewContext(workerJs, {
+    self, caches, URL, Response, fetch: () => offline ? Promise.reject(new Error()) : Promise.resolve("private"),
+  });
+  let result;
+  listeners.activate({ waitUntil: (promise) => { result = promise; } });
+  await result;
+  assert.deepEqual(deleted, ["osp-logbook-old"]);
+
+  function request(path, method, mode) {
+    let reply;
+    listeners.fetch({
+      request: { url: "https://osp.example" + path, method, mode },
+      respondWith: (promise) => { reply = promise; },
+    });
+    return reply;
+  }
+  assert.equal(request("/api/session", "GET", "cors"), undefined);
+  assert.equal(request("/api/trips", "POST", "cors"), undefined);
+  assert.equal(request("/static/app.js?v=other", "GET", "cors"), undefined);
+  assert.equal(await request("/raport", "GET", "navigate"), "private");
+  assert.deepEqual(match, []);
+  offline = true;
+  assert.equal(await request("/raport", "GET", "navigate"), "static");
+  assert.deepEqual(match, ["/static/offline.html"]);
+});

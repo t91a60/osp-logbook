@@ -1,358 +1,297 @@
-/* osp-offline.js
-   Unified offline operation queue (P1).
-
-   One IndexedDB-backed queue for all mutations. Each operation is an
-   OfflineOperation with a client-generated UUID (client_mutation_id) so
-   retries are idempotent on the server.
-*/
+/* IndexedDB outbox for idempotent trip operations only. */
 (function () {
   "use strict";
 
-  var DB_NAME = "osp-offline";
-  var DB_VERSION = 1;
-  var STORE = "operations";
+  var VERSION = 2; // Envelope version, not the IndexedDB schema version.
+  var LEGACY_KEYS = ["osp_quick_queue_v1", "osp_quick_queue_v2", "osp_quicktrip_queue_v2"];
+  var running = Promise.resolve();
 
-  function openDb() {
+  function currentActor() {
+    var node = document.querySelector('meta[name="osp-account-id"]');
+    return node ? node.content : "";
+  }
+
+  function isTripEndpoint(path) {
+    return path === "/api/trips" || /^\/api\/trips\/[1-9]\d*\/finish$/.test(path);
+  }
+
+  function storeRequest(mode, run) {
     return new Promise(function (resolve, reject) {
-      var req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = function (e) {
-        var db = e.target.result;
-        if (!db.objectStoreNames.contains(STORE)) {
-          var store = db.createObjectStore(STORE, { keyPath: "id" });
-          store.createIndex("status", "status", { unique: false });
-          store.createIndex("createdAt", "createdAt", { unique: false });
-        }
+      var open = indexedDB.open("osp-offline", 1);
+      open.onupgradeneeded = function () {
+        open.result.createObjectStore("operations", { keyPath: "id" });
       };
-      req.onsuccess = function () {
-        resolve(req.result);
-      };
-      req.onerror = function () {
-        reject(req.error);
+      open.onerror = function () { reject(open.error); };
+      open.onsuccess = function () {
+        var db = open.result;
+        var tx = db.transaction("operations", mode);
+        var req = run(tx.objectStore("operations"));
+        tx.oncomplete = function () { db.close(); resolve(req.result); };
+        tx.onabort = function () { db.close(); reject(tx.error || req.error); };
       };
     });
   }
 
-  function uuid() {
-    if (window.crypto && typeof window.crypto.randomUUID === "function") {
-      return window.crypto.randomUUID();
+  function all() {
+    return storeRequest("readonly", function (store) { return store.getAll(); });
+  }
+  function put(op) {
+    return storeRequest("readwrite", function (store) { return store.put(op); });
+  }
+  function remove(id) {
+    return storeRequest("readwrite", function (store) { return store.delete(id); });
+  }
+
+  function owned(op) {
+    var actor = currentActor();
+    return actor && op.version === VERSION && op.actor === actor && isTripEndpoint(op.endpoint);
+  }
+
+  function hasLegacy(rows) {
+    if (rows.some(function (op) { return op.version !== VERSION; })) return true;
+    try {
+      return LEGACY_KEYS.some(function (key) { return !!localStorage.getItem(key); });
+    } catch (_) {
+      return false;
     }
-    // Fallback (not cryptographically strong, but unique enough offline).
-    return "op-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
   }
 
-  function tx(mode) {
-    return openDb().then(function (db) {
-      var transaction = db.transaction(STORE, mode);
-      var store = transaction.objectStore(STORE);
-      return { db: db, tx: transaction, store: store };
-    });
-  }
-
-  function requestToPromise(req) {
-    return new Promise(function (resolve, reject) {
-      req.onsuccess = function () {
-        resolve(req.result);
-      };
-      req.onerror = function () {
-        reject(req.error);
-      };
-    });
-  }
-
-  var OfflineQueue = {
-    enqueue: function (operation) {
-      var op = operation || {};
-      if (!op.id) op.id = uuid();
-      if (!op.type) op.type = "unknown";
-      if (!op.payload) op.payload = {};
-      if (!op.createdAt) op.createdAt = Date.now();
-      if (!op.status) op.status = "pending";
-      if (typeof op.retryCount !== "number") op.retryCount = 0;
-      if (typeof op.lastError !== "string" && op.lastError !== null)
-        op.lastError = null;
-      if (!op.actor)
-        op.actor = (window.ospConfig && window.ospConfig.currentUser) || "";
-
-      return tx("readwrite").then(function (ctx) {
-        return requestToPromise(ctx.store.put(op)).then(function () {
-          ctx.db.close();
-          OfflineQueue.notify();
-          return op.id;
-        });
-      });
-    },
-
-    getAll: function () {
-      return tx("readonly").then(function (ctx) {
-        return requestToPromise(ctx.store.getAll()).then(function (rows) {
-          ctx.db.close();
-          return rows || [];
-        });
-      });
-    },
-
-    get: function (id) {
-      return tx("readonly").then(function (ctx) {
-        return requestToPromise(ctx.store.get(id)).then(function (row) {
-          ctx.db.close();
-          return row || null;
-        });
-      });
-    },
-
-    remove: function (id) {
-      return tx("readwrite").then(function (ctx) {
-        return requestToPromise(ctx.store.delete(id)).then(function () {
-          ctx.db.close();
-          OfflineQueue.notify();
-        });
-      });
-    },
-
-    update: function (id, patch) {
-      return OfflineQueue.get(id).then(function (existing) {
-        if (!existing) return null;
-        var merged = Object.assign({}, existing, patch || {});
-        return tx("readwrite").then(function (ctx) {
-          return requestToPromise(ctx.store.put(merged)).then(function () {
-            ctx.db.close();
-            OfflineQueue.notify();
-            return merged;
-          });
-        });
-      });
-    },
-
-    countPending: function () {
-      return OfflineQueue.getAll().then(function (rows) {
-        return rows.filter(function (r) {
-          return (
-            r.status === "pending" ||
-            r.status === "failed" ||
-            r.status === "requires_auth"
-          );
-        }).length;
-      });
-    },
-
-    _listeners: [],
-    onStatusChange: function (cb) {
-      if (typeof cb === "function") OfflineQueue._listeners.push(cb);
-    },
-    notify: function () {
-      OfflineQueue.getAll().then(function (rows) {
-        var pending = (rows || []).filter(function (r) {
-          return r.status === "pending" || r.status === "syncing";
-        });
-        var attention = (rows || []).filter(function (r) {
-          return r.status === "failed" || r.status === "requires_auth";
-        });
-        var n = pending.length + attention.length;
-        OfflineQueue._listeners.forEach(function (cb) {
-          try {
-            cb(n);
-          } catch (e) {
-            /* ignore */
-          }
-        });
-        var el = document.getElementById("syncStatus");
-        if (el) {
-          if (n === 0) {
-            el.textContent = "Online - zsynchronizowano";
-            el.className = "sync-status sync-ok";
-          } else if (attention.length > 0) {
-            el.textContent = "Blad - " + attention.length + " wymaga uwagi";
-            el.className = "sync-status sync-error";
-          } else {
-            el.textContent = "Offline - " + n + " oczekuje";
-            el.className = "sync-status sync-pending";
-          }
-        }
-      });
-    },
-
-    // Migrate legacy localStorage queues into IndexedDB (best effort, once).
-    migrateLegacy: function () {
-      var keys = [
-        "osp_quick_queue_v2",
-        "osp_quicktrip_queue_v2",
-        "osp_quick_queue_v1",
-      ];
-      var migrated = 0;
-      keys.forEach(function (key) {
-        var raw = null;
-        try {
-          raw = localStorage.getItem(key);
-        } catch (e) {
-          raw = null;
-        }
-        if (!raw) return;
-        var parsed = null;
-        try {
-          parsed = JSON.parse(raw);
-        } catch (e) {
-          parsed = null;
-        }
-        if (!Array.isArray(parsed)) return;
-        parsed.forEach(function (item) {
-          if (!item || !item.payload) return;
-          var op = {
-            id: item.localId || item._localId || item._local_id || uuid(),
-            type: "trip.start",
-            payload: item.payload,
-            createdAt: item.queuedAt || Date.now(),
-            status: "pending",
-          };
-          OfflineQueue.enqueue(op)
-            .then(function () {
-              migrated += 1;
-            })
-            .catch(function () {});
-        });
-        try {
-          localStorage.removeItem(key);
-        } catch (e) {
-          /* ignore */
-        }
-      });
-      return migrated;
-    },
-  };
-
-  OfflineQueue.showPending = function () {
-    var modal = document.getElementById("pendingOpsModal");
-    if (!modal) {
-      modal = document.createElement("div");
-      modal.id = "pendingOpsModal";
-      modal.style.cssText =
-        "display:none;position:fixed;inset:0;z-index:10000;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);";
-      modal.innerHTML =
-        '<div style="background:#fff;max-width:480px;width:90%;max-height:80vh;overflow:auto;border-radius:12px;padding:16px;margin:auto;margin-top:10vh;">' +
-        '<h3 style="margin:0 0 12px;">Oczekujące operacje</h3>' +
-        '<div id="pendingOpsList"></div>' +
-        '<div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">' +
-        '<button type="button" id="pendingOpsRetryAll" class="btn btn-primary btn-sm">Ponów wszystkie</button>' +
-        '<button type="button" id="pendingOpsClose" class="btn btn-secondary btn-sm">Zamknij</button>' +
-        "</div></div>";
-      document.body.appendChild(modal);
+  async function notify() {
+    var status = document.getElementById("syncStatus");
+    if (!status || !currentActor()) return;
+    try {
+      var rows = await all();
+      var mine = rows.filter(owned);
+      var errors = mine.filter(function (op) { return op.status === "failed"; }).length;
+      var legacy = hasLegacy(rows);
+      status.className = "sync-status " +
+        (errors || legacy ? "sync-error" : mine.length || !navigator.onLine ? "sync-pending" : "sync-ok");
+      status.textContent = (mine.length ? "Do synchronizacji: " + mine.length :
+        !navigator.onLine ? "Brak połączenia" : "Brak oczekujących wyjazdów") +
+        (errors ? " · Do sprawdzenia: " + errors : "") +
+        (legacy ? " · Starsze zapisy wymagają weryfikacji" : "");
+    } catch (_) {
+      status.textContent = "Pamięć offline niedostępna.";
+      status.className = "sync-status sync-error";
     }
-    var list = document.getElementById("pendingOpsList");
-    OfflineQueue.getAll().then(function (rows) {
-      if (!list) return;
-      if (!rows || !rows.length) {
-        list.textContent = "";
-        var empty = document.createElement("p");
-        empty.textContent = "Brak oczekujących operacji.";
-        list.appendChild(empty);
-        return;
+  }
+
+  async function jsonFetch(path, options) {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 15000);
+    try {
+      var response = await fetch(path, Object.assign({
+        redirect: "error", cache: "no-store", signal: controller.signal,
+      }, options));
+      var data = await response.json().catch(function () { return null; });
+      return { ok: response.ok, status: response.status, data: data };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function credentials() {
+    var reply = await jsonFetch("/api/session", { headers: { Accept: "application/json" } });
+    return reply.ok && reply.data && reply.data.user_id === currentActor() &&
+      reply.data.csrf_token ? reply.data : null;
+  }
+
+  async function send(op, auth) {
+    if (!owned(op) || auth.user_id !== op.actor) return { state: "queued" };
+    var form = new FormData();
+    op.fields.forEach(function (item) { form.append(item[0], item[1]); });
+    form.set("client_mutation_id", op.id);
+    var reply = await jsonFetch(op.endpoint, {
+      method: "POST", body: form,
+      headers: {
+        Accept: "application/json", "X-CSRFToken": auth.csrf_token, "X-OSP-Actor": op.actor,
+      },
+    });
+    if (reply.ok && reply.data && reply.data.success === true &&
+        Number.isInteger(reply.data.trip_id) && reply.data.trip_id > 0) {
+      await remove(op.id);
+      return { state: "saved", data: reply.data };
+    }
+    if ([400, 404, 409, 422].includes(reply.status) && reply.data) {
+      op.status = "failed";
+      op.lastError = reply.data.message || "Serwer odrzucił zapis.";
+      await put(op);
+      return { state: "rejected", message: op.lastError };
+    }
+    // Expired session, server error or unexpected response: never drop the record.
+    return { state: "queued" };
+  }
+
+  function locked(work) {
+    // Serial in this tab; Web Locks also coordinate tabs where available.
+    var execute = function () {
+      return navigator.locks ? navigator.locks.request("osp-trip-outbox-v2", work) : work();
+    };
+    var next = running.then(execute, execute);
+    running = next.catch(function () {});
+    return next;
+  }
+
+  async function submit(path, form) {
+    if (!currentActor() || !isTripEndpoint(path)) throw new Error("Nie można zapisać operacji.");
+    var op = {
+      id: window.crypto.randomUUID(), version: VERSION, actor: currentActor(),
+      endpoint: path, createdAt: Date.now(), status: "pending",
+      fields: Array.from(form).filter(function (item) {
+        return typeof item[1] === "string" && ![
+          "_csrf_token", "csrf_token", "client_mutation_id", "_client_mutation_id",
+        ].includes(item[0]);
+      }),
+    };
+    return locked(async function () {
+      var existing = (await all()).find(function (row) {
+        return owned(row) && row.endpoint === path && row.status === "pending" &&
+          (path.endsWith("/finish") || JSON.stringify(row.fields) === JSON.stringify(op.fields));
+      });
+      if (existing) {
+        throw new Error("Ten zapis już oczekuje. Sprawdź kolejkę synchronizacji.");
       }
-      list.textContent = "";
-      rows.forEach(function (op) {
-        var div = document.createElement("div");
-        div.style.cssText = "border-bottom:1px solid #eee;padding:8px 0;";
-        var strong = document.createElement("strong");
-        strong.textContent = op.type || "operacja";
-        div.appendChild(strong);
-        div.appendChild(document.createTextNode(" "));
-        var status = document.createElement("span");
-        status.style.cssText = "font-size:12px;color:#666;";
-        status.textContent = op.status || "";
-        div.appendChild(status);
-        div.appendChild(document.createElement("br"));
-        var err = document.createElement("span");
-        err.style.cssText = "font-size:12px;";
-        err.textContent = op.lastError || "";
-        div.appendChild(err);
-        if (op.status === "requires_auth" || op.status === "failed") {
-          var btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "btn btn-sm";
-          btn.setAttribute("data-retry", op.id);
-          btn.textContent = "Ponów";
-          div.appendChild(document.createTextNode(" "));
-          div.appendChild(btn);
+      await put(op); // Success only after the write transaction commits.
+      var result = { state: "queued" };
+      if (navigator.onLine) {
+        try {
+          var auth = await credentials();
+          if (auth) result = await send(op, auth);
+          // For an immediate validation error the form remains editable.
+          if (result.state === "rejected") await remove(op.id);
+        } catch (_) {
+          // Outcome uncertain: preserve the same id and payload for retry.
+          result = { state: "queued" };
         }
-        list.appendChild(div);
-      });
-
-      list.querySelectorAll("[data-retry]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          var id = btn.getAttribute("data-retry");
-          OfflineQueue.update(id, { status: "pending", lastError: null }).then(
-            function () {
-              if (typeof window.ospFlushQueue === "function")
-                window.ospFlushQueue();
-            },
-          );
-        });
-      });
+      }
+      await notify();
+      return result;
     });
+  }
 
-    modal.style.display = "flex";
-    var closeBtn = document.getElementById("pendingOpsClose");
-    if (closeBtn)
-      closeBtn.onclick = function () {
-        modal.style.display = "none";
+  function flush() {
+    if (!navigator.onLine || !currentActor()) return Promise.resolve();
+    return locked(async function () {
+      var changed = false;
+      try {
+        var pending = (await all()).filter(function (op) {
+          return owned(op) && op.status === "pending";
+        }).sort(function (a, b) { return a.createdAt - b.createdAt; });
+        if (!pending.length) return;
+        var auth = await credentials();
+        if (!auth) return;
+        for (var op of pending) {
+          var result = await send(op, auth);
+          if (result.state === "queued") break;
+          if (result.state === "saved") changed = true;
+        }
+      } catch (_) {
+        // Preserve the outbox and retry when the next network/page event fires.
+      } finally {
+        await notify();
+        if (changed && window.ActiveTrip) window.ActiveTrip.syncFromServer();
+      }
+    });
+  }
+
+  async function showPending() {
+    var rows;
+    try {
+      rows = await all();
+    } catch (_) {
+      return;
+    }
+    var dialog = document.getElementById("pendingOpsDialog");
+    if (!dialog) {
+      dialog = document.createElement("dialog");
+      dialog.id = "pendingOpsDialog";
+      document.body.appendChild(dialog);
+    }
+    dialog.replaceChildren();
+    var title = document.createElement("h2");
+    title.textContent = "Wyjazdy oczekujące na synchronizację";
+    dialog.appendChild(title);
+    var mine = rows.filter(owned);
+    if (!mine.length) dialog.append("Brak oczekujących operacji tego konta.");
+    if (hasLegacy(rows)) {
+      var warning = document.createElement("p");
+      warning.textContent = "Starsze wpisy pozostają na urządzeniu. Nie będą wysłane automatycznie; skontaktuj się z administratorem.";
+      dialog.appendChild(warning);
+    }
+    mine.forEach(function (op) {
+      var line = document.createElement("p");
+      var label = op.endpoint.endsWith("/finish") ? "Zakończenie wyjazdu" : "Zapis wyjazdu";
+      line.textContent = label + " · " + new Date(op.createdAt).toLocaleString("pl-PL") +
+        " · " + (op.lastError || "oczekuje");
+      var details = document.createElement("details");
+      var summary = document.createElement("summary");
+      summary.textContent = "Dane do sprawdzenia";
+      details.appendChild(summary);
+      var fieldLabels = {
+        vehicle_id: "Pojazd (ID)", date: "Data", driver: "Kierowca",
+        time_start: "Godzina wyjazdu", time_end: "Godzina powrotu",
+        odo_start: "Licznik początkowy", odo_end: "Licznik końcowy",
+        purpose: "Cel", purpose_select: "Cel", purpose_custom: "Cel",
+        notes: "Uwagi", "eq_id[]": "Sprzęt (ID)", "eq_qty[]": "Ilość", "eq_min[]": "Minuty",
       };
-    var retryAll = document.getElementById("pendingOpsRetryAll");
-    if (retryAll)
-      retryAll.onclick = function () {
-        OfflineQueue.getAll().then(function (rows) {
-          (rows || []).forEach(function (op) {
-            if (op.status === "failed" || op.status === "requires_auth") {
-              OfflineQueue.update(op.id, {
-                status: "pending",
-                lastError: null,
-              });
+      if (op.endpoint.endsWith("/finish")) details.append("ID wyjazdu: " + op.endpoint.split("/")[3]);
+      var values = document.createElement("ul");
+      op.fields.forEach(function (item) {
+        if (!Object.hasOwn(fieldLabels, item[0]) || !item[1] || item[1] === "__inne__") return;
+        var li = document.createElement("li");
+        li.textContent = fieldLabels[item[0]] + ": " + item[1];
+        values.appendChild(li);
+      });
+      details.appendChild(values);
+      if (op.status === "failed") {
+        var retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Ponów";
+        retry.onclick = function () {
+          locked(async function () {
+            var current = (await all()).find(function (row) { return row.id === op.id; });
+            if (current && owned(current) && current.status === "failed") {
+              current.status = "pending";
+              await put(current);
             }
-          });
-          setTimeout(function () {
-            if (typeof window.ospFlushQueue === "function")
-              window.ospFlushQueue();
-          }, 50);
-        });
-      };
-  };
-
-  // Wire syncStatus click to show pending list.
-  document.addEventListener("DOMContentLoaded", function () {
-    var el = document.getElementById("syncStatus");
-    if (el) {
-      var openPending = function () {
-        if (
-          window.OfflineQueue &&
-          typeof window.OfflineQueue.showPending === "function"
-        ) {
-          window.OfflineQueue.showPending();
-        }
-      };
-      el.addEventListener("click", openPending);
-      el.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openPending();
-        }
-      });
-    }
-    document.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape") return;
-      var modal = document.getElementById("pendingOpsModal");
-      if (modal && modal.style.display !== "none") {
-        modal.style.display = "none";
+          }).then(flush).then(showPending).catch(notify);
+        };
+        var discard = document.createElement("button");
+        discard.type = "button";
+        discard.textContent = "Usuń lokalny wpis";
+        discard.onclick = function () {
+          if (!window.confirm("Usuń tylko po sprawdzeniu wpisu w ewidencji. Kontynuować?")) return;
+          return locked(async function () {
+            var current = (await all()).find(function (row) { return row.id === op.id; });
+            if (current && owned(current) && current.status === "failed") await remove(op.id);
+          }).then(notify).then(showPending).catch(notify);
+        };
+        details.append(retry, " ", discard);
       }
+      dialog.append(line, details);
     });
-  });
-
-  window.OfflineQueue = OfflineQueue;
-
-  // Auto-migrate on load.
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      OfflineQueue.migrateLegacy();
-      OfflineQueue.notify();
-    });
-  } else {
-    OfflineQueue.migrateLegacy();
-    OfflineQueue.notify();
+    var refresh = document.createElement("button");
+    refresh.type = "button";
+    refresh.textContent = "Synchronizuj";
+    refresh.onclick = function () { flush().then(showPending); };
+    var close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Zamknij";
+    close.onclick = function () { dialog.close(); };
+    dialog.append(refresh, " ", close);
+    if (!dialog.open) dialog.showModal();
   }
+
+  window.OfflineQueue = { submit: submit, flush: flush, notify: notify };
+  window.addEventListener("online", flush);
+  window.addEventListener("offline", notify);
+  document.addEventListener("DOMContentLoaded", function () {
+    var status = document.getElementById("syncStatus");
+    if (status && currentActor()) {
+      status.addEventListener("click", showPending);
+      notify();
+      flush();
+      setInterval(function () { if (!document.hidden) flush(); }, 30000);
+    }
+  });
 })();

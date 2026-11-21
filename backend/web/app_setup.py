@@ -22,7 +22,7 @@ def configure_session_security(app: Flask) -> None:
 
 
 def _is_json_request() -> bool:
-    if request.is_json:
+    if request.path.startswith("/api/") or request.is_json:
         return True
     accept = (request.headers.get("Accept") or "").lower()
     xrw = (request.headers.get("X-Requested-With") or "").lower()
@@ -41,9 +41,19 @@ def _csrf_failure_response() -> Any:
 
 
 def register_request_guards(app: Flask) -> None:
+    def expired_session() -> Any:
+        session.clear()
+        if _is_json_request():
+            return jsonify(success=False, message="Sesja wygasła. Zaloguj się ponownie."), 401
+        flash("Sesja wygasła. Zaloguj się ponownie.", "error")
+        return redirect(url_for("login"))
+
     @app.before_request
     def csrf_protect() -> Any:
         g.csp_nonce = secrets.token_urlsafe(16)
+        mutating = request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        if request.path.startswith("/api/") and mutating and not session.get("user_id"):
+            return jsonify(success=False, message="Zaloguj się ponownie."), 401
         if request.endpoint not in {"login", "logout", "health", "static"}:
             last_seen = session.get("session_started_at")
             if "user_id" in session and last_seen:
@@ -53,14 +63,11 @@ def register_request_guards(app: Flask) -> None:
                     ttl_seconds = lifetime.total_seconds() if lifetime else 8 * 3600
                     age_seconds = (datetime.now(UTC) - started_at).total_seconds()
                     if age_seconds > ttl_seconds:
-                        session.clear()
-                        flash("Sesja wygasła. Zaloguj się ponownie.", "error")
-                        return redirect(url_for("login"))
+                        return expired_session()
                 except (TypeError, ValueError):
-                    session.clear()
-                    return redirect(url_for("login"))
+                    return expired_session()
 
-        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        if mutating:
             token = session.get("_csrf_token")
             if request.is_json:
                 req_token = request.headers.get("X-CSRFToken")
@@ -76,19 +83,40 @@ def register_request_guards(app: Flask) -> None:
             if not token or not req_token:
                 return _csrf_failure_response()
 
-            if not hmac.compare_digest(str(token), str(req_token)):
+            if not hmac.compare_digest(str(token).encode(), str(req_token).encode()):
                 return _csrf_failure_response()
 
-    @app.after_request
-    def rotate_csrf_on_success(response: Any) -> Any:
-        """Rotate CSRF token after successful POST to limit token reuse window."""
-        if request.method in {"POST", "PUT", "PATCH", "DELETE"} and response.status_code < 400:
+        actor = request.headers.get("X-OSP-Actor")
+        if actor is not None and (not actor or actor != str(session.get("user_id") or "")):
+            return jsonify(success=False, message="Zmieniono konto. Odśwież stronę."), 403
+
+    @app.get("/api/session", endpoint="api_session")
+    def api_session() -> Any:
+        user_id = session.get("user_id")
+        if not user_id:
+            return jsonify(success=False, message="Zaloguj się ponownie."), 401
+        if "_csrf_token" not in session:
             session["_csrf_token"] = secrets.token_hex(32)
-        return response
+        return jsonify(user_id=str(user_id), csrf_token=session["_csrf_token"])
+
+
+def static_revision(app: Flask) -> str:
+    """One revision for the worker and all files it may cache."""
+    root = os.path.join(app.root_path, "static")
+    digest = hashlib.sha256()
+    for directory, dirs, files in os.walk(root):
+        dirs.sort()
+        for filename in sorted(files):
+            path = os.path.join(directory, filename)
+            digest.update(os.path.relpath(path, root).encode())
+            with open(path, "rb") as asset:
+                digest.update(hashlib.file_digest(asset, "sha256").digest())
+    return digest.hexdigest()[:16]
 
 
 def register_context_processors(app: Flask) -> None:
     static_root = os.path.realpath(os.path.join(app.root_path, "static"))
+    app.config["OSP_ASSET_REVISION"] = static_revision(app)
 
     @app.context_processor
     def inject_csrf_token() -> dict[str, Any]:
@@ -100,29 +128,11 @@ def register_context_processors(app: Flask) -> None:
         def asset_url(filename: str) -> str:
             filepath = os.path.realpath(os.path.join(static_root, filename))
             if not filepath.startswith(static_root + os.sep):
-                mtime = 0
-            else:
-                try:
-                    mtime = int(os.path.getmtime(filepath))
-                except (OSError, ValueError):
-                    mtime = 0
-            return url_for("static", filename=filename, v=mtime)
+                return url_for("static", filename=filename)
+            return url_for("static", filename=filename, v=app.config["OSP_ASSET_REVISION"])
 
         def sw_url() -> str:
-            sw_assets = ("sw.js", "main.css", "mobile.css", "login.css", "app.js", "manifest.json")
-            version_seed = []
-            for asset in sw_assets:
-                filepath = os.path.realpath(os.path.join(static_root, asset))
-                if not filepath.startswith(static_root + os.sep):
-                    version_seed.append(f"{asset}:0")
-                    continue
-                try:
-                    mtime = int(os.path.getmtime(filepath))
-                except (OSError, ValueError):
-                    mtime = 0
-                version_seed.append(f"{asset}:{mtime}")
-            version_hash = hashlib.sha1("|".join(version_seed).encode("utf-8")).hexdigest()[:12]
-            return url_for("sw", v=version_hash)
+            return url_for("sw", v=app.config["OSP_ASSET_REVISION"])
 
         def csp_nonce() -> str:
             return getattr(g, "csp_nonce", "")
@@ -160,9 +170,17 @@ def register_security_headers(app: Flask) -> None:
         except Exception:
             max_age = 0
 
-        if request.path.startswith("/static/") and not app.debug and max_age > 0:
+        if (
+            request.endpoint == "static"
+            and request.args.get("v") == app.config["OSP_ASSET_REVISION"]
+            and response.status_code in (200, 304)
+            and not app.debug
+            and max_age > 0
+        ):
             response.headers["Cache-Control"] = f"public, max-age={max_age}, immutable"
-        elif app.debug:
+        elif request.endpoint == "static":
+            response.headers["Cache-Control"] = "no-cache"
+        else:
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response.headers["Pragma"] = "no-cache"
             response.headers["Expires"] = "0"

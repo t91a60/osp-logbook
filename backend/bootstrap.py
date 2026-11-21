@@ -55,6 +55,7 @@ def ensure_bootstrap_admin(_app: Flask) -> None:
                     """
                     INSERT INTO users (username, password, display_name, is_admin)
                     VALUES (%s, %s, %s, TRUE)
+                    ON CONFLICT (username) DO NOTHING
                     """,
                     (username, pw_hash, display_name),
                 )

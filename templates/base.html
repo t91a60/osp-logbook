@@ -14,6 +14,7 @@
     />
     <meta name="apple-mobile-web-app-title" content="OSP Logbook" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <meta name="osp-account-id" content="{{ session.get('user_id', '') }}" />
     <meta
       name="current-user"
       content="{{ session.display_name or session.get('username', '') }}"
@@ -241,14 +242,15 @@
     </nav>
     {% endif %}
 
-    <div
+    {% if session.user_id %}
+    <button type="button"
       id="syncStatus"
       class="sync-status sync-ok"
-      role="status"
       aria-live="polite"
     >
-      Online — zsynchronizowano
-    </div>
+      Sprawdzanie synchronizacji
+    </button>
+    {% endif %}
 
     <script src="{{ asset_url('js/osp-offline.js') }}" defer></script>
     <script src="{{ asset_url('app.js') }}" defer></script>

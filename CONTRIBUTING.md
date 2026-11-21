@@ -4,11 +4,8 @@
 
 Przed zmianą kodu:
 1. PRODUCT_SCOPE.md
-2. AGENTS.md
-3. HERMES_PLAN.md
-4. SECURITY.md
-
-Nie zaczynaj od historycznego RED_TEAM_AUDIT.md jako backlogu.
+2. [Audyt pilotażowy](docs/AUDYT_PILOTAZOWY.md)
+3. SECURITY.md
 
 ## Development setup
 
@@ -19,6 +16,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 cp .env.example .env
+set -a; . ./.env; set +a
 python run.py
 ```
 
@@ -26,6 +24,7 @@ Windows:
 ```powershell
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-dev.txt
+# Ustaw zmienne zgodnie z instrukcją PowerShell w README.md.
 python run.py
 ```
 
@@ -37,6 +36,7 @@ Minimalnie przed commitem:
 ruff check backend tests app.py run.py
 pyright
 pytest tests/ -q
+node --test tests/js/*.test.cjs
 ```
 
 Dla zmian DB/repository/offline/report uruchom także właściwe testy integracyjne.

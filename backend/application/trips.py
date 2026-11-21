@@ -17,6 +17,8 @@ No Flask imports anywhere in this module.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
 from dataclasses import dataclass
 
@@ -41,6 +43,12 @@ from backend.services.audit_service import AuditService
 class _ExistingTrip(Exception):
     def __init__(self, trip_id: int):
         self.trip_id = trip_id
+
+
+def _replayed_trip(existing: dict, actor: str) -> int:
+    if existing.get("deleted_at") or existing.get("added_by") != actor:
+        raise ValidationError("Identyfikator operacji jest już użyty.")
+    return int(existing["id"])
 
 
 # ---------------------------------------------------------------------------
@@ -118,7 +126,7 @@ class AddTripUseCase:
                 raise ValidationError("Nieprawidłowy identyfikator operacji.") from None
             existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
             if existing:
-                return int(existing["id"])
+                return _replayed_trip(existing, cmd.added_by)
 
         # ── 1. Validate fields ──────────────────────────────────────────
         try:
@@ -164,7 +172,7 @@ class AddTripUseCase:
             if mutation_id:
                 existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
                 if existing:
-                    return int(existing["id"])
+                    return _replayed_trip(existing, cmd.added_by)
             raise
 
         # ── 4. Side effects (best-effort, non-fatal) ────────────────────
@@ -242,7 +250,7 @@ class StartTripUseCase:
             raise ValidationError("Nieprawidłowy identyfikator operacji.") from None
         existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
         if existing:
-            raise _ExistingTrip(existing["id"])
+            raise _ExistingTrip(_replayed_trip(existing, cmd.added_by.strip()))
         return mutation_id
 
     def execute_instance(self, cmd: StartTripCommand) -> int:
@@ -293,7 +301,7 @@ class StartTripUseCase:
             if mutation_id:
                 existing = self._trip_repo.get_by_client_mutation_id(mutation_id)
                 if existing:
-                    return int(existing["id"])
+                    return _replayed_trip(existing, actor)
             raise ValidationError(
                 "Pojazd ma już aktywny wyjazd. Zakończ go przed rozpoczęciem nowego."
             ) from exc
@@ -348,6 +356,7 @@ class FinishTripCommand:
     added_by: str
     client_mutation_id: str | None = None
     equipment_used: list[dict] | None = None
+    notes: str | None = None
 
 
 class FinishTripUseCase:
@@ -374,20 +383,23 @@ class FinishTripUseCase:
             raise ValidationError("Km koniec jest wymagany.")
         return odo_end
 
-    def _idempotent_result(self, trip, trip_id, odo_end, time_end):
-        if _to_int(trip.get("odo_end")) == odo_end and str(trip.get("time_end") or "") == time_end:
+    def _idempotent_result(self, trip, trip_id, odo_end, time_end, digest, equipment):
+        if digest and digest == trip.get("finish_mutation_digest"):
+            return trip_id
+        if (
+            not digest and not equipment and not trip.get("finish_mutation_digest")
+            and _to_int(trip.get("odo_end")) == odo_end
+            and str(trip.get("time_end") or "") == time_end
+        ):
             return trip_id
         raise ValidationError("Wyjazd jest już zakończony.")
 
-    def _handle_race(self, trip_id, odo_end, time_end):
+    def _handle_race(self, trip_id, odo_end, time_end, digest, equipment):
         refreshed = self._trip_repo.get_by_id(trip_id)
         if refreshed and str(refreshed.get("status") or "") == TripStatus.COMPLETED.value:
-            if (
-                _to_int(refreshed.get("odo_end")) == odo_end
-                and str(refreshed.get("time_end") or "") == time_end
-            ):
-                return trip_id
-            raise ValidationError("Wyjazd jest już zakończony.")
+            return self._idempotent_result(
+                refreshed, trip_id, odo_end, time_end, digest, equipment,
+            )
         raise ValidationError("Nie udało się zakończyć wyjazdu. Spróbuj ponownie.")
 
     def execute_instance(self, cmd: FinishTripCommand) -> int:
@@ -405,13 +417,28 @@ class FinishTripUseCase:
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
 
+        digest = None
+        notes = (cmd.notes or "").strip() or None
+        if cmd.client_mutation_id:
+            try:
+                mutation_id = str(uuid.UUID(cmd.client_mutation_id))
+            except ValueError:
+                raise ValidationError("Nieprawidłowy identyfikator operacji.") from None
+            serialized = json.dumps(
+                [mutation_id, actor, trip_id, odo_end, time_end, cmd.equipment_used or [], notes],
+                sort_keys=True,
+            )
+            digest = hashlib.sha256(serialized.encode()).hexdigest()
+
         trip = self._trip_repo.get_by_id(trip_id)
         if not trip:
             raise NotFoundError("Nie znaleziono wyjazdu.")
 
         status = str(trip.get("status") or "")
         if status == TripStatus.COMPLETED.value:
-            return self._idempotent_result(trip, trip_id, odo_end, time_end)
+            return self._idempotent_result(
+                trip, trip_id, odo_end, time_end, digest, cmd.equipment_used,
+            )
 
         if status != TripStatus.ACTIVE.value:
             raise ValidationError("Wyjazd nie jest aktywny.")
@@ -422,7 +449,12 @@ class FinishTripUseCase:
                 f"Km koniec ({odo_end}) jest mniejszy niż km start ({odo_start})."
             )
 
-        if cmd.equipment_used:
+        if digest or notes:
+            row = self._trip_repo.finish(
+                trip_id, odo_end, time_end, equipment_used=cmd.equipment_used,
+                mutation_digest=digest, notes=notes,
+            )
+        elif cmd.equipment_used:
             row = self._trip_repo.finish(
                 trip_id,
                 odo_end,
@@ -432,7 +464,7 @@ class FinishTripUseCase:
         else:
             row = self._trip_repo.finish(trip_id, odo_end, time_end)
         if row is None:
-            return self._handle_race(trip_id, odo_end, time_end)
+            return self._handle_race(trip_id, odo_end, time_end, digest, cmd.equipment_used)
 
         AuditService.log(
             "Zakończenie",

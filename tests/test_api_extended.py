@@ -45,7 +45,7 @@ class TestApiTripExtended:
         mock_execute.assert_called_once()
 
     def test_add_trip_requires_login(self, client):
-        assert client.post("/api/trips", data={"vehicle_id": "1"}).status_code == 302
+        assert client.post("/api/trips", data={"vehicle_id": "1"}).status_code == 401
 
 
 class TestApiFuelExtended:
@@ -91,7 +91,7 @@ class TestApiFuelExtended:
         mock_execute.assert_called_once()
 
     def test_add_fuel_requires_login(self, client):
-        assert client.post("/api/fuel", data={"vehicle_id": "1"}).status_code == 302
+        assert client.post("/api/fuel", data={"vehicle_id": "1"}).status_code == 401
 
 
 class TestApiMaintenanceExtended:
@@ -142,4 +142,4 @@ class TestApiMaintenanceExtended:
         mock_execute.assert_called_once()
 
     def test_add_maintenance_requires_login(self, client):
-        assert client.post("/api/maintenance", data={"vehicle_id": "1"}).status_code == 302
+        assert client.post("/api/maintenance", data={"vehicle_id": "1"}).status_code == 401

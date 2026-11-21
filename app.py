@@ -9,7 +9,7 @@ from flask_limiter.util import get_remote_address
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from backend.bootstrap import ensure_bootstrap_admin
-from backend.config import get_config
+from backend.config import get_config, production_mode
 from backend.db import check_db_health, register_db
 from backend.web import (
     configure_session_security,
@@ -51,25 +51,31 @@ def create_app(config_class: object = None) -> Flask:
     if not app.config.get("DATABASE_URL"):
         raise RuntimeError("DATABASE_URL environment variable is not set.")
 
-    is_production = os.environ.get("FLASK_ENV", "development") == "production"
+    is_production = production_mode()
     ratelimit_storage_uri = (os.environ.get("RATELIMIT_STORAGE_URI") or "").strip()
     if is_production:
         if not ratelimit_storage_uri:
             raise RuntimeError(
                 "RATELIMIT_STORAGE_URI environment variable is required in production."
             )
-        if ratelimit_storage_uri == "memory://":
+        if not ratelimit_storage_uri.startswith(("redis://", "rediss://", "redis+unix://")):
             raise RuntimeError("RATELIMIT_STORAGE_URI must use Redis backend in production.")
-    if not ratelimit_storage_uri:
-        ratelimit_storage_uri = "memory://"
+        secret_key = app.config["SECRET_KEY"]
+        if not isinstance(secret_key, str) or len(secret_key) < 32:
+            raise RuntimeError("SECRET_KEY requires at least 32 random characters in production.")
+        bootstrap_password = os.environ.get("BOOTSTRAP_ADMIN_PASSWORD", "")
+        if bootstrap_password and len(bootstrap_password.strip()) < 16:
+            raise RuntimeError("BOOTSTRAP_ADMIN_PASSWORD requires at least 16 characters.")
+        app.config.update(DEBUG=False, USE_HTTPS=True, MAX_CONTENT_LENGTH=2 * 1024 * 1024)
 
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    if os.environ.get("OSP_TRUST_PROXY") == "1":
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
     global _limiter
     _limiter = Limiter(
         key_func=get_remote_address,
         default_limits=[],
-        storage_uri=ratelimit_storage_uri,
+        storage_uri=ratelimit_storage_uri or "memory://",
     )
     _limiter.init_app(app)
     configure_session_security(app)
@@ -111,9 +117,11 @@ def create_app(config_class: object = None) -> Flask:
 app = create_app()
 
 if __name__ == "__main__":
-    import os
+    if production_mode():
+        raise SystemExit("Use Gunicorn to run OSP Logbook in production.")
 
     port = int(os.environ.get("PORT", 5000))
+    host = os.environ.get("OSP_DEV_HOST", "127.0.0.1")
     use_https = app.config.get("USE_HTTPS", False)
     debug = app.config.get("DEBUG", True)
 
@@ -121,14 +129,14 @@ if __name__ == "__main__":
         cert_path = os.environ.get("OSP_SSL_CERT", "cert.pem")
         key_path = os.environ.get("OSP_SSL_KEY", "key.pem")
         if os.path.exists(cert_path) and os.path.exists(key_path):
-            print(f"\n  OSP Logbook dziala na https://0.0.0.0:{port}")
-            app.run(host="0.0.0.0", port=port, debug=False, ssl_context=(cert_path, key_path))
+            print(f"\n  OSP Logbook dziala na https://{host}:{port}")
+            app.run(host=host, port=port, debug=False, ssl_context=(cert_path, key_path))
         else:
             print(
                 "\n  HTTPS wlaczone, ale brak plikow cert.pem/key.pem "
                 "– uruchamiam certyfikat ad-hoc."
             )
-            app.run(host="0.0.0.0", port=port, debug=False, ssl_context="adhoc")
+            app.run(host=host, port=port, debug=False, ssl_context="adhoc")
     else:
-        print(f"\n  OSP Logbook dziala na http://0.0.0.0:{port} (DEBUG={debug})")
-        app.run(host="0.0.0.0", port=port, debug=debug)
+        print(f"\n  OSP Logbook dziala na http://{host}:{port} (DEBUG={debug})")
+        app.run(host=host, port=port, debug=debug)

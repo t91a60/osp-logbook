@@ -19,6 +19,7 @@
   {% endif %}
 
   <div class="form-section">
+    {% if not enabled %}
     <div class="form-section-title">Konfiguracja urządzenia</div>
     <div class="otp-config">
       <img class="otp-qr" src="{{ qr_data_uri }}" alt="Kod QR dla aplikacji uwierzytelniającej" width="200" height="200">
@@ -26,7 +27,6 @@
       <a class="otp-link" href="{{ otp_uri }}">Otwórz link otpauth w aplikacji uwierzytelniającej</a>
     </div>
 
-    {% if not enabled %}
     <form method="POST" action="{{ url_for('two_fa') }}" autocomplete="off">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
       <input type="hidden" name="action" value="enable" />
@@ -46,6 +46,11 @@
         <div class="form-field">
           <label class="form-label">Hasło (potwierdzenie) *</label>
           <input type="password" name="password" class="form-input" autocomplete="current-password" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="totp-disable-code">Kod z aplikacji *</label>
+          <input type="text" id="totp-disable-code" name="totp_code" class="form-input"
+            inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required />
         </div>
       </div>
       <button type="submit" class="btn btn-secondary">Wyłącz 2FA</button>

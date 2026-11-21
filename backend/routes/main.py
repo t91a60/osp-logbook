@@ -8,7 +8,6 @@ application layer (no Flask).  The route itself remains thin:
   - Template rendering
 """
 
-import hashlib
 import os
 from datetime import date
 from typing import Any
@@ -28,21 +27,11 @@ def register_routes(app: Flask) -> None:
     @app.route("/sw.js", endpoint="sw")
     def sw() -> ResponseReturnValue:
         static_root = os.path.realpath(os.path.join(current_app.root_path, "static"))
-        cache_assets = ["main.css", "mobile.css", "login.css", "app.js", "manifest.json"]
-        version_seed = []
-        for asset_name in cache_assets:
-            asset_path = os.path.realpath(os.path.join(static_root, asset_name))
-            if asset_path.startswith(static_root + os.sep):
-                try:
-                    version_seed.append(f"{asset_name}:{int(os.path.getmtime(asset_path))}")
-                except (OSError, ValueError):
-                    version_seed.append(f"{asset_name}:0")
         sw_path = os.path.realpath(os.path.join(static_root, "sw.js"))
         with open(sw_path, encoding="utf-8") as sw_file:
             sw_text = sw_file.read()
 
-        version_hash = hashlib.sha1("|".join(version_seed).encode("utf-8")).hexdigest()[:12]
-        cache_name = f"osp-logbook-{version_hash}"
+        cache_name = f"osp-logbook-{current_app.config['OSP_ASSET_REVISION']}"
         response = make_response(sw_text.replace("__SW_CACHE_NAME__", cache_name))
         response.headers["Content-Type"] = "application/javascript"
         response.headers["Service-Worker-Allowed"] = "/"

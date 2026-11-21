@@ -30,8 +30,8 @@ Thumbs.db
 /logs/
 /tmp/
 /.pytest_cache/
+/.ruff_cache/
 /migrations/
-/alembic/versions/
 /backend/__pycache__/
 /backend/**/__pycache__/
 /tests/

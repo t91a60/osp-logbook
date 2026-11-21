@@ -227,7 +227,7 @@
           Brak sprzętu przypisanego do tego pojazdu.
         </p>
         <p id="equipmentHint" class="hint-muted">
-          Dodaj pozycję i wpisz czas użycia w minutach.
+          Wybierz sprzęt i podaj ilość. Czas pracy wpisz dla sprzętu, który go wymaga.
         </p>
       </div>
 
@@ -538,6 +538,8 @@
   }
 
   var tripEquipmentOptions = [];
+  var equipmentRequest = 0;
+  var equipmentVehicle = null;
 
   function updateEquipmentHint() {
     var hint = document.getElementById('equipmentHint');
@@ -557,6 +559,7 @@
     var select = document.createElement('select');
     select.name = 'eq_id[]';
     select.className = 'form-select';
+    select.setAttribute('aria-label', 'Sprzęt');
     select.style.minHeight = '44px';
     select.style.flex = '1';
     var placeholder = document.createElement('option');
@@ -576,6 +579,7 @@
     minutesInput.name = 'eq_min[]';
     minutesInput.className = 'form-input';
     minutesInput.placeholder = 'min';
+    minutesInput.setAttribute('aria-label', 'Czas pracy w minutach');
     minutesInput.min = '1';
     minutesInput.step = '1';
     minutesInput.inputMode = 'numeric';
@@ -584,9 +588,24 @@
     if (minutes) minutesInput.value = String(minutes);
 
     var qtyInput = document.createElement('input');
-    qtyInput.type = 'hidden';
+    qtyInput.type = 'number';
     qtyInput.name = 'eq_qty[]';
+    qtyInput.className = 'form-input';
+    qtyInput.min = '1';
+    qtyInput.step = '1';
+    qtyInput.style.width = '80px';
+    qtyInput.setAttribute('aria-label', 'Ilość sprzętu');
     qtyInput.value = '1';
+    function updateLimits() {
+      var selected = tripEquipmentOptions.find(function(eq) { return String(eq.id) === select.value; });
+      minutesInput.hidden = !selected || !selected.track_runtime;
+      minutesInput.required = !!selected && !!selected.track_runtime;
+      if (minutesInput.hidden) minutesInput.value = '';
+      if (selected && selected.quantity > 0) qtyInput.max = String(selected.quantity);
+      else qtyInput.removeAttribute('max');
+    }
+    select.addEventListener('change', updateLimits);
+    updateLimits();
 
     var removeBtn = document.createElement('button');
     removeBtn.type = 'button';
@@ -614,16 +633,13 @@
       var eqVal = (eq && eq.value ? eq.value : '').trim();
       var minsVal = (mins && mins.value ? mins.value : '').trim();
 
-      if (!eqVal && !minsVal) {
-        showToast('Usuń pustą pozycję sprzętu albo uzupełnij sprzęt i czas użycia.', 'error');
-        eq && eq.focus();
-        return false;
-      }
       if (!eqVal) {
         showToast('Wybierz sprzęt dla każdej dodanej pozycji.', 'error');
         eq && eq.focus();
         return false;
       }
+      var selected = tripEquipmentOptions.find(function(item) { return String(item.id) === eqVal; });
+      if (!selected || !selected.track_runtime) continue;
       if (!minsVal) {
         showToast('Podaj czas użycia sprzętu (minuty).', 'error');
         mins && mins.focus();
@@ -651,36 +667,49 @@
     var addBtn = document.getElementById('equipmentAddBtn');
     var hint = document.getElementById('equipmentHint');
     if (!section) return;
+    if (vehicleId && equipmentVehicle === vehicleId) return;
+    var ticket = ++equipmentRequest;
+    equipmentVehicle = vehicleId;
     if (!vehicleId) {
-      section.style.display = 'none';
+      section.classList.add('hidden');
       tripEquipmentOptions = [];
       if (list) list.innerHTML = '';
       return;
     }
 
-    section.style.display = 'block';
+    section.classList.remove('hidden');
+    tripEquipmentOptions = [];
     list.innerHTML = '<span class="skeleton skeleton-h14"></span>';
     empty.style.display = 'none';
-    if (addBtn) addBtn.style.display = 'none';
+    if (addBtn) addBtn.classList.add('hidden');
     if (hint) hint.style.display = 'none';
 
-    fetch('/api/vehicle/' + vehicleId + '/equipment')
-      .then(function(r) { return r.json(); })
+    fetch('/api/vehicle/' + encodeURIComponent(vehicleId) + '/equipment')
+      .then(function(r) {
+        if (!r.ok) throw new Error('Nie udało się pobrać sprzętu.');
+        return r.json();
+      })
       .then(function(items) {
-        tripEquipmentOptions = Array.isArray(items) ? items : [];
+        if (ticket !== equipmentRequest) return;
+        if (!Array.isArray(items)) throw new Error('Nieprawidłowa odpowiedź serwera.');
+        tripEquipmentOptions = items;
         list.innerHTML = '';
         if (!tripEquipmentOptions.length) {
+          empty.textContent = 'Brak sprzętu przypisanego do tego pojazdu.';
           empty.style.display = 'block';
           return;
         }
-        if (addBtn) addBtn.style.display = 'inline-flex';
+        if (addBtn) addBtn.classList.remove('hidden');
         updateEquipmentHint();
       })
       .catch(function() {
+        if (ticket !== equipmentRequest) return;
+        equipmentVehicle = null;
         tripEquipmentOptions = [];
         list.innerHTML = '';
+        empty.textContent = 'Nie udało się pobrać sprzętu. Sprawdź połączenie i odśwież stronę.';
         empty.style.display = 'block';
-        if (addBtn) addBtn.style.display = 'none';
+        if (addBtn) addBtn.classList.add('hidden');
       });
   }
 </script>
