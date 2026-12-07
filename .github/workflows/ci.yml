@@ -57,6 +57,9 @@ jobs:
       - name: Type check with pyright
         run: .venv/bin/pyright
 
+      - name: Audit dependencies
+        run: .venv/bin/pip-audit
+
       - name: Browser-script regression tests
         run: node --test tests/js/*.test.cjs
 

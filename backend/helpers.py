@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import re
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
@@ -7,11 +9,71 @@ from typing import Any
 from flask import abort, redirect, session, url_for
 
 
+def session_fingerprint(password_hash: Any) -> str:
+    """Fingerprint of the password hash carried by the session.
+
+    A password change alters the hash, so every older signed cookie stops
+    matching; a deleted account simply has no row left to match.
+    """
+    return hashlib.sha256(str(password_hash or "").encode()).hexdigest()
+
+
+def _load_session_key_from_db(user_id: Any) -> str | None:
+    from backend.db import get_cursor, get_db
+
+    conn = get_db()
+    cur = get_cursor(conn)
+    try:
+        cur.execute("SELECT password FROM users WHERE id = %s", (user_id,))
+        row = cur.fetchone()
+        return session_fingerprint(row["password"]) if row else None
+    finally:
+        cur.close()
+
+
+def _session_status(user_id: Any, session_key: Any) -> bool | None:
+    """True = revoked, False = valid, None = cannot verify right now.
+
+    PostgreSQL is the authority, and a positive result is deliberately never
+    cached: that is what makes a failed cache invalidation harmless. Any cache
+    would have to be keyed by a durable version that both the committed
+    mutation and the reader consult, and the users row already is that version.
+    """
+    if not session_key:
+        # Cookie issued before fingerprinting existed: force reauthentication
+        # instead of letting it pass unchecked. Synthetic/legacy sessions with
+        # no start timestamp keep the old behavior.
+        return bool(session.get("session_started_at"))
+    try:
+        current = _load_session_key_from_db(user_id)
+    except Exception:
+        return None
+    if current is None:
+        return True  # account no longer exists
+    return not hmac.compare_digest(str(session_key), str(current))
+
+
+def _enforce_session_validity() -> Any:
+    """Return None when valid, redirect when revoked, abort when unverifiable."""
+    status = _session_status(session["user_id"], session.get("session_key"))
+    if status is False:
+        return None
+    if status is True:
+        session.clear()
+        return redirect(url_for("login"))
+    # DB unavailable: deny this request, but keep the signed cookie so the
+    # user is not forced to sign in again once PostgreSQL recovers.
+    abort(503, description="Nie można zweryfikować sesji. Spróbuj ponownie.")
+
+
 def login_required[**P](f: Callable[P, Any]) -> Callable[P, Any]:
     @wraps(f)
     def decorated(*args: P.args, **kwargs: P.kwargs) -> Any:
         if "user_id" not in session:
             return redirect(url_for("login"))
+        revoked = _enforce_session_validity()
+        if revoked is not None:
+            return revoked
         return f(*args, **kwargs)
 
     return decorated
@@ -49,6 +111,9 @@ def admin_required[**P](f: Callable[P, Any]) -> Callable[P, Any]:
     def decorated(*args: P.args, **kwargs: P.kwargs) -> Any:
         if "user_id" not in session:
             return redirect(url_for("login"))
+        revoked = _enforce_session_validity()
+        if revoked is not None:
+            return revoked
         if not is_current_user_admin():
             abort(403)
         return f(*args, **kwargs)

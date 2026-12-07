@@ -177,6 +177,14 @@ def register_routes(app: Flask) -> None:
                                     form.is_admin,
                                 ),
                             )
+                            AuditService.log(
+                                "Dodanie",
+                                "Użytkownik",
+                                f"Dodano użytkownika {form.username}.",
+                                user_id=session.get("user_id"),
+                                username=session.get("username"),
+                                cur=cur,
+                            )
                             conn.commit()
                             flash("Uzytkownik dodany.", "success")
                         except IntegrityError:
@@ -191,12 +199,34 @@ def register_routes(app: Flask) -> None:
                         for e in errors:
                             flash(e, "error")
                     else:
+                        # One canonical integer ID drives the UPDATE, the audit
+                        # entry and the session revocation.
+                        try:
+                            uid_int = int(form.uid)
+                        except (TypeError, ValueError):
+                            uid_int = 0
+                        if uid_int <= 0:
+                            flash("Nieprawidłowe ID użytkownika.", "error")
+                            return redirect(url_for("users"))
                         cur.execute(
-                            "UPDATE users SET password = %s WHERE id = %s",
-                            (generate_password_hash(form.new_password), form.uid),
+                            "UPDATE users SET password = %s WHERE id = %s RETURNING username",
+                            (generate_password_hash(form.new_password), uid_int),
                         )
-                        conn.commit()
-                        flash("Haslo zmienione.", "success")
+                        target = cur.fetchone()
+                        if not target:
+                            conn.rollback()
+                            flash("Użytkownik nie istnieje.", "error")
+                        else:
+                            AuditService.log(
+                                "Zmiana hasła",
+                                "Użytkownik",
+                                f"Zmieniono hasło użytkownika {target['username']} (ID {uid_int}).",
+                                user_id=session.get("user_id"),
+                                username=session.get("username"),
+                                cur=cur,
+                            )
+                            conn.commit()
+                            flash("Haslo zmienione.", "success")
                 elif action == "reset_2fa":
                     uid = request.form.get("uid")
                     try:
@@ -263,7 +293,26 @@ def register_routes(app: Flask) -> None:
                             flash("Nie można usunąć ostatniego administratora.", "error")
                             return redirect(url_for("users"))
 
-                    cur.execute("DELETE FROM users WHERE id = %s", (uid_int,))
+                    # Audit and success come from the row DELETE actually
+                    # removed: a concurrent deletion must not log a second,
+                    # misleading "deleted" entry.
+                    cur.execute(
+                        "DELETE FROM users WHERE id = %s RETURNING username",
+                        (uid_int,),
+                    )
+                    deleted = cur.fetchone()
+                    if not deleted:
+                        conn.rollback()
+                        flash("Użytkownik nie istnieje.", "error")
+                        return redirect(url_for("users"))
+                    AuditService.log(
+                        "Usunięcie",
+                        "Użytkownik",
+                        f"Usunięto użytkownika {deleted['username']} (ID {uid_int}).",
+                        user_id=session.get("user_id"),
+                        username=session.get("username"),
+                        cur=cur,
+                    )
                     conn.commit()
                     flash("Użytkownik usunięty.", "success")
                 return redirect(url_for("users"))

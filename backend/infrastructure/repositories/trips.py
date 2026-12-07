@@ -36,9 +36,7 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             if not eq_row or not eq_row.get("active"):
                 raise ValidationError(f"Sprzęt nr {eq_id} nie jest dostępny. Sprawdź ewidencję.")
             if _to_int(eq_row.get("vehicle_id")) != vehicle_id:
-                raise ValidationError(
-                    f"Sprzęt nr {eq_id} nie jest przypisany do tego pojazdu."
-                )
+                raise ValidationError(f"Sprzęt nr {eq_id} nie jest przypisany do tego pojazdu.")
 
             qty = _to_int(eq.get("quantity_used"))
             if qty is None or qty <= 0:
@@ -166,9 +164,10 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             where_parts = ["t.deleted_at IS NULL"]
             params = []
 
-            if vehicle_id:
+            vehicle_id_int = _to_int(vehicle_id)
+            if vehicle_id_int is not None:
                 where_parts.append("t.vehicle_id = %s")
-                params.append(vehicle_id)
+                params.append(vehicle_id_int)
 
             date_parts, date_params = build_date_where(okres, od, do_, alias="t")
             where_parts += date_parts

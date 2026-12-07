@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from flask.typing import ResponseReturnValue
 from psycopg2 import IntegrityError
 
@@ -80,7 +80,13 @@ def register_routes(app: Flask) -> None:
                 )
             )
 
-        vid = request.args.get("vehicle_id", "")
+        vid_raw = request.args.get("vehicle_id", "").strip()
+        vid = ""
+        if vid_raw:
+            try:
+                vid = str(int(vid_raw))
+            except ValueError:
+                abort(400, description="Nieprawidłowy identyfikator pojazdu.")
         okres = request.args.get("okres", "")
         od = request.args.get("od", "")
         do_ = request.args.get("do", "")

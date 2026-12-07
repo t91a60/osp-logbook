@@ -7,6 +7,7 @@ Bezpieczeństwo:
 - B.8: MFA/TOTP (pyotp) — krok 2 logowania + self-service /konto/2fa.
 """
 
+import hmac
 import logging
 import secrets
 from collections.abc import Mapping
@@ -20,8 +21,8 @@ from pyotp.totp import TOTP
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.db import get_cursor, get_db
-from backend.helpers import login_required
-from backend.infrastructure.cache.redis_cache import MISSING
+from backend.helpers import login_required, session_fingerprint
+from backend.infrastructure.cache.redis_cache import MISSING, UNAVAILABLE
 from backend.services.audit_service import AuditService
 from backend.services.cache_service import cache
 
@@ -29,26 +30,72 @@ logger = logging.getLogger(__name__)
 
 _USER_SELECT = "id, username, password, display_name, is_admin, totp_secret, totp_enabled"
 _DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_urlsafe(32))
+_MFA_PENDING_TTL_SECONDS = 300
 
 
 def _lockout_key(username: str) -> str:
     return f"login_fail:{username}"
 
 
+def _mark_mfa_pending(user: Mapping[str, Any]) -> None:
+    session["mfa_pending_uid"] = user["id"]
+    session["mfa_pending_username"] = user["username"]
+    session["mfa_pending_at"] = datetime.now(UTC).isoformat()
+    # Bind the challenge to the password generation that was verified, so a
+    # reset between step 1 and step 2 cannot mint a session for the new hash.
+    session["mfa_pending_key"] = session_fingerprint(user["password"])
+    session.modified = True
+
+
+def _clear_mfa_pending() -> None:
+    for key in (
+        "mfa_pending_uid",
+        "mfa_pending_username",
+        "mfa_pending_at",
+        "mfa_pending_key",
+    ):
+        session.pop(key, None)
+    session.modified = True
+
+
+def _mfa_pending_expired(app: Flask) -> bool:
+    """True when the password step is too old (or its timestamp is malformed)."""
+    started = session.get("mfa_pending_at")
+    if not started:
+        # Starsza sesja bez znacznika: zachowujemy dotychczasowe zachowanie.
+        return False
+    try:
+        started_at = datetime.fromisoformat(str(started))
+    except (TypeError, ValueError):
+        return True
+    ttl = app.config.get("MFA_PENDING_TTL_SECONDS", _MFA_PENDING_TTL_SECONDS)
+    return (datetime.now(UTC) - started_at).total_seconds() > ttl
+
+
 def _is_locked_out(app: Flask, username: str) -> bool:
     max_attempts = app.config.get("LOGIN_MAX_FAILED_ATTEMPTS", 5)
     try:
-        value = cache.get(_lockout_key(username))
+        value = cache.get_strict(_lockout_key(username))
     except Exception:
         logger.warning("Lockout cache unavailable; failing closed for %s", username)
+        return True
+    if value is UNAVAILABLE:
+        logger.warning("Lockout store unavailable; failing closed for %s", username)
         return True
     if value is MISSING:
         return False
     try:
-        return int(value) >= int(max_attempts)
+        attempts = int(value)
     except (TypeError, ValueError):
         logger.warning("Lockout value invalid for %s; failing closed.", username)
         return True
+    if attempts >= int(max_attempts):
+        # Repair a counter that lost its TTL (INCR applied, EXPIRE timed out);
+        # otherwise a restored Redis keeps the account locked forever.
+        lockout_seconds = app.config.get("LOGIN_LOCKOUT_SECONDS", 900)
+        cache.ensure_expiry(_lockout_key(username), int(lockout_seconds))
+        return True
+    return False
 
 
 def _record_failed_login(app: Flask, username: str) -> None:
@@ -96,6 +143,9 @@ def _finalize_login(app: Flask, user: Mapping[str, Any]) -> None:
     session["username"] = user["username"]
     session["display_name"] = user["display_name"]
     session["is_admin"] = bool(user["is_admin"])
+    # Odcisk hasła: zmiana hasła lub usunięcie konta unieważnia tę sesję
+    # (sprawdzane w login_required/admin_required).
+    session["session_key"] = session_fingerprint(user["password"])
     session["_csrf_token"] = secrets.token_hex(32)
     session["session_started_at"] = datetime.now(UTC).isoformat()
     session.permanent = True
@@ -117,6 +167,10 @@ def register_routes(app: Flask) -> None:
 
         # 2. krok MFA: użytkownik podał hasło, teraz weryfikujemy kod TOTP.
         if request.method == "POST" and pending_uid and request.form.get("twofa_code"):
+            if _mfa_pending_expired(app):
+                _clear_mfa_pending()
+                flash("Sesja logowania wygasła. Zaloguj się ponownie.", "error")
+                return render_template("login.html")
             return _handle_mfa_step(app, pending_uid)
 
         if "user_id" in session:
@@ -124,6 +178,9 @@ def register_routes(app: Flask) -> None:
 
         if request.method == "GET":
             if pending_uid:
+                if _mfa_pending_expired(app):
+                    _clear_mfa_pending()
+                    return render_template("login.html")
                 conn = get_db()
                 cur = get_cursor(conn)
                 try:
@@ -133,8 +190,7 @@ def register_routes(app: Flask) -> None:
                     cur.close()
                 if user:
                     return render_template("login.html", mfa_step=user)
-                session.pop("mfa_pending_uid", None)
-                session.modified = True
+                _clear_mfa_pending()
             return render_template("login.html")
 
         # POST — pierwszy krok: login + hasło, z dummy hashem anty-enum.
@@ -154,6 +210,15 @@ def register_routes(app: Flask) -> None:
         stored_hash = user["password"] if user else _DUMMY_PASSWORD_HASH
         password_ok = check_password_hash(stored_hash, password) and user is not None
 
+        # B.7 — blokada sprawdzana przed przyznaniem dostępu, także przy błędnym
+        # haśle: inaczej licznik rósłby, ale konto nigdy nie zostałoby
+        # zablokowane (brute force ograniczałby wyłącznie rate limit IP).
+        if _is_locked_out(app, username):
+            # Ta sama odpowiedź publiczna jak dla błędnych danych: blokada nie
+            # może ujawniać, że konto istnieje.
+            flash("Nieprawidłowy login lub hasło.", "error")
+            return render_template("login.html")
+
         if not password_ok:
             # Liczymy tylko dla istniejących userów — unikamy zanieczyszczenia
             # cache przez boty próbujące losowe loginy.
@@ -164,16 +229,10 @@ def register_routes(app: Flask) -> None:
 
         assert user is not None  # password_ok gwarantuje, że użytkownik istnieje
 
-        if _is_locked_out(app, username):
-            flash("Zbyt wiele nieudanych prób logowania. Spróbuj za chwilę.", "error")
-            return render_template("login.html")
-
         cache.delete(_lockout_key(username))
 
         if _totp_enabled_for(user):
-            session["mfa_pending_uid"] = user["id"]
-            session["mfa_pending_username"] = user["username"]
-            session.modified = True
+            _mark_mfa_pending(user)
             return render_template("login.html", mfa_step=user)
 
         _finalize_login(app, user)
@@ -190,9 +249,16 @@ def register_routes(app: Flask) -> None:
             cur.close()
 
         if user is None:
-            session.pop("mfa_pending_uid", None)
-            session.modified = True
+            _clear_mfa_pending()
             flash("Sesja logowania wygasła. Zaloguj się ponownie.", "error")
+            return render_template("login.html")
+
+        pending_key = session.get("mfa_pending_key")
+        if not pending_key or not hmac.compare_digest(
+            str(pending_key), session_fingerprint(user["password"])
+        ):
+            _clear_mfa_pending()
+            flash("Dane logowania zmieniły się. Zaloguj się ponownie.", "error")
             return render_template("login.html")
 
         username = user["username"]
@@ -209,8 +275,7 @@ def register_routes(app: Flask) -> None:
 
         if _verify_totp(user["totp_secret"], code):
             cache.delete(_lockout_key(username))
-            session.pop("mfa_pending_uid", None)
-            session.pop("mfa_pending_username", None)
+            _clear_mfa_pending()
             _finalize_login(app, user)
             return redirect(url_for("dashboard"))
 
@@ -320,9 +385,7 @@ def register_routes(app: Flask) -> None:
 
         assert totp_secret is not None  # wygenerowany powyżej w GET albo pobrany z DB
         issuer = app.config.get("TOTP_ISSUER", "OSP Logbook")
-        otp_uri = TOTP(totp_secret).provisioning_uri(
-            name=user["username"], issuer_name=issuer
-        )
+        otp_uri = TOTP(totp_secret).provisioning_uri(name=user["username"], issuer_name=issuer)
         return render_template(
             "2fa.html",
             otp_uri=otp_uri,

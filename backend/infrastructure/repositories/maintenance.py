@@ -213,8 +213,13 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
             params = []
 
             if vehicle_id and vehicle_id != "all":
-                where_parts.append("m.vehicle_id = %s")
-                params.append(vehicle_id)
+                try:
+                    vehicle_id_int = _to_int(vehicle_id)
+                except (TypeError, ValueError):
+                    vehicle_id_int = None  # route validates; never 500 on a filter
+                if vehicle_id_int is not None:
+                    where_parts.append("m.vehicle_id = %s")
+                    params.append(vehicle_id_int)
 
             if status_filter == "pending":
                 where_parts.append(
@@ -252,6 +257,26 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
             )
 
             return paginate(conn, cur, count_sql, params, base_sql, params, page)
+        finally:
+            cur.close()
+
+    def get_overdue_counts(self) -> dict[int, int]:
+        """Liczba zaległych wpisów serwisowych per pojazd (jedno zapytanie)."""
+        conn = get_db()
+        cur = get_cursor(conn)
+        try:
+            cur.execute(
+                """
+                SELECT vehicle_id, COUNT(*) AS cnt
+                FROM maintenance
+                WHERE deleted_at IS NULL
+                  AND status = 'pending'
+                  AND due_date IS NOT NULL
+                  AND due_date < CURRENT_DATE
+                GROUP BY vehicle_id
+                """
+            )
+            return {row["vehicle_id"]: int(row["cnt"]) for row in cur.fetchall()}
         finally:
             cur.close()
 

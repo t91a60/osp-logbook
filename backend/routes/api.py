@@ -23,11 +23,16 @@ from backend.application import (
 )
 from backend.domain.exceptions import DomainError
 from backend.helpers import (
+    is_current_user_admin,
     login_required,
     normalize_iso_date,
     parse_trip_equipment_form,
 )
 from backend.services.cache_service import get_or_set
+
+# Limity importu CSV: chronią pamięć procesu i czas przetwarzania żądania.
+MAX_CSV_BYTES = 5 * 1024 * 1024
+MAX_CSV_ROWS = 5000
 
 
 def _json_error(message: str, status_code: int) -> tuple[Response, int]:
@@ -120,9 +125,7 @@ def register_routes(app: Flask) -> None:
                 time_start=f.get("time_start") or None,
                 time_end=time_end,
                 equipment_used=equipment_used or None,
-                client_mutation_id=(
-                    f.get("client_mutation_id") or f.get("_client_mutation_id")
-                ),
+                client_mutation_id=(f.get("client_mutation_id") or f.get("_client_mutation_id")),
             )
             try:
                 trip_id = AddTripUseCase.execute(cmd)
@@ -131,9 +134,7 @@ def register_routes(app: Flask) -> None:
             except Exception:
                 current_app.logger.exception("Completed trip API error")
                 return _json_error("Nie udało się zapisać wyjazdu. Spróbuj ponownie.", 500)
-            return jsonify(
-                {"success": True, "message": "✓ Wyjazd zapisany", "trip_id": trip_id}
-            )
+            return jsonify({"success": True, "message": "✓ Wyjazd zapisany", "trip_id": trip_id})
 
         # Quick Trip is only a faster UI for StartTripUseCase. It always
         # creates one ACTIVE trip with a mandatory start odometer.
@@ -177,6 +178,7 @@ def register_routes(app: Flask) -> None:
             client_mutation_id=f.get("client_mutation_id") or f.get("_client_mutation_id"),
             equipment_used=equipment_used or None,
             notes=f.get("notes"),
+            is_admin=is_current_user_admin(),
         )
         try:
             result = FinishTripUseCase.execute(cmd)
@@ -285,18 +287,16 @@ def register_routes(app: Flask) -> None:
         maintenance_repo = UseCaseFactory.get_maintenance_repo()
 
         vehicles = vehicle_repo.get_all()
+        # Jeden odczyt kart pojazdów zamiast N+1 (repo i tak cache'uje wynik),
+        # indeksowany po ID, żeby loader nie ignorował pojazdu z pętli.
+        cards = dashboard_repo.get_vehicle_cards() or []
+        cards_by_id = {c.get("id"): c for c in cards}
+        # Jedno zapytanie z GROUP BY zamiast get_page() per pojazd.
+        overdue_counts = maintenance_repo.get_overdue_counts()
         result = []
         for v in vehicles:
             vid = v["id"]
-            cards = get_or_set(
-                f"dashboard:card:{vid}",
-                ttl_seconds=60,
-                loader=lambda v_id=vid: dashboard_repo.get_vehicle_cards(),
-            )
-            card_list = cards if cards else []
-            card: dict = next((c for c in card_list if c.get("id") == vid), {})
-            overdue = maintenance_repo.get_page(vehicle_id=vid, status_filter="overdue")
-            overdue_count = len(overdue[0]) if overdue else 0
+            card: dict = cards_by_id.get(vid, {})
             result.append(
                 {
                     "id": vid,
@@ -305,7 +305,7 @@ def register_routes(app: Flask) -> None:
                     "last_trip": card.get("last_trip_date", ""),
                     "last_fuel": card.get("last_fuel_date", ""),
                     "last_km": card.get("last_km"),
-                    "overdue_count": overdue_count,
+                    "overdue_count": overdue_counts.get(vid, 0),
                 }
             )
         return jsonify(result)
@@ -526,12 +526,19 @@ def register_routes(app: Flask) -> None:
             return _json_error("Plik musi mieć rozszerzenie .csv.", 400)
 
         try:
-            content = file.read().decode("utf-8-sig")
+            raw = file.read(MAX_CSV_BYTES + 1)
+            if len(raw) > MAX_CSV_BYTES:
+                return _json_error("Plik CSV jest zbyt duży (limit 5 MB).", 400)
+            content = raw.decode("utf-8-sig")
             reader = csv.DictReader(io.StringIO(content))
             imported = 0
             errors = 0
+            truncated = False
 
-            for row in reader:
+            for line_no, row in enumerate(reader, start=2):
+                if line_no - 1 > MAX_CSV_ROWS:
+                    truncated = True
+                    break
                 try:
                     vehicle_id = int(row.get("vehicle_id", 0))
                     liters = float(row.get("liters", 0))
@@ -552,19 +559,30 @@ def register_routes(app: Flask) -> None:
                     )
                     AddFuelUseCase.execute(cmd)
                     imported += 1
-                except (DomainError, ValueError, KeyError):
+                except (DomainError, ValueError, KeyError) as exc:
                     errors += 1
+                    current_app.logger.warning("CSV import: pominięto wiersz %d: %s", line_no, exc)
                 except Exception:
                     errors += 1
+                    current_app.logger.exception(
+                        "CSV import: nieoczekiwany błąd w wierszu %d", line_no
+                    )
 
+            message = f"Zaimportowano {imported} wpisów, {errors} błędów."
+            if truncated:
+                message += f" Przetworzono tylko pierwsze {MAX_CSV_ROWS} wierszy."
             return jsonify(
                 {
                     "success": True,
                     "imported": imported,
                     "errors": errors,
-                    "message": f"Zaimportowano {imported} wpisów, {errors} błędów.",
+                    "message": message,
                 }
             )
-        except Exception as e:
+        except UnicodeDecodeError:
+            current_app.logger.warning("CSV import: plik nie jest zakodowany w UTF-8")
+            return _json_error("Plik CSV musi być zakodowany w UTF-8.", 400)
+        except Exception:
+            # Szczegóły wyjątku tylko do logów — klient dostaje komunikat ogólny.
             current_app.logger.exception("CSV import error")
-            return _json_error(f"Błąd odczytu pliku CSV: {e}", 400)
+            return _json_error("Błąd odczytu pliku CSV.", 400)

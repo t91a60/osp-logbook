@@ -6,7 +6,7 @@ import pytest
 
 from backend.application import UseCaseFactory
 from backend.application.trips import FinishTripCommand, FinishTripUseCase
-from backend.domain.exceptions import NotFoundError, ValidationError
+from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 
 
 @pytest.fixture
@@ -41,6 +41,7 @@ def make_command(**overrides):
         time_end=str(overrides["time_end"]) if "time_end" in overrides else "09:15",
         added_by=str(overrides["added_by"]) if "added_by" in overrides else "jan",
         equipment_used=overrides.get("equipment_used"),
+        is_admin=bool(overrides.get("is_admin", False)),
     )
 
 
@@ -240,6 +241,51 @@ class TestFinishTripValidation:
         with pytest.raises(ValidationError):
             use_case.execute_instance(make_command(**{field: "  "}))
 
+        trip_repo.finish.assert_not_called()
+
+
+class TestFinishTripAuthorization:
+    def _trip_owned_by_jan(self, trip_repo):
+        trip_repo.get_by_id.return_value = {
+            "id": 42,
+            "status": "ACTIVE",
+            "odo_start": 1000,
+            "added_by": "jan",
+        }
+
+    @patch("backend.application.trips.AuditService.log")
+    def test_non_owner_cannot_finish(self, _mock_audit, use_case, trip_repo):
+        self._trip_owned_by_jan(trip_repo)
+
+        with pytest.raises(ForbiddenError, match="uprawnień"):
+            use_case.execute_instance(make_command(added_by="peter"))
+
+        trip_repo.finish.assert_not_called()
+
+    @patch("backend.application.trips.AuditService.log")
+    def test_owner_can_finish(self, _mock_audit, use_case, trip_repo):
+        self._trip_owned_by_jan(trip_repo)
+
+        assert use_case.execute_instance(make_command(added_by="jan")) == 42
+
+    @patch("backend.application.trips.AuditService.log")
+    def test_admin_can_finish_someone_elses_trip(self, _mock_audit, use_case, trip_repo):
+        self._trip_owned_by_jan(trip_repo)
+
+        assert use_case.execute_instance(make_command(added_by="admin", is_admin=True)) == 42
+
+    @patch("backend.application.trips.AuditService.log")
+    def test_completed_replay_acknowledged_for_non_owner(self, _mock_audit, use_case, trip_repo):
+        """Already-applied finish (lost reply) is acknowledged, not refused."""
+        trip_repo.get_by_id.return_value = {
+            "id": 42,
+            "status": "COMPLETED",
+            "odo_end": 1010,
+            "time_end": "09:15",
+            "added_by": "jan",
+        }
+
+        assert use_case.execute_instance(make_command(added_by="peter")) == 42
         trip_repo.finish.assert_not_called()
 
 

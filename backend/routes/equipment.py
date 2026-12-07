@@ -1,5 +1,6 @@
 from flask import (
     Blueprint,
+    abort,
     flash,
     jsonify,
     redirect,
@@ -103,7 +104,13 @@ def equipment_list() -> ResponseReturnValue:
     conn = get_db()
     cur = get_cursor(conn)
     try:
-        vid = request.args.get("vehicle_id", "")
+        vid_raw = request.args.get("vehicle_id", "").strip()
+        vid = ""
+        if vid_raw:
+            try:
+                vid = str(int(vid_raw))
+            except ValueError:
+                abort(400, description="Nieprawidłowy identyfikator pojazdu.")
         vehicles = get_vehicles_cached()
 
         eq_query = """

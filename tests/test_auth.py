@@ -253,6 +253,23 @@ class TestLoginLockout:
 
         assert _lockout_count(username) == 0
 
+    def test_locked_account_does_not_keep_incrementing(self, client, app):
+        """Po przekroczeniu progu kolejne próby są odrzucane bez podbijania licznika."""
+        username = "lockuser2"
+        cache.delete(f"login_fail:{username}")
+        user = _auth_user(username=username)
+
+        for _ in range(5):
+            self._attempt(client, username, "wrong-password", user)
+        assert _lockout_count(username) == 5
+
+        resp = self._attempt(client, username, "wrong-password", user)
+
+        assert resp.status_code == 200
+        # Blokada sprawdzana przed weryfikacją hasła: licznik nie rośnie dalej.
+        assert _lockout_count(username) == 5
+        cache.delete(f"login_fail:{username}")
+
 
 class TestMfaLogin:
     """B.8 — dwuetapowe logowanie TOTP."""
@@ -352,6 +369,43 @@ class TestMfaLogin:
             assert "user_id" not in sess
         # Nieprawidłowy kod podbija licznik blokady.
         assert _lockout_count(username) >= 1
+        cache.delete(f"login_fail:{username}")
+
+    def test_password_reset_between_steps_requires_relogin(self, client):
+        """Krok 2 nie może wydać sesji dla hasła, którego nikt nie sprawdził."""
+        secret = pyotp.random_base32()
+        username = "totpreset"
+        cache.delete(f"login_fail:{username}")
+        user = _auth_user(username=username, totp_secret=secret, totp_enabled=True)
+
+        _, fresh_csrf = self._setup_login(client, user)
+        changed = _auth_user(
+            username=username,
+            totp_secret=secret,
+            totp_enabled=True,
+            password=generate_password_hash("new-password"),
+        )
+
+        with (
+            patch("backend.routes.auth.get_db") as mock_get_db,
+            patch("backend.routes.auth.get_cursor") as mock_get_cursor,
+        ):
+            mock_get_db.return_value = MagicMock()
+            mock_cur = MagicMock()
+            mock_get_cursor.return_value = mock_cur
+            mock_cur.fetchone.return_value = changed
+            resp = client.post(
+                "/login",
+                data={
+                    "_csrf_token": fresh_csrf,
+                    "twofa_code": pyotp.totp.TOTP(secret).now(),
+                },
+            )
+
+        assert resp.status_code == 200
+        with client.session_transaction() as sess:
+            assert "user_id" not in sess
+            assert "mfa_pending_uid" not in sess
         cache.delete(f"login_fail:{username}")
 
 

@@ -58,7 +58,14 @@ block nav_actions %} {% if vehicle_cards %}
     </div>
 
     <!-- Overdue Maintenance Alert -->
-    {% if total_overdue is defined and total_overdue > 0 %}
+    {% if overdue_unknown %}
+    <div class="alert alert-warning mt-16" role="alert">
+      <strong>Nie udało się sprawdzić zaległych serwisów.</strong>
+      <span class="text-muted"
+        >Odśwież stronę lub zajrzyj do ewidencji serwisowej.</span
+      >
+    </div>
+    {% endif %} {% if total_overdue is defined and total_overdue > 0 %}
     <div class="alert alert-warning mt-16" role="alert">
       <strong>{{ total_overdue }} zaległych serwisów</strong>
       {% if overdue_vehicles %}

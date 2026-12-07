@@ -161,6 +161,36 @@ class TestAdminUserManagement:
         assert response.status_code == 302
         mock_conn.commit.assert_called()
 
+    @patch("backend.routes.admin.AuditService.log")
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_delete_user_race_writes_no_audit(
+        self, mock_get_db, mock_get_cursor, mock_audit, admin_client
+    ):
+        """A concurrent deletion (DELETE affects no row) must not log success."""
+        mock_conn = MagicMock()
+        mock_get_db.return_value = mock_conn
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        # First fetchone: target read; second: DELETE ... RETURNING → no row.
+        mock_cur.fetchone.side_effect = [
+            {"id": 2, "username": "other", "is_admin": False},
+            None,
+        ]
+        mock_cur.fetchall.return_value = []
+
+        with admin_client.session_transaction() as sess:
+            csrf = sess["_csrf_token"]
+
+        response = admin_client.post(
+            "/uzytkownicy",
+            data={"_csrf_token": csrf, "action": "delete", "uid": "2"},
+        )
+
+        assert response.status_code == 302
+        mock_conn.commit.assert_not_called()
+        mock_audit.assert_not_called()
+
     @patch("backend.routes.admin.get_cursor")
     @patch("backend.routes.admin.get_db")
     def test_delete_self_forbidden(self, mock_get_db, mock_get_cursor, admin_client):

@@ -81,6 +81,11 @@ def register_routes(app: Flask) -> None:
 
         selected_status = request.args.get("status", "all")
         selected_vehicle = request.args.get("vehicle_id", "all")
+        if selected_vehicle != "all":
+            try:
+                selected_vehicle = str(int(selected_vehicle))
+            except ValueError:
+                abort(400, description="Nieprawidłowy identyfikator pojazdu.")
         okres = request.args.get("okres", "")
         od = request.args.get("od", "")
         do_ = request.args.get("do", "")

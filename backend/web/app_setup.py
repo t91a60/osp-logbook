@@ -160,9 +160,11 @@ def register_security_headers(app: Flask) -> None:
         if app.config.get("USE_HTTPS"):
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        # style-src musi dopuszczać style inline: szablony (m.in. wydruk raportu)
+        # używają atrybutów style="...". Skrypty pozostają pod nonce.
         response.headers["Content-Security-Policy"] = (
             f"default-src 'self'; {script_src}; "
-            "style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+            "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
             "base-uri 'self'; frame-ancestors 'none';"
         )
         try:
@@ -205,7 +207,9 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(ForbiddenError)
     def handle_forbidden(error: Any) -> Any:
         if request.path.startswith("/api/"):
-            return jsonify({"success": False, "message": str(error)}), 403
+            # Stable code so the offline queue can tell a permanent refusal
+            # from retryable 403s (CSRF, account change).
+            return jsonify({"success": False, "message": str(error), "code": "forbidden"}), 403
         flash(str(error), "error")
         return redirect(url_for("dashboard")), 302
 

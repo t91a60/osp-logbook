@@ -74,6 +74,7 @@ def register_routes(app: Flask) -> None:
 
         # Get overdue maintenance counts per vehicle
         overdue_counts: dict[int, int] = {}
+        overdue_unknown = False
         try:
             from backend.db import get_cursor, get_db
 
@@ -90,7 +91,10 @@ def register_routes(app: Flask) -> None:
             finally:
                 cur.close()
         except Exception:
-            pass
+            # A failed query must not look like "no overdue maintenance":
+            # the dashboard would silently show a green state.
+            overdue_unknown = True
+            current_app.logger.exception("Nie udało się policzyć zaległych serwisów")
 
         for card in payload["vehicle_cards"]:
             card["overdue_count"] = overdue_counts.get(card["id"], 0)
@@ -110,6 +114,7 @@ def register_routes(app: Flask) -> None:
             today=date.today().isoformat(),
             total_overdue=total_overdue,
             overdue_vehicles=overdue_vehicles,
+            overdue_unknown=overdue_unknown,
         )
 
     @app.route("/search", endpoint="search")

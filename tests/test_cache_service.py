@@ -18,11 +18,16 @@ def _clear_cache():
     """
     cache = cache_service.cache
     previous_redis = cache.redis
+    previous_url = cache.url
     cache.redis = None
+    # url must be neutralized too: a configured URL makes operations attempt a
+    # reconnect and bypass the in-memory store this fixture is testing.
+    cache.url = None
     cache._in_memory.clear()
     yield
     cache._in_memory.clear()
     cache.redis = previous_redis
+    cache.url = previous_url
 
 
 class TestGetOrSet:
