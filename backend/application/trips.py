@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 from psycopg2 import IntegrityError
 
-from backend.domain.exceptions import NotFoundError, ValidationError
+from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from backend.domain.trips import TripStatus
 from backend.helpers import (
     ensure_non_empty_text,
@@ -357,6 +357,7 @@ class FinishTripCommand:
     client_mutation_id: str | None = None
     equipment_used: list[dict] | None = None
     notes: str | None = None
+    is_admin: bool = False
 
 
 class FinishTripUseCase:
@@ -387,7 +388,9 @@ class FinishTripUseCase:
         if digest and digest == trip.get("finish_mutation_digest"):
             return trip_id
         if (
-            not digest and not equipment and not trip.get("finish_mutation_digest")
+            not digest
+            and not equipment
+            and not trip.get("finish_mutation_digest")
             and _to_int(trip.get("odo_end")) == odo_end
             and str(trip.get("time_end") or "") == time_end
         ):
@@ -398,7 +401,12 @@ class FinishTripUseCase:
         refreshed = self._trip_repo.get_by_id(trip_id)
         if refreshed and str(refreshed.get("status") or "") == TripStatus.COMPLETED.value:
             return self._idempotent_result(
-                refreshed, trip_id, odo_end, time_end, digest, equipment,
+                refreshed,
+                trip_id,
+                odo_end,
+                time_end,
+                digest,
+                equipment,
             )
         raise ValidationError("Nie udało się zakończyć wyjazdu. Spróbuj ponownie.")
 
@@ -434,10 +442,21 @@ class FinishTripUseCase:
         if not trip:
             raise NotFoundError("Nie znaleziono wyjazdu.")
 
+        # Spójnie z usuwaniem wyjazdu: tylko autor wpisu lub administrator.
+        # (Pusty added_by = wpis legacy, nie blokujemy.)
+        owner = trip.get("added_by")
+        if owner and not cmd.is_admin and owner != actor:
+            raise ForbiddenError("Brak uprawnień do zakończenia wyjazdu.")
+
         status = str(trip.get("status") or "")
         if status == TripStatus.COMPLETED.value:
             return self._idempotent_result(
-                trip, trip_id, odo_end, time_end, digest, cmd.equipment_used,
+                trip,
+                trip_id,
+                odo_end,
+                time_end,
+                digest,
+                cmd.equipment_used,
             )
 
         if status != TripStatus.ACTIVE.value:
@@ -451,8 +470,12 @@ class FinishTripUseCase:
 
         if digest or notes:
             row = self._trip_repo.finish(
-                trip_id, odo_end, time_end, equipment_used=cmd.equipment_used,
-                mutation_digest=digest, notes=notes,
+                trip_id,
+                odo_end,
+                time_end,
+                equipment_used=cmd.equipment_used,
+                mutation_digest=digest,
+                notes=notes,
             )
         elif cmd.equipment_used:
             row = self._trip_repo.finish(

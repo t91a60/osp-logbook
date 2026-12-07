@@ -253,6 +253,23 @@ class TestLoginLockout:
 
         assert _lockout_count(username) == 0
 
+    def test_locked_account_does_not_keep_incrementing(self, client, app):
+        """Po przekroczeniu progu kolejne próby są odrzucane bez podbijania licznika."""
+        username = "lockuser2"
+        cache.delete(f"login_fail:{username}")
+        user = _auth_user(username=username)
+
+        for _ in range(5):
+            self._attempt(client, username, "wrong-password", user)
+        assert _lockout_count(username) == 5
+
+        resp = self._attempt(client, username, "wrong-password", user)
+
+        assert resp.status_code == 200
+        # Blokada sprawdzana przed weryfikacją hasła: licznik nie rośnie dalej.
+        assert _lockout_count(username) == 5
+        cache.delete(f"login_fail:{username}")
+
 
 class TestMfaLogin:
     """B.8 — dwuetapowe logowanie TOTP."""

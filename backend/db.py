@@ -26,13 +26,29 @@ ALEMBIC_INI_PATH = Path(__file__).resolve().parents[1] / "alembic.ini"
 ALEMBIC_SCRIPT_PATH = Path(__file__).resolve().parents[1] / "alembic"
 
 
+def _pool_size(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        logger.warning("Invalid %s=%r; using %d", name, raw, default)
+        return default
+    return value if value > 0 else default
+
+
 def _create_pool() -> ThreadedConnectionPool:
     """Create a new connection pool."""
     database_url = os.environ.get("DATABASE_URL")
     options = psycopg2.extensions.parse_dsn(database_url) if database_url else {}
+    minconn = _pool_size("DB_POOL_MIN", 1)
+    maxconn = _pool_size("DB_POOL_MAX", 5)
+    if maxconn < minconn:
+        maxconn = minconn
     return ThreadedConnectionPool(
-        minconn=1,
-        maxconn=5,
+        minconn=minconn,
+        maxconn=maxconn,
         dsn=database_url,
         sslmode=options.get("sslmode", "require"),
         connect_timeout=10,

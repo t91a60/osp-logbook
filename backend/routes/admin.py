@@ -8,7 +8,7 @@ from werkzeug.security import generate_password_hash
 from backend.application import UseCaseFactory
 from backend.db import get_cursor, get_db
 from backend.domain.exceptions import ForbiddenError, NotFoundError
-from backend.helpers import admin_required
+from backend.helpers import admin_required, revoke_user_sessions
 from backend.services.audit_service import AuditService
 from backend.services.cache_service import invalidate_prefix
 
@@ -177,6 +177,14 @@ def register_routes(app: Flask) -> None:
                                     form.is_admin,
                                 ),
                             )
+                            AuditService.log(
+                                "Dodanie",
+                                "Użytkownik",
+                                f"Dodano użytkownika {form.username}.",
+                                user_id=session.get("user_id"),
+                                username=session.get("username"),
+                                cur=cur,
+                            )
                             conn.commit()
                             flash("Uzytkownik dodany.", "success")
                         except IntegrityError:
@@ -192,11 +200,26 @@ def register_routes(app: Flask) -> None:
                             flash(e, "error")
                     else:
                         cur.execute(
-                            "UPDATE users SET password = %s WHERE id = %s",
+                            "UPDATE users SET password = %s WHERE id = %s RETURNING username",
                             (generate_password_hash(form.new_password), form.uid),
                         )
-                        conn.commit()
-                        flash("Haslo zmienione.", "success")
+                        target = cur.fetchone()
+                        if not target:
+                            conn.rollback()
+                            flash("Użytkownik nie istnieje.", "error")
+                        else:
+                            AuditService.log(
+                                "Zmiana hasła",
+                                "Użytkownik",
+                                f"Zmieniono hasło użytkownika {target['username']}"
+                                f" (ID {form.uid}).",
+                                user_id=session.get("user_id"),
+                                username=session.get("username"),
+                                cur=cur,
+                            )
+                            conn.commit()
+                            revoke_user_sessions(form.uid)
+                            flash("Haslo zmienione.", "success")
                 elif action == "reset_2fa":
                     uid = request.form.get("uid")
                     try:
@@ -264,7 +287,16 @@ def register_routes(app: Flask) -> None:
                             return redirect(url_for("users"))
 
                     cur.execute("DELETE FROM users WHERE id = %s", (uid_int,))
+                    AuditService.log(
+                        "Usunięcie",
+                        "Użytkownik",
+                        f"Usunięto użytkownika {target['username']} (ID {uid_int}).",
+                        user_id=session.get("user_id"),
+                        username=session.get("username"),
+                        cur=cur,
+                    )
                     conn.commit()
+                    revoke_user_sessions(uid_int)
                     flash("Użytkownik usunięty.", "success")
                 return redirect(url_for("users"))
 

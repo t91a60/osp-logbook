@@ -1,16 +1,54 @@
 import re
 from collections.abc import Callable
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import wraps
 from typing import Any
 
 from flask import abort, redirect, session, url_for
+
+_SESSION_REVOKED_TTL_SECONDS = 30 * 24 * 3600
+
+
+def revoke_user_sessions(user_id: int | str) -> None:
+    """Unieważnia istniejące sesje użytkownika.
+
+    Cookie sesji jest podpisane po stronie klienta, więc nie da się go zdjąć
+    zdalnie. Zapisujemy znacznik czasu w cache, a ``login_required`` odrzuca
+    sesje rozpoczęte przed nim. Ograniczenie: przy niedostępnym Redisie
+    znacznik trafia tylko do pamięci procesu, który obsłużył żądanie.
+    """
+    from backend.services.cache_service import cache
+
+    cache.set(
+        f"session_revoked:{user_id}",
+        datetime.now(UTC).isoformat(),
+        _SESSION_REVOKED_TTL_SECONDS,
+    )
+
+
+def _session_is_revoked(user_id: Any, started_at: Any) -> bool:
+    if not started_at:
+        # Legacy/synthetic sessions without a timestamp have nothing to compare.
+        return False
+    from backend.infrastructure.cache.redis_cache import MISSING
+    from backend.services.cache_service import cache
+
+    revoked_at = cache.get(f"session_revoked:{user_id}")
+    if revoked_at is MISSING:
+        return False
+    try:
+        return datetime.fromisoformat(str(started_at)) <= datetime.fromisoformat(str(revoked_at))
+    except (TypeError, ValueError):
+        return True  # fail closed on malformed timestamps
 
 
 def login_required[**P](f: Callable[P, Any]) -> Callable[P, Any]:
     @wraps(f)
     def decorated(*args: P.args, **kwargs: P.kwargs) -> Any:
         if "user_id" not in session:
+            return redirect(url_for("login"))
+        if _session_is_revoked(session["user_id"], session.get("session_started_at")):
+            session.clear()
             return redirect(url_for("login"))
         return f(*args, **kwargs)
 

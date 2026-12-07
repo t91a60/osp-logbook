@@ -186,6 +186,45 @@ class TestLoginRequired:
         assert response.status_code == 200
 
 
+class TestSessionRevocation:
+    def test_revoked_session_is_rejected(self, authenticated_client):
+        from datetime import UTC, datetime
+
+        from backend.helpers import revoke_user_sessions
+        from backend.services.cache_service import cache
+
+        with authenticated_client.session_transaction() as sess:
+            sess["session_started_at"] = datetime.now(UTC).isoformat()
+        try:
+            revoke_user_sessions(1)
+
+            response = authenticated_client.get("/")
+
+            assert response.status_code == 302
+            assert "/login" in response.headers.get("Location", "")
+        finally:
+            cache.delete("session_revoked:1")
+
+    @patch("backend.routes.main.get_or_set")
+    def test_session_without_timestamp_is_not_revoked(self, mock_cache, authenticated_client):
+        """Sesje bez session_started_at (legacy) nie są porównywane ze znacznikiem."""
+        from backend.helpers import revoke_user_sessions
+        from backend.services.cache_service import cache
+
+        mock_cache.return_value = {
+            "vehicle_cards": [],
+            "recent_trips": [],
+            "recent_fuel": [],
+            "stats": {"trips": 0, "fuel": 0, "maintenance": 0},
+        }
+        try:
+            revoke_user_sessions(1)
+
+            assert authenticated_client.get("/").status_code == 200
+        finally:
+            cache.delete("session_revoked:1")
+
+
 # ---------------------------------------------------------------------------
 # admin_required decorator
 # ---------------------------------------------------------------------------
