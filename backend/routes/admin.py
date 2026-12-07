@@ -293,11 +293,22 @@ def register_routes(app: Flask) -> None:
                             flash("Nie można usunąć ostatniego administratora.", "error")
                             return redirect(url_for("users"))
 
-                    cur.execute("DELETE FROM users WHERE id = %s", (uid_int,))
+                    # Audit and success come from the row DELETE actually
+                    # removed: a concurrent deletion must not log a second,
+                    # misleading "deleted" entry.
+                    cur.execute(
+                        "DELETE FROM users WHERE id = %s RETURNING username",
+                        (uid_int,),
+                    )
+                    deleted = cur.fetchone()
+                    if not deleted:
+                        conn.rollback()
+                        flash("Użytkownik nie istnieje.", "error")
+                        return redirect(url_for("users"))
                     AuditService.log(
                         "Usunięcie",
                         "Użytkownik",
-                        f"Usunięto użytkownika {target['username']} (ID {uid_int}).",
+                        f"Usunięto użytkownika {deleted['username']} (ID {uid_int}).",
                         user_id=session.get("user_id"),
                         username=session.get("username"),
                         cur=cur,
