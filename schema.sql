@@ -9,7 +9,6 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT NOT NULL UNIQUE,
     password TEXT NOT NULL,
     display_name TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'user',
     is_admin BOOLEAN NOT NULL DEFAULT FALSE,
     totp_secret TEXT,
     totp_enabled BOOLEAN NOT NULL DEFAULT FALSE
@@ -176,13 +175,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_trips_client_mutation_id ON trips (client_m
 CREATE INDEX IF NOT EXISTS idx_fuel_active_date_created_desc ON fuel (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_maintenance_active_date_created_desc ON maintenance (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 
-INSERT INTO schema_version (version) VALUES (17), (18) ON CONFLICT (version) DO NOTHING;
+INSERT INTO schema_version (version) VALUES (17), (18), (19) ON CONFLICT (version) DO NOTHING;
 -- version 12 = soft delete columns for trips/fuel/maintenance (migracja 0003)
 -- version 13 = soft delete for trip_equipment + idx_trip_equip_active (migracja 0004)
 -- version 14 = jeden aktywny wyjazd na pojazd (migracja 0007)
+-- version 19 = usunięcie legacy kolumny users.role (migracja 0012)
 
 INSERT INTO users (username, password, display_name, role, is_admin)
 VALUES ('admin', 'CHANGE_ME_RUN_FLASK_INIT', 'Administrator', 'admin', TRUE)
 ON CONFLICT (username) DO NOTHING;
 -- Run: flask shell → from backend.db import init_db; init_db()
--- to replace CHANGE_ME with a real bcrypt hash
+-- to replace CHANGE_ME with a real password hash (Werkzeug 3 defaults to scrypt)

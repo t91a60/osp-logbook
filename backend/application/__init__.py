@@ -41,6 +41,8 @@ from .fuel import (
     GetFuelByIdUseCase,
     GetFuelQuery,
     GetFuelUseCase,
+    ImportFuelCommand,
+    ImportFuelUseCase,
 )
 
 # -- Maintenance -------------------------------------------------------------
@@ -205,6 +207,13 @@ class UseCaseFactory:
     def get_fuel_by_id_use_case() -> GetFuelByIdUseCase:
         return GetFuelByIdUseCase(fuel_repo=UseCaseFactory.get_fuel_repo())
 
+    @staticmethod
+    def get_import_fuel_use_case() -> ImportFuelUseCase:
+        return ImportFuelUseCase(
+            fuel_repo=UseCaseFactory.get_fuel_repo(),
+            vehicle_repo=UseCaseFactory.get_vehicle_repo(),
+        )
+
     # ── Maintenance use cases ─────────────────────────────────────────────
 
     @staticmethod
@@ -273,6 +282,8 @@ __all__ = [
     "GetFuelUseCase",
     "GetFuelQuery",
     "GetFuelByIdUseCase",
+    "ImportFuelUseCase",
+    "ImportFuelCommand",
     # Maintenance
     "AddMaintenanceUseCase",
     "AddMaintenanceCommand",

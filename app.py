@@ -71,13 +71,9 @@ def create_app(config_class: object = None) -> Flask:
     if os.environ.get("OSP_TRUST_PROXY") == "1":
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
-    global _limiter
-    _limiter = Limiter(
-        key_func=get_remote_address,
-        default_limits=[],
-        storage_uri=ratelimit_storage_uri or "memory://",
-    )
-    _limiter.init_app(app)
+    # Reuse the process-wide limiter: modules that decorate routes at import
+    # time (equipment blueprint) must never hold a stale instance.
+    get_limiter().init_app(app)
     configure_session_security(app)
     register_request_guards(app)
     register_context_processors(app)

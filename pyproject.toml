@@ -1,13 +1,29 @@
 [build-system]
 requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.backends.legacy:build"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "osp-logbook"
 version = "0.1.0"
 description = "OSP Logbook (Flask) — application factory, blueprints, alembic migrations"
 requires-python = ">=3.12"
-license = {text = "MIT"}
+license = "MIT"
+# Kept in sync with requirements.txt so `pip install .` yields a working app.
+dependencies = [
+    "flask>=3.0.0,<4.0.0",
+    "werkzeug>=3.0.0,<4.0.0",
+    "gunicorn>=21.2.0,<23.0.0",
+    "psycopg2-binary>=2.9.9,<3.0.0",
+    "flask-limiter>=3.5.0,<4.0.0",
+    "alembic>=1.13.0,<2.0.0",
+    "Flask-Compress>=1.13.0,<2.0.0",
+    "redis>=4.5.0,<6.0.0",
+    "pyotp>=2.9.0,<3.0.0",
+    "qrcode>=8.0,<9.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["backend*"]
 
 [tool.black]
 line-length = 100
@@ -29,37 +45,6 @@ stubPath = "typings"
 venvPath = "."
 venv = ".venv"
 exclude = ["alembic", ".venv", "**/__pycache__"]
-
-[tool.mypy]
-python_version = "3.12"
-strict = true
-
-[[tool.mypy.overrides]]
-module = "psycopg2.*"
-ignore_missing_imports = true
-disallow_untyped_defs = false
-
-[[tool.mypy.overrides]]
-module = "redis.*"
-ignore_missing_imports = true
-disallow_untyped_defs = false
-
-[[tool.mypy.overrides]]
-module = [
-    "backend.infrastructure.repositories.*",
-    "backend.db",
-    "backend.bootstrap",
-    "backend.services.*",
-    "backend.application.*",
-    "backend.routes.*",
-    "backend.infrastructure.cache.*",
-    "backend.web.*",
-    "app",
-]
-# psycopg2 stubs return tuple[Any, ...] from fetchone/fetchall,
-# but RealDictCursor returns RealDictRow (dict-like). Suppress the
-# overload and index errors caused by this mismatch.
-disable_error_code = ["call-overload", "index", "attr-defined", "type-arg", "return-value", "no-any-return", "untyped-decorator", "arg-type", "name-defined", "override", "assignment", "misc"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

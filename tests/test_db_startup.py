@@ -97,7 +97,7 @@ class TestInitDbBootstrap:
         assert len(insert_calls) == 1
         assert insert_calls[0].args[1][0] == "admin"
         assert insert_calls[0].args[1][1] != "StrongBootstrapPassword123"
-        assert insert_calls[0].args[1][4] is True
+        assert insert_calls[0].args[1][3] is True
         conn.commit.assert_called_once()
 
 

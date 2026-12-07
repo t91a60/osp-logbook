@@ -13,6 +13,15 @@ from .extensions import cursor as _BaseCursor
 
 RealDictRow = dict[str, Any]
 
+def execute_values(
+    cur: _BaseCursor,
+    sql: str,
+    argslist: Any,
+    template: str | None = None,
+    page_size: int = 100,
+    fetch: bool = False,
+) -> None: ...
+
 class RealDictCursor(_BaseCursor):
     def fetchone(self) -> RealDictRow | None: ...
     def fetchall(self) -> list[RealDictRow]: ...

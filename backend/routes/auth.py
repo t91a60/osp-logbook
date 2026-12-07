@@ -33,8 +33,13 @@ _DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_urlsafe(32))
 _MFA_PENDING_TTL_SECONDS = 300
 
 
-def _lockout_key(username: str) -> str:
-    return f"login_fail:{username}"
+def _client_ip() -> str:
+    return request.remote_addr or "unknown"
+
+
+def _lockout_key(username: str, client_ip: str) -> str:
+    # Per username+IP: a single source cannot lock the account for everyone.
+    return f"login_fail:{username}:{client_ip}"
 
 
 def _mark_mfa_pending(user: Mapping[str, Any]) -> None:
@@ -72,10 +77,11 @@ def _mfa_pending_expired(app: Flask) -> bool:
     return (datetime.now(UTC) - started_at).total_seconds() > ttl
 
 
-def _is_locked_out(app: Flask, username: str) -> bool:
+def _is_locked_out(app: Flask, username: str, client_ip: str) -> bool:
     max_attempts = app.config.get("LOGIN_MAX_FAILED_ATTEMPTS", 5)
+    key = _lockout_key(username, client_ip)
     try:
-        value = cache.get_strict(_lockout_key(username))
+        value = cache.get_strict(key)
     except Exception:
         logger.warning("Lockout cache unavailable; failing closed for %s", username)
         return True
@@ -93,14 +99,15 @@ def _is_locked_out(app: Flask, username: str) -> bool:
         # Repair a counter that lost its TTL (INCR applied, EXPIRE timed out);
         # otherwise a restored Redis keeps the account locked forever.
         lockout_seconds = app.config.get("LOGIN_LOCKOUT_SECONDS", 900)
-        cache.ensure_expiry(_lockout_key(username), int(lockout_seconds))
+        cache.ensure_expiry(key, int(lockout_seconds))
+        logger.warning("Login lockout active for %s from %s", username, client_ip)
         return True
     return False
 
 
-def _record_failed_login(app: Flask, username: str) -> None:
+def _record_failed_login(app: Flask, username: str, client_ip: str) -> None:
     lockout_seconds = app.config.get("LOGIN_LOCKOUT_SECONDS", 900)
-    cache.increment(_lockout_key(username), int(lockout_seconds))
+    cache.increment(_lockout_key(username, client_ip), int(lockout_seconds))
 
 
 def _totp_enabled_for(user: Mapping[str, Any]) -> bool:
@@ -213,7 +220,8 @@ def register_routes(app: Flask) -> None:
         # B.7 — blokada sprawdzana przed przyznaniem dostępu, także przy błędnym
         # haśle: inaczej licznik rósłby, ale konto nigdy nie zostałoby
         # zablokowane (brute force ograniczałby wyłącznie rate limit IP).
-        if _is_locked_out(app, username):
+        client_ip = _client_ip()
+        if _is_locked_out(app, username, client_ip):
             # Ta sama odpowiedź publiczna jak dla błędnych danych: blokada nie
             # może ujawniać, że konto istnieje.
             flash("Nieprawidłowy login lub hasło.", "error")
@@ -223,13 +231,13 @@ def register_routes(app: Flask) -> None:
             # Liczymy tylko dla istniejących userów — unikamy zanieczyszczenia
             # cache przez boty próbujące losowe loginy.
             if user is not None:
-                _record_failed_login(app, username)
+                _record_failed_login(app, username, client_ip)
             flash("Nieprawidłowy login lub hasło.", "error")
             return render_template("login.html")
 
         assert user is not None  # password_ok gwarantuje, że użytkownik istnieje
 
-        cache.delete(_lockout_key(username))
+        cache.delete(_lockout_key(username, client_ip))
 
         if _totp_enabled_for(user):
             _mark_mfa_pending(user)
@@ -262,24 +270,25 @@ def register_routes(app: Flask) -> None:
             return render_template("login.html")
 
         username = user["username"]
+        client_ip = _client_ip()
 
-        if _is_locked_out(app, username):
+        if _is_locked_out(app, username, client_ip):
             flash("Zbyt wiele nieudanych prób logowania. Spróbuj za chwilę.", "error")
             return render_template("login.html", mfa_step=user)
 
         if not _totp_enabled_for(user):
             # 2FA wyłączone w trakcie logowania — kończymy normalnie.
-            cache.delete(_lockout_key(username))
+            cache.delete(_lockout_key(username, client_ip))
             _finalize_login(app, user)
             return redirect(url_for("dashboard"))
 
         if _verify_totp(user["totp_secret"], code):
-            cache.delete(_lockout_key(username))
+            cache.delete(_lockout_key(username, client_ip))
             _clear_mfa_pending()
             _finalize_login(app, user)
             return redirect(url_for("dashboard"))
 
-        _record_failed_login(app, username)
+        _record_failed_login(app, username, client_ip)
         flash("Nieprawidłowy kod weryfikacyjny.", "error")
         return render_template("login.html", mfa_step=user)
 

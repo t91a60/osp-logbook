@@ -19,6 +19,7 @@ from backend.helpers import (
     login_required,
     parse_positive_int,
     parse_trip_equipment_form,
+    validate_date_range,
 )
 from backend.services.audit_service import AuditService
 from backend.services.cache_service import get_vehicles_cached
@@ -88,8 +89,10 @@ def register_routes(app: Flask) -> None:
             except ValueError:
                 abort(400, description="Nieprawidłowy identyfikator pojazdu.")
         okres = request.args.get("okres", "")
-        od = request.args.get("od", "")
-        do_ = request.args.get("do", "")
+        try:
+            od, do_ = validate_date_range(request.args.get("od"), request.args.get("do"))
+        except ValueError as exc:
+            abort(400, description=str(exc))
         page = parse_positive_int(request.args.get("page"), default=1)
 
         query = GetTripsQuery(

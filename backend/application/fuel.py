@@ -12,11 +12,14 @@ No Flask imports anywhere in this module.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
+from datetime import date
 
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from backend.helpers import (
     ensure_non_empty_text,
+    normalize_iso_date,
     parse_positive_int_field,
     validate_iso_date,
 )
@@ -25,6 +28,39 @@ from backend.infrastructure.repositories.protocols import (
     VehicleRepositoryProtocol,
 )
 from backend.services.audit_service import AuditService
+
+logger = logging.getLogger(__name__)
+
+
+def _validate_fuel_fields(
+    date_val: str,
+    driver: str,
+    liters: str | float | None,
+    cost: str | float | None,
+    odometer: str | int | None,
+) -> tuple[str, str, float, float | None, int | None]:
+    """Shared field validation for single and batch fuel writes."""
+    try:
+        fuel_date = validate_iso_date(date_val, "Data")
+        driver_text = ensure_non_empty_text(driver, "Kierowca")
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+
+    try:
+        liters_value = _to_float_field(liters, "Litry")
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+    if liters_value is None:
+        raise ValidationError("Podaj ilość paliwa.")
+
+    try:
+        cost_value = _to_float_field(cost, "Koszt")
+        odometer_value = parse_positive_int_field(odometer, "Stan km")
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+
+    return fuel_date, driver_text, liters_value, cost_value, odometer_value
+
 
 # ---------------------------------------------------------------------------
 # AddFuelUseCase
@@ -73,24 +109,9 @@ class AddFuelUseCase:
 
     def execute_instance(self, cmd: AddFuelCommand) -> None:
         # ── 1. Validate fields ─────────────────────────────────────────
-        try:
-            fuel_date = validate_iso_date(cmd.date_val, "Data")
-            driver = ensure_non_empty_text(cmd.driver, "Kierowca")
-        except ValueError as exc:
-            raise ValidationError(str(exc)) from exc
-
-        try:
-            liters = _to_float_field(cmd.liters, "Litry")
-        except ValueError as exc:
-            raise ValidationError(str(exc)) from exc
-        if liters is None:
-            raise ValidationError("Podaj ilość paliwa.")
-
-        try:
-            cost = _to_float_field(cmd.cost, "Koszt")
-            odometer = parse_positive_int_field(cmd.odometer, "Stan km")
-        except ValueError as exc:
-            raise ValidationError(str(exc)) from exc
+        fuel_date, driver, liters, cost, odometer = _validate_fuel_fields(
+            cmd.date_val, cmd.driver, cmd.liters, cmd.cost, cmd.odometer
+        )
 
         # ── 2. Validate vehicle ────────────────────────────────────────
         vehicle = self._vehicle_repo.get_active(cmd.vehicle_id)
@@ -123,6 +144,103 @@ class AddFuelUseCase:
 
         use_case = UseCaseFactory.get_add_fuel_use_case()
         return use_case.execute_instance(cmd)
+
+
+# ---------------------------------------------------------------------------
+# ImportFuelUseCase
+# ---------------------------------------------------------------------------
+
+
+@dataclass(slots=True, frozen=True)
+class ImportFuelCommand:
+    """Rows from a CSV import plus the importing user."""
+
+    rows: list[dict[str, str]]
+    added_by: str
+
+
+class ImportFuelUseCase:
+    """Validate CSV rows, then persist the accepted ones in one transaction."""
+
+    def __init__(
+        self,
+        fuel_repo: FuelRepositoryProtocol,
+        vehicle_repo: VehicleRepositoryProtocol,
+    ) -> None:
+        self._fuel_repo = fuel_repo
+        self._vehicle_repo = vehicle_repo
+
+    def execute_instance(self, cmd: ImportFuelCommand) -> tuple[int, int]:
+        """Return ``(imported, skipped)``."""
+        prepared: list[dict] = []
+        errors = 0
+        vehicles: dict[int, dict | None] = {}
+
+        for line_no, row in enumerate(cmd.rows, start=2):
+            try:
+                vehicle_id = int(row.get("vehicle_id") or 0)
+            except (TypeError, ValueError):
+                vehicle_id = 0
+            if vehicle_id <= 0:
+                errors += 1
+                logger.warning("Import CSV: wiersz %d — nieprawidłowy pojazd.", line_no)
+                continue
+
+            try:
+                fuel_date, driver, liters, cost, odometer = _validate_fuel_fields(
+                    normalize_iso_date(row.get("date", "")) or date.today().isoformat(),
+                    row.get("driver") or cmd.added_by,
+                    row.get("liters"),
+                    row.get("cost") or None,
+                    None,
+                )
+            except ValidationError as exc:
+                errors += 1
+                logger.warning("Import CSV: pominięto wiersz %d: %s", line_no, exc)
+                continue
+            if liters <= 0:
+                errors += 1
+                logger.warning("Import CSV: wiersz %d — litry muszą być > 0.", line_no)
+                continue
+
+            if vehicle_id not in vehicles:
+                vehicles[vehicle_id] = self._vehicle_repo.get_active(vehicle_id)
+            vehicle = vehicles[vehicle_id]
+            if not vehicle:
+                errors += 1
+                logger.warning(
+                    "Import CSV: wiersz %d — pojazd %d nie istnieje.", line_no, vehicle_id
+                )
+                continue
+
+            prepared.append(
+                {
+                    "vehicle_id": vehicle["id"],
+                    "date_val": fuel_date,
+                    "driver": driver,
+                    "odometer": odometer,
+                    "liters": liters,
+                    "cost": cost,
+                    "notes": row.get("notes", ""),
+                    "added_by": cmd.added_by,
+                }
+            )
+
+        inserted = self._fuel_repo.add_many(prepared) if prepared else 0
+        if inserted:
+            AuditService.log(
+                "Import",
+                "Tankowanie",
+                f"Import CSV: {inserted} wpisów, pominięto {errors}.",
+                username=cmd.added_by,
+            )
+        return inserted, errors
+
+    @classmethod
+    def execute(cls, cmd: ImportFuelCommand) -> tuple[int, int]:
+        from backend.application import UseCaseFactory
+
+        return UseCaseFactory.get_import_fuel_use_case().execute_instance(cmd)
 
 
 # ---------------------------------------------------------------------------

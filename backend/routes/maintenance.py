@@ -31,7 +31,12 @@ from backend.application import (
     GetMaintenanceUseCase,
 )
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
-from backend.helpers import is_current_user_admin, login_required, parse_positive_int
+from backend.helpers import (
+    is_current_user_admin,
+    login_required,
+    parse_positive_int,
+    validate_date_range,
+)
 from backend.services.cache_service import get_vehicles_cached
 
 
@@ -87,8 +92,10 @@ def register_routes(app: Flask) -> None:
             except ValueError:
                 abort(400, description="Nieprawidłowy identyfikator pojazdu.")
         okres = request.args.get("okres", "")
-        od = request.args.get("od", "")
-        do_ = request.args.get("do", "")
+        try:
+            od, do_ = validate_date_range(request.args.get("od"), request.args.get("do"))
+        except ValueError as exc:
+            abort(400, description=str(exc))
         add_open = request.args.get("add", "") == "1"
         page = parse_positive_int(request.args.get("page"), default=1)
 

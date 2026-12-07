@@ -250,18 +250,22 @@ def init_db() -> None:
             if needs_password_update:
                 if not admin_password:
                     conn.rollback()
+                    logger.error(
+                        "Konto admin ma hasło-placeholder z schema.sql — logowanie "
+                        "nie zadziała. Ustaw BOOTSTRAP_ADMIN_PASSWORD i uruchom init_db()."
+                    )
                     raise RuntimeError("Set BOOTSTRAP_ADMIN_PASSWORD before running init_db()")
                 generated_password = generate_password_hash(admin_password)
 
             if admin_missing:
                 cur.execute(
                     """
-                    INSERT INTO users (username, password, display_name, role, is_admin)
-                    VALUES (%s, %s, %s, %s, %s)
+                    INSERT INTO users (username, password, display_name, is_admin)
+                    VALUES (%s, %s, %s, %s)
                     ON CONFLICT (username) DO NOTHING
                     RETURNING id;
                     """,
-                    ("admin", generated_password, "Administrator", "admin", True),
+                    ("admin", generated_password, "Administrator", True),
                 )
                 cur.fetchone()
             elif admin_row["password"] == ADMIN_PLACEHOLDER_PASSWORD:
@@ -270,11 +274,10 @@ def init_db() -> None:
                     UPDATE users
                     SET password = %s,
                         display_name = %s,
-                        role = %s,
                         is_admin = %s
                     WHERE id = %s;
                     """,
-                    (generated_password, "Administrator", "admin", True, admin_row["id"]),
+                    (generated_password, "Administrator", True, admin_row["id"]),
                 )
 
         conn.commit()

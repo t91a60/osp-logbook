@@ -237,6 +237,25 @@ def days_since_iso_date(
         return None
 
 
+def validate_date_range(od: str | None, do_: str | None) -> tuple[str, str]:
+    """Normalize and validate optional ``od``/``do`` date filters.
+
+    Raises ``ValueError`` with a user-facing message on malformed or inverted
+    ranges; routes map it to HTTP 400 instead of letting PostgreSQL raise.
+    """
+    od_text = (od or "").strip()
+    do_text = (do_ or "").strip()
+    od_norm = normalize_iso_date(od_text) if od_text else None
+    do_norm = normalize_iso_date(do_text) if do_text else None
+    if od_text and not od_norm:
+        raise ValueError("Data 'od' musi mieć format YYYY-MM-DD.")
+    if do_text and not do_norm:
+        raise ValueError("Data 'do' musi mieć format YYYY-MM-DD.")
+    if od_norm and do_norm and od_norm > do_norm:
+        raise ValueError("Data 'od' nie może być późniejsza niż 'do'.")
+    return od_norm or "", do_norm or ""
+
+
 def build_date_where(
     okres: str | None,
     od: str | None,
