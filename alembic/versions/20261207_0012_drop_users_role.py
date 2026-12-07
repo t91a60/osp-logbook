@@ -15,4 +15,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user'")
+    # Restore values the pre-0012 code expects instead of leaving everyone 'user'.
+    op.execute("UPDATE users SET role = CASE WHEN is_admin THEN 'admin' ELSE 'user' END")
     op.execute("DELETE FROM schema_version WHERE version = 19")

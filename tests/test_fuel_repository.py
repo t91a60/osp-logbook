@@ -344,3 +344,65 @@ class TestFuelRepositoryDelete:
 
         mock_conn.rollback.assert_called_once()
         mock_cur.close.assert_called_once()
+
+
+class TestFuelRepositoryAddMany:
+    def _entries(self, count: int) -> list[dict]:
+        return [
+            {
+                "vehicle_id": 1,
+                "date_val": "2026-05-12",
+                "driver": "Jan",
+                "odometer": None,
+                "liters": 10.0,
+                "cost": None,
+                "notes": "",
+                "added_by": "jan",
+            }
+            for _ in range(count)
+        ]
+
+    @patch("backend.infrastructure.repositories.fuel.invalidate_prefix")
+    @patch("backend.infrastructure.repositories.fuel.execute_values")
+    @patch("backend.infrastructure.repositories.fuel.get_cursor")
+    @patch("backend.infrastructure.repositories.fuel.get_db")
+    def test_returns_all_rows_even_when_rowcount_is_last_page(
+        self, mock_get_db, mock_get_cursor, mock_execute_values, mock_invalidate
+    ):
+        repo = FuelRepository()
+        conn = MagicMock()
+        mock_get_db.return_value = conn
+        cur = MagicMock()
+        cur.rowcount = 37  # execute_values pages at 100 rows per statement
+        mock_get_cursor.return_value.__enter__.return_value = cur
+
+        inserted = repo.add_many(self._entries(150))
+
+        assert inserted == 150
+        mock_execute_values.assert_called_once()
+        conn.commit.assert_called_once()
+        assert [c.args[0] for c in mock_invalidate.call_args_list] == [
+            "dashboard:",
+            "api:last_km:1",
+        ]
+
+    @patch("backend.infrastructure.repositories.fuel.get_db")
+    def test_empty_batch_skips_database(self, mock_get_db):
+        assert FuelRepository().add_many([]) == 0
+        mock_get_db.assert_not_called()
+
+    @patch("backend.infrastructure.repositories.fuel.execute_values")
+    @patch("backend.infrastructure.repositories.fuel.get_cursor")
+    @patch("backend.infrastructure.repositories.fuel.get_db")
+    def test_failure_rolls_back(self, mock_get_db, mock_get_cursor, mock_execute_values):
+        repo = FuelRepository()
+        conn = MagicMock()
+        mock_get_db.return_value = conn
+        mock_get_cursor.return_value.__enter__.return_value = MagicMock()
+        mock_execute_values.side_effect = RuntimeError("db error")
+
+        with pytest.raises(RuntimeError):
+            repo.add_many(self._entries(2))
+
+        conn.rollback.assert_called_once()
+        conn.commit.assert_not_called()

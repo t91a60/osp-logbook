@@ -103,7 +103,7 @@ def apply_snapshot(dsn, *, previous=False):
 
 
 def assert_current_revision(dsn):
-    assert rows(dsn, "SELECT version_num FROM alembic_version") == [("20261121_0011",)]
+    assert rows(dsn, "SELECT version_num FROM alembic_version") == [("20261207_0012",)]
 
 
 def test_empty_database_initializes_through_application_and_restarts(isolated_database, pg_dsn):
@@ -249,7 +249,8 @@ def test_http_trip_replays_are_bound_to_actor_and_preserve_equipment(isolated_da
         vehicle_id = cur.fetchone()[0]
         cur.execute(
             "INSERT INTO equipment (vehicle_id, name, track_runtime) "
-            "VALUES (%s, 'Pump', TRUE) RETURNING id", (vehicle_id,),
+            "VALUES (%s, 'Pump', TRUE) RETURNING id",
+            (vehicle_id,),
         )
         equipment_id = cur.fetchone()[0]
 
@@ -259,8 +260,12 @@ def test_http_trip_replays_are_bound_to_actor_and_preserve_equipment(isolated_da
     auth = client.get("/api/session").get_json()
     headers = {"X-OSP-Actor": auth["user_id"], "X-CSRFToken": auth["csrf_token"]}
     start = {
-        "vehicle_id": str(vehicle_id), "date": "2026-05-01", "driver": "Test",
-        "purpose": "Training", "odo_start": "100", "time_start": "10:00",
+        "vehicle_id": str(vehicle_id),
+        "date": "2026-05-01",
+        "driver": "Test",
+        "purpose": "Training",
+        "odo_start": "100",
+        "time_start": "10:00",
         "client_mutation_id": str(uuid4()),
     }
     incomplete = {**start, "trip_mode": "completed"}
@@ -273,15 +278,27 @@ def test_http_trip_replays_are_bound_to_actor_and_preserve_equipment(isolated_da
     with closing(psycopg2.connect(dsn)) as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
         assert report.get_trip_entries(*report_range, cur=cur) == []
     assert client.post("/api/trips", data=start, headers=headers).get_json()["trip_id"] == trip_id
-    assert client.post(
-        "/api/trips", data=start, headers={**headers, "X-OSP-Actor": "2"},
-    ).status_code == 403
+    assert (
+        client.post(
+            "/api/trips",
+            data=start,
+            headers={**headers, "X-OSP-Actor": "2"},
+        ).status_code
+        == 403
+    )
 
     finish_path = f"/api/trips/{trip_id}/finish"
-    finish = MultiDict({
-        "odo_end": "110", "time_end": "10:30", "client_mutation_id": str(uuid4()),
-        "eq_id[]": str(equipment_id), "eq_qty[]": "1", "eq_min[]": "15", "notes": "After training",
-    })
+    finish = MultiDict(
+        {
+            "odo_end": "110",
+            "time_end": "10:30",
+            "client_mutation_id": str(uuid4()),
+            "eq_id[]": str(equipment_id),
+            "eq_qty[]": "1",
+            "eq_min[]": "15",
+            "notes": "After training",
+        }
+    )
     invalid = finish.copy()
     invalid["eq_id[]"] = "99999"
     assert client.post(finish_path, data=invalid, headers=headers).status_code == 400

@@ -181,8 +181,8 @@ INSERT INTO schema_version (version) VALUES (17), (18), (19) ON CONFLICT (versio
 -- version 14 = jeden aktywny wyjazd na pojazd (migracja 0007)
 -- version 19 = usunięcie legacy kolumny users.role (migracja 0012)
 
-INSERT INTO users (username, password, display_name, role, is_admin)
-VALUES ('admin', 'CHANGE_ME_RUN_FLASK_INIT', 'Administrator', 'admin', TRUE)
+INSERT INTO users (username, password, display_name, is_admin)
+VALUES ('admin', 'CHANGE_ME_RUN_FLASK_INIT', 'Administrator', TRUE)
 ON CONFLICT (username) DO NOTHING;
 -- Run: flask shell → from backend.db import init_db; init_db()
 -- to replace CHANGE_ME with a real password hash (Werkzeug 3 defaults to scrypt)

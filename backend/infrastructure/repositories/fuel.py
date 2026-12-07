@@ -90,7 +90,9 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
                     """,
                     rows,
                 )
-                inserted = cur.rowcount
+                # execute_values sends one statement per page, so rowcount
+                # reflects only the final page; every prepared row is committed.
+                inserted = len(rows)
             conn.commit()
             # One invalidation for the whole batch instead of per row.
             try:

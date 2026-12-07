@@ -36,7 +36,10 @@ def restore_databases(pg_dsn):
 def script(name, *args, env):
     return subprocess.run(
         ["bash", str(ROOT / "scripts" / name), *map(str, args)],
-        env=env, text=True, capture_output=True, check=False,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
     )
 
 
@@ -58,9 +61,13 @@ def test_backup_restore_scripts(restore_databases, pg_dsn, tmp_path, monkeypatch
 
     settings = psycopg2.extensions.parse_dsn(src_dsn)
     uri = URL.create(
-        "postgresql", username=settings.get("user"), password=settings.get("password"),
-        host=settings.get("host"), port=int(settings.get("port", "5432")),
-        database=settings["dbname"], query={"sslmode": settings.get("sslmode", "disable")},
+        "postgresql",
+        username=settings.get("user"),
+        password=settings.get("password"),
+        host=settings.get("host"),
+        port=int(settings.get("port", "5432")),
+        database=settings["dbname"],
+        query={"sslmode": settings.get("sslmode", "disable")},
     ).render_as_string(hide_password=False)
     monkeypatch.setenv("DATABASE_URL", uri)
     apply_pending_migrations()
@@ -74,8 +81,10 @@ def test_backup_restore_scripts(restore_databases, pg_dsn, tmp_path, monkeypatch
         )
 
     env = {
-        **os.environ, "DATABASE_URL": src_dsn,
-        "OSP_BACKUP_DIR": str(tmp_path), "OSP_RESTORE_DATABASE_URL": "",
+        **os.environ,
+        "DATABASE_URL": src_dsn,
+        "OSP_BACKUP_DIR": str(tmp_path),
+        "OSP_RESTORE_DATABASE_URL": "",
     }
     result = script("osp-backup.sh", env=env)
     assert result.returncode == 0, result.stderr
@@ -83,7 +92,7 @@ def test_backup_restore_scripts(restore_databases, pg_dsn, tmp_path, monkeypatch
     assert archive.stat().st_mode & 0o777 == 0o600
     restore = script("osp-restore.sh", archive, dst_dsn, env=env)
     assert restore.returncode == 0, restore.stderr
-    assert "20261121_0011" in restore.stdout
+    assert "20261207_0012" in restore.stdout
     assert dst_dsn not in restore.stdout
     assert script("osp-restore.sh", archive, env=env).returncode != 0
     assert script("osp-restore.sh", archive, src_dsn, env=env).returncode != 0

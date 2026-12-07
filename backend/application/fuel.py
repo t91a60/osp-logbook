@@ -19,7 +19,6 @@ from datetime import date
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from backend.helpers import (
     ensure_non_empty_text,
-    normalize_iso_date,
     parse_positive_int_field,
     validate_iso_date,
 )
@@ -188,7 +187,7 @@ class ImportFuelUseCase:
 
             try:
                 fuel_date, driver, liters, cost, odometer = _validate_fuel_fields(
-                    normalize_iso_date(row.get("date", "")) or date.today().isoformat(),
+                    (row.get("date") or "").strip() or date.today().isoformat(),
                     row.get("driver") or cmd.added_by,
                     row.get("liters"),
                     row.get("cost") or None,
@@ -201,6 +200,10 @@ class ImportFuelUseCase:
             if liters <= 0:
                 errors += 1
                 logger.warning("Import CSV: wiersz %d — litry muszą być > 0.", line_no)
+                continue
+            if cost is not None and cost < 0:
+                errors += 1
+                logger.warning("Import CSV: wiersz %d — koszt nie może być ujemny.", line_no)
                 continue
 
             if vehicle_id not in vehicles:
@@ -221,7 +224,7 @@ class ImportFuelUseCase:
                     "odometer": odometer,
                     "liters": liters,
                     "cost": cost,
-                    "notes": row.get("notes", ""),
+                    "notes": row.get("notes") or "",
                     "added_by": cmd.added_by,
                 }
             )

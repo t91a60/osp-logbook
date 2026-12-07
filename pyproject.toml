@@ -22,6 +22,9 @@ dependencies = [
     "qrcode>=8.0,<9.0",
 ]
 
+[tool.setuptools]
+py-modules = ["app"]
+
 [tool.setuptools.packages.find]
 include = ["backend*"]
 
