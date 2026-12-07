@@ -95,6 +95,23 @@ class TestStrictReadReconnect:
         mock_set.assert_not_called()
         assert cache._in_memory["k"]["value"] == 1
 
+    def test_increment_repairs_ttl_without_conditional_expire(self):
+        """Redis < 7 rejects EXPIRE NX: a missing TTL is still repaired."""
+        import redis as redis_module
+
+        from backend.infrastructure.cache.redis_cache import RedisCache
+
+        cache = RedisCache()
+        client = MagicMock()
+        client.incr.return_value = 5
+        client.ttl.return_value = -1
+        client.expire.side_effect = [redis_module.ResponseError("syntax error"), True]
+        cache.redis = client
+
+        assert cache.increment("k", 60) == 5
+        assert client.expire.call_args_list[0].kwargs == {"nx": True}
+        assert client.expire.call_args_list[1].args == ("k", 60)
+
     def test_late_failure_does_not_clear_replacement_client(self):
         from backend.infrastructure.cache.redis_cache import RedisCache
 

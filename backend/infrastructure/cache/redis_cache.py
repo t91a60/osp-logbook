@@ -268,9 +268,9 @@ class RedisCache:
         if client is not None:
             try:
                 new_value = cast(int, client.incr(key))
-                # NX: install the TTL only when missing (first increment or a
-                # lost EXPIRE) and never prolong an existing lockout.
-                client.expire(key, ttl_seconds, nx=True)
+                # Install the TTL only when missing (first increment or a lost
+                # EXPIRE); never prolong an existing lockout.
+                self._expire_if_missing(client, key, ttl_seconds)
                 return int(new_value)
             except (redis.ConnectionError, redis.TimeoutError):
                 self._redis_failed("increment", client)
@@ -290,17 +290,32 @@ class RedisCache:
             self._in_memory.popitem(last=False)
         return new_value
 
-    def ensure_expiry(self, key: str, ttl_seconds: int) -> None:
-        """Give a counter its TTL back when a previous EXPIRE was lost.
+    def _expire_if_missing(self, client: redis.Redis, key: str, ttl_seconds: int) -> None:
+        """Set a TTL only when the key has none.
 
-        ``EXPIRE ... NX`` is atomic and never resets an existing deadline, so
-        concurrent repairs cannot prolong a lockout.
+        ``EXPIRE ... NX`` is atomic and never resets an existing deadline. On a
+        server that rejects the conditional form (Redis < 7) it degrades to a
+        checked plain EXPIRE so a counter is never left without a deadline.
         """
+        ttl = max(1, int(ttl_seconds))
+        try:
+            client.expire(key, ttl, nx=True)
+            return
+        except redis.ResponseError:
+            pass  # server does not support conditional EXPIRE
+        try:
+            if cast(int, client.ttl(key)) < 0:
+                client.expire(key, ttl)
+        except redis.ResponseError:
+            logger.warning("Redis odrzucił EXPIRE; licznik może nie mieć terminu.")
+
+    def ensure_expiry(self, key: str, ttl_seconds: int) -> None:
+        """Give a counter its TTL back when a previous EXPIRE was lost."""
         client = self._redis_client()
         if client is None:
             return
         try:
-            client.expire(key, max(1, int(ttl_seconds)), nx=True)
+            self._expire_if_missing(client, key, ttl_seconds)
         except (redis.ConnectionError, redis.TimeoutError):
             self._redis_failed("ensure_expiry", client)
 
