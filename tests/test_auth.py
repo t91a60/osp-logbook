@@ -371,6 +371,43 @@ class TestMfaLogin:
         assert _lockout_count(username) >= 1
         cache.delete(f"login_fail:{username}")
 
+    def test_password_reset_between_steps_requires_relogin(self, client):
+        """Krok 2 nie może wydać sesji dla hasła, którego nikt nie sprawdził."""
+        secret = pyotp.random_base32()
+        username = "totpreset"
+        cache.delete(f"login_fail:{username}")
+        user = _auth_user(username=username, totp_secret=secret, totp_enabled=True)
+
+        _, fresh_csrf = self._setup_login(client, user)
+        changed = _auth_user(
+            username=username,
+            totp_secret=secret,
+            totp_enabled=True,
+            password=generate_password_hash("new-password"),
+        )
+
+        with (
+            patch("backend.routes.auth.get_db") as mock_get_db,
+            patch("backend.routes.auth.get_cursor") as mock_get_cursor,
+        ):
+            mock_get_db.return_value = MagicMock()
+            mock_cur = MagicMock()
+            mock_get_cursor.return_value = mock_cur
+            mock_cur.fetchone.return_value = changed
+            resp = client.post(
+                "/login",
+                data={
+                    "_csrf_token": fresh_csrf,
+                    "twofa_code": pyotp.totp.TOTP(secret).now(),
+                },
+            )
+
+        assert resp.status_code == 200
+        with client.session_transaction() as sess:
+            assert "user_id" not in sess
+            assert "mfa_pending_uid" not in sess
+        cache.delete(f"login_fail:{username}")
+
 
 def _lockout_count(username):
     value = cache.get(f"login_fail:{username}")

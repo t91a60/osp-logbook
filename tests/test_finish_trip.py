@@ -274,6 +274,20 @@ class TestFinishTripAuthorization:
 
         assert use_case.execute_instance(make_command(added_by="admin", is_admin=True)) == 42
 
+    @patch("backend.application.trips.AuditService.log")
+    def test_completed_replay_acknowledged_for_non_owner(self, _mock_audit, use_case, trip_repo):
+        """Already-applied finish (lost reply) is acknowledged, not refused."""
+        trip_repo.get_by_id.return_value = {
+            "id": 42,
+            "status": "COMPLETED",
+            "odo_end": 1010,
+            "time_end": "09:15",
+            "added_by": "jan",
+        }
+
+        assert use_case.execute_instance(make_command(added_by="peter")) == 42
+        trip_repo.finish.assert_not_called()
+
 
 class TestFinishTripFactory:
     def test_factory_returns_finish_trip_use_case(self):

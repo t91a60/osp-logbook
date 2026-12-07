@@ -31,6 +31,7 @@ class RedisCache:
     """
 
     _REDIS_FAILURE_LOG_INTERVAL = 60.0
+    _CONNECT_RETRY_INTERVAL = 30.0
 
     def __init__(self, url: str | None = None):
         self.url = url or os.environ.get("REDIS_URL")
@@ -38,6 +39,7 @@ class RedisCache:
         self._in_memory: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._MAX_SIZE: int = 1024
         self._last_redis_failure_log = 0.0
+        self._last_connect_attempt = 0.0
 
         if self.url:
             try:
@@ -56,6 +58,7 @@ class RedisCache:
                     "nie będą współdzielone między procesami."
                 )
                 self.redis = None
+                self._last_connect_attempt = time.monotonic()
 
     def _note_redis_failure(self, operation: str) -> None:
         """Log a Redis outage at most once per minute to avoid log flooding."""
@@ -63,6 +66,31 @@ class RedisCache:
         if now - self._last_redis_failure_log >= self._REDIS_FAILURE_LOG_INTERVAL:
             self._last_redis_failure_log = now
             logger.warning("Redis niedostępny podczas %s; używam in-memory cache.", operation)
+
+    def _ensure_redis(self) -> bool:
+        """(Re)connect lazily so a failed startup probe is not permanent."""
+        if self.redis is not None:
+            return True
+        if not self.url:
+            return False
+        now = time.monotonic()
+        if now - self._last_connect_attempt < self._CONNECT_RETRY_INTERVAL:
+            return False
+        self._last_connect_attempt = now
+        try:
+            client = redis.from_url(
+                self.url,
+                decode_responses=True,
+                socket_connect_timeout=2,
+                socket_timeout=2,
+            )
+            client.ping()
+        except (redis.ConnectionError, redis.TimeoutError):
+            self._note_redis_failure("connect")
+            return False
+        self.redis = client
+        logger.info("Połączono z cache Redis.")
+        return True
 
     def has(self, key: str) -> bool:
         if self.redis is not None:
@@ -103,13 +131,16 @@ class RedisCache:
         authoritative store instead of treating a timed-out read as a miss.
         Ordinary cached data should keep using ``get``.
         """
-        if self.redis is not None:
-            try:
-                val = cast(str | None, self.redis.get(key))
-                return json.loads(val) if val else MISSING
-            except (redis.ConnectionError, redis.TimeoutError):
-                self._note_redis_failure("get_strict")
-                return UNAVAILABLE
+        if self._ensure_redis():
+            client = self.redis
+            if client is not None:
+                try:
+                    val = cast(str | None, client.get(key))
+                    return json.loads(val) if val else MISSING
+                except (redis.ConnectionError, redis.TimeoutError):
+                    self._note_redis_failure("get_strict")
+                    self.redis = None  # reconnect on a later strict read
+                    return UNAVAILABLE
         if self.url:
             # Redis was configured but is unavailable: per-process memory
             # cannot answer authoritatively.

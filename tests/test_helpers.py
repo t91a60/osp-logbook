@@ -187,44 +187,44 @@ class TestLoginRequired:
 
 
 class TestSessionRevocation:
-    CACHE_KEY = "user_session_key:1"
-
     def _set_session_key(self, client, value):
         with client.session_transaction() as sess:
             sess["session_key"] = value
 
     def test_stale_session_fingerprint_is_rejected(self, authenticated_client):
         """Po zmianie hasła odcisk w cookie nie zgadza się z wierszem w DB."""
-        from backend.services.cache_service import cache
-
         self._set_session_key(authenticated_client, "stale")
-        cache.delete(self.CACHE_KEY)
-        try:
-            with patch("backend.helpers._load_session_key_from_db", return_value="current"):
-                response = authenticated_client.get("/")
-            assert response.status_code == 302
-            assert "/login" in response.headers.get("Location", "")
-        finally:
-            cache.delete(self.CACHE_KEY)
+
+        with patch("backend.helpers._load_session_key_from_db", return_value="current"):
+            response = authenticated_client.get("/")
+
+        assert response.status_code == 302
+        assert "/login" in response.headers.get("Location", "")
 
     def test_deleted_account_session_is_rejected(self, authenticated_client):
         """Usunięte konto: brak wiersza w DB unieważnia sesję."""
-        from backend.services.cache_service import cache
-
         self._set_session_key(authenticated_client, "current")
-        cache.delete(self.CACHE_KEY)
-        try:
-            with patch("backend.helpers._load_session_key_from_db", return_value=None):
-                response = authenticated_client.get("/")
-            assert response.status_code == 302
-            assert "/login" in response.headers.get("Location", "")
-        finally:
-            cache.delete(self.CACHE_KEY)
+
+        with patch("backend.helpers._load_session_key_from_db", return_value=None):
+            response = authenticated_client.get("/")
+
+        assert response.status_code == 302
+        assert "/login" in response.headers.get("Location", "")
+
+    def test_legacy_session_with_started_at_requires_relogin(self, authenticated_client):
+        """Cookie sprzed wdrożenia odcisku nie może przejść bez reautoryzacji."""
+        from datetime import UTC, datetime
+
+        with authenticated_client.session_transaction() as sess:
+            sess["session_started_at"] = datetime.now(UTC).isoformat()
+
+        response = authenticated_client.get("/")
+
+        assert response.status_code == 302
+        assert "/login" in response.headers.get("Location", "")
 
     @patch("backend.routes.main.get_or_set")
     def test_matching_session_fingerprint_is_allowed(self, mock_cache, authenticated_client):
-        from backend.services.cache_service import cache
-
         self._set_session_key(authenticated_client, "current")
         mock_cache.return_value = {
             "vehicle_cards": [],
@@ -232,12 +232,9 @@ class TestSessionRevocation:
             "recent_fuel": [],
             "stats": {"trips": 0, "fuel": 0, "maintenance": 0},
         }
-        cache.delete(self.CACHE_KEY)
-        try:
-            with patch("backend.helpers._load_session_key_from_db", return_value="current"):
-                assert authenticated_client.get("/").status_code == 200
-        finally:
-            cache.delete(self.CACHE_KEY)
+
+        with patch("backend.helpers._load_session_key_from_db", return_value="current"):
+            assert authenticated_client.get("/").status_code == 200
 
 
 # ---------------------------------------------------------------------------

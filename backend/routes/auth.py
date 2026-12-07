@@ -7,6 +7,7 @@ Bezpieczeństwo:
 - B.8: MFA/TOTP (pyotp) — krok 2 logowania + self-service /konto/2fa.
 """
 
+import hmac
 import logging
 import secrets
 from collections.abc import Mapping
@@ -40,11 +41,19 @@ def _mark_mfa_pending(user: Mapping[str, Any]) -> None:
     session["mfa_pending_uid"] = user["id"]
     session["mfa_pending_username"] = user["username"]
     session["mfa_pending_at"] = datetime.now(UTC).isoformat()
+    # Bind the challenge to the password generation that was verified, so a
+    # reset between step 1 and step 2 cannot mint a session for the new hash.
+    session["mfa_pending_key"] = session_fingerprint(user["password"])
     session.modified = True
 
 
 def _clear_mfa_pending() -> None:
-    for key in ("mfa_pending_uid", "mfa_pending_username", "mfa_pending_at"):
+    for key in (
+        "mfa_pending_uid",
+        "mfa_pending_username",
+        "mfa_pending_at",
+        "mfa_pending_key",
+    ):
         session.pop(key, None)
     session.modified = True
 
@@ -235,6 +244,14 @@ def register_routes(app: Flask) -> None:
         if user is None:
             _clear_mfa_pending()
             flash("Sesja logowania wygasła. Zaloguj się ponownie.", "error")
+            return render_template("login.html")
+
+        pending_key = session.get("mfa_pending_key")
+        if not pending_key or not hmac.compare_digest(
+            str(pending_key), session_fingerprint(user["password"])
+        ):
+            _clear_mfa_pending()
+            flash("Dane logowania zmieniły się. Zaloguj się ponownie.", "error")
             return render_template("login.html")
 
         username = user["username"]

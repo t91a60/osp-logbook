@@ -1,6 +1,6 @@
 """Tests for cache_service — get_vehicles_cached, FIFO eviction, and edge cases."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -21,6 +21,30 @@ def _force_in_memory_and_clear():
     yield
     cache._in_memory.clear()
     cache.redis = previous_redis
+
+
+class TestStrictReadReconnect:
+    @patch("backend.infrastructure.cache.redis_cache.redis.from_url")
+    def test_reconnects_after_failed_startup_probe(self, mock_from_url, monkeypatch):
+        """A failed startup ping must not permanently disable strict reads."""
+        import redis as redis_module
+
+        from backend.infrastructure.cache.redis_cache import RedisCache
+
+        monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
+        broken = MagicMock()
+        broken.ping.side_effect = redis_module.ConnectionError()
+        mock_from_url.return_value = broken
+        cache = RedisCache()
+        assert cache.redis is None
+
+        healthy = MagicMock()
+        healthy.get.return_value = '"value"'
+        mock_from_url.return_value = healthy
+        cache._last_connect_attempt = 0.0
+
+        assert cache.get_strict("k") == "value"
+        healthy.ping.assert_called_once()
 
 
 class TestGetVehiclesCached:

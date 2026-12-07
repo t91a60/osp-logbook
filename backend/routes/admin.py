@@ -8,7 +8,7 @@ from werkzeug.security import generate_password_hash
 from backend.application import UseCaseFactory
 from backend.db import get_cursor, get_db
 from backend.domain.exceptions import ForbiddenError, NotFoundError
-from backend.helpers import admin_required, revoke_user_sessions
+from backend.helpers import admin_required
 from backend.services.audit_service import AuditService
 from backend.services.cache_service import invalidate_prefix
 
@@ -226,7 +226,6 @@ def register_routes(app: Flask) -> None:
                                 cur=cur,
                             )
                             conn.commit()
-                            revoke_user_sessions(uid_int)
                             flash("Haslo zmienione.", "success")
                 elif action == "reset_2fa":
                     uid = request.form.get("uid")
@@ -304,7 +303,6 @@ def register_routes(app: Flask) -> None:
                         cur=cur,
                     )
                     conn.commit()
-                    revoke_user_sessions(uid_int)
                     flash("Użytkownik usunięty.", "success")
                 return redirect(url_for("users"))
 

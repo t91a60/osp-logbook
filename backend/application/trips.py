@@ -442,14 +442,11 @@ class FinishTripUseCase:
         if not trip:
             raise NotFoundError("Nie znaleziono wyjazdu.")
 
-        # Spójnie z usuwaniem wyjazdu: tylko autor wpisu lub administrator.
-        # (Pusty added_by = wpis legacy, nie blokujemy.)
-        owner = trip.get("added_by")
-        if owner and not cmd.is_admin and owner != actor:
-            raise ForbiddenError("Brak uprawnień do zakończenia wyjazdu.")
-
         status = str(trip.get("status") or "")
         if status == TripStatus.COMPLETED.value:
+            # Idempotent replay first: an already-applied finish (e.g. lost
+            # reply) must be acknowledged even if the actor no longer owns the
+            # record or lost admin rights since.
             return self._idempotent_result(
                 trip,
                 trip_id,
@@ -458,6 +455,12 @@ class FinishTripUseCase:
                 digest,
                 cmd.equipment_used,
             )
+
+        # Spójnie z usuwaniem wyjazdu: tylko autor wpisu lub administrator.
+        # (Pusty added_by = wpis legacy, nie blokujemy.)
+        owner = trip.get("added_by")
+        if owner and not cmd.is_admin and owner != actor:
+            raise ForbiddenError("Brak uprawnień do zakończenia wyjazdu.")
 
         if status != TripStatus.ACTIVE.value:
             raise ValidationError("Wyjazd nie jest aktywny.")
