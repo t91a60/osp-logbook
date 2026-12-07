@@ -26,7 +26,9 @@ from backend.services.cache_service import get_or_set
 def register_routes(app: Flask) -> None:
     @app.route("/sw.js", endpoint="sw")
     def sw() -> ResponseReturnValue:
-        static_root = os.path.realpath(os.path.join(current_app.root_path, "static"))
+        # static_folder is absolute, so this works from a source checkout and
+        # from a wheel install alike (Swagger/UI assets live in the package).
+        static_root = os.path.realpath(current_app.static_folder or "")
         sw_path = os.path.realpath(os.path.join(static_root, "sw.js"))
         with open(sw_path, encoding="utf-8") as sw_file:
             sw_text = sw_file.read()

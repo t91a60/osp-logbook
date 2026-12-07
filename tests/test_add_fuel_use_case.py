@@ -156,6 +156,20 @@ class TestImportFuelUseCase:
         assert (imported, errors) == (0, 1)
         fuel_repo.add_many.assert_not_called()
 
+    def test_audit_failure_keeps_committed_batch_successful(self):
+        use_case, fuel_repo, _ = self._use_case()
+        fuel_repo.add_many.return_value = 1
+        rows = [{"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "2026-05-12"}]
+
+        with patch(
+            "backend.application.fuel.AuditService.log", side_effect=RuntimeError("audit down")
+        ):
+            imported, errors = use_case.execute_instance(
+                ImportFuelCommand(rows=rows, added_by="jan")
+            )
+
+        assert (imported, errors) == (1, 0)
+
     def test_missing_notes_cell_becomes_empty_string(self):
         use_case, fuel_repo, _ = self._use_case()
         fuel_repo.add_many.return_value = 1

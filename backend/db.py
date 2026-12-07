@@ -7,6 +7,7 @@ from pathlib import Path
 
 import psycopg2
 import psycopg2.extensions
+from alembic import command
 from alembic.config import Config as AlembicConfig
 from flask import Flask, g
 from psycopg2.extras import RealDictCursor
@@ -14,7 +15,6 @@ from psycopg2.pool import ThreadedConnectionPool
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
-from alembic import command
 from backend.config import production_mode
 
 logger = logging.getLogger(__name__)
@@ -22,8 +22,9 @@ logger = logging.getLogger(__name__)
 _db_pool: ThreadedConnectionPool | None = None
 _db_pool_lock: threading.Lock = threading.Lock()
 ADMIN_PLACEHOLDER_PASSWORD = "CHANGE_ME_RUN_FLASK_INIT"
-ALEMBIC_INI_PATH = Path(__file__).resolve().parents[1] / "alembic.ini"
-ALEMBIC_SCRIPT_PATH = Path(__file__).resolve().parents[1] / "alembic"
+# Bundled inside the package, so a pip-installed wheel resolves them too.
+ALEMBIC_INI_PATH = Path(__file__).resolve().parent / "alembic.ini"
+ALEMBIC_SCRIPT_PATH = Path(__file__).resolve().parent / "alembic"
 
 
 def _pool_size(name: str, default: int) -> int:

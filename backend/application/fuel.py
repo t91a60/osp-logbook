@@ -231,12 +231,17 @@ class ImportFuelUseCase:
 
         inserted = self._fuel_repo.add_many(prepared) if prepared else 0
         if inserted:
-            AuditService.log(
-                "Import",
-                "Tankowanie",
-                f"Import CSV: {inserted} wpisów, pominięto {errors}.",
-                username=cmd.added_by,
-            )
+            # The batch is already committed: an audit failure must not report
+            # the import as failed (a retry would duplicate the rows).
+            try:
+                AuditService.log(
+                    "Import",
+                    "Tankowanie",
+                    f"Import CSV: {inserted} wpisów, pominięto {errors}.",
+                    username=cmd.added_by,
+                )
+            except Exception:
+                logger.exception("Import CSV: nie udało się zapisać wpisu audytu")
         return inserted, errors
 
     @classmethod

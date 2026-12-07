@@ -7,11 +7,11 @@ const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "../..");
 const queueJs = fs.readFileSync(
-  path.join(root, "static/js/osp-offline.js"),
+  path.join(root, "backend/static/js/osp-offline.js"),
   "utf8",
 );
 const workerJs = fs
-  .readFileSync(path.join(root, "static/sw.js"), "utf8")
+  .readFileSync(path.join(root, "backend/static/sw.js"), "utf8")
   .replace("__SW_CACHE_NAME__", "osp-logbook-test");
 
 function harness() {

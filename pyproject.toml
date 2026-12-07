@@ -28,6 +28,20 @@ py-modules = ["app"]
 [tool.setuptools.packages.find]
 include = ["backend*"]
 
+# Bundled runtime assets: templates, static files and the Alembic environment.
+[tool.setuptools.package-data]
+backend = [
+    "templates/*.html",
+    "static/*",
+    "static/icons/*",
+    "static/js/*",
+    "alembic.ini",
+    "alembic/*.py",
+    "alembic/*.mako",
+    "alembic/*.sql",
+    "alembic/versions/*.py",
+]
+
 [tool.black]
 line-length = 100
 target-version = ["py312"]
@@ -47,7 +61,7 @@ typeCheckingMode = "standard"
 stubPath = "typings"
 venvPath = "."
 venv = ".venv"
-exclude = ["alembic", ".venv", "**/__pycache__"]
+exclude = ["backend/alembic", ".venv", "**/__pycache__"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

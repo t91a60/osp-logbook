@@ -102,7 +102,7 @@ def register_request_guards(app: Flask) -> None:
 
 def static_revision(app: Flask) -> str:
     """One revision for the worker and all files it may cache."""
-    root = os.path.join(app.root_path, "static")
+    root = app.static_folder or os.path.join(app.root_path, "static")
     digest = hashlib.sha256()
     for directory, dirs, files in os.walk(root):
         dirs.sort()
@@ -115,7 +115,7 @@ def static_revision(app: Flask) -> str:
 
 
 def register_context_processors(app: Flask) -> None:
-    static_root = os.path.realpath(os.path.join(app.root_path, "static"))
+    static_root = os.path.realpath(app.static_folder or "")
     app.config["OSP_ASSET_REVISION"] = static_revision(app)
 
     @app.context_processor

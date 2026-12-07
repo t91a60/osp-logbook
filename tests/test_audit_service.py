@@ -112,3 +112,33 @@ class TestAuditServiceLog:
         mock_pool.getconn.assert_called_once()
         # Verify autocommit is set to False
         assert mock_conn.autocommit is False
+
+    @patch("backend.services.audit_service.get_pool")
+    def test_pool_lifecycle_error_does_not_raise(self, mock_get_pool):
+        """A pool reset between get_pool() calls must not fail the caller."""
+        from backend.services.audit_service import AuditService
+
+        mock_get_pool.side_effect = RuntimeError("pool closed")
+
+        AuditService.log("Dodanie", "Test", "details")
+
+    @patch("backend.services.audit_service.get_cursor")
+    @patch("backend.services.audit_service.get_pool")
+    def test_putconn_error_does_not_raise(self, mock_get_pool, mock_get_cursor):
+        from backend.services.audit_service import AuditService
+
+        mock_pool = MagicMock()
+        mock_conn = MagicMock()
+        mock_conn.closed = False
+        mock_pool.getconn.return_value = mock_conn
+        mock_pool.putconn.side_effect = RuntimeError("pool closed")
+        mock_get_pool.return_value = mock_pool
+
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.__enter__ = MagicMock(return_value=mock_cur)
+        mock_cur.__exit__ = MagicMock(return_value=False)
+
+        AuditService.log("Dodanie", "Test", "details")
+
+        mock_pool.putconn.assert_called_once()

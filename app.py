@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from flask import Flask
 from flask_compress import Compress
@@ -20,6 +21,8 @@ from backend.web import (
 )
 
 _limiter: Limiter | None = None
+# Templates/static ship inside the backend package so installed builds find them.
+_PACKAGE_ROOT = Path(__file__).resolve().parent / "backend"
 
 
 def get_limiter() -> Limiter:
@@ -43,7 +46,11 @@ def create_app(config_class: object = None) -> Flask:
     if config_class is None:
         config_class = get_config()
 
-    app = Flask(__name__, template_folder="templates")
+    app = Flask(
+        __name__,
+        template_folder=str(_PACKAGE_ROOT / "templates"),
+        static_folder=str(_PACKAGE_ROOT / "static"),
+    )
     app.config.from_object(config_class)
     Compress(app)
     if not app.config.get("SECRET_KEY"):

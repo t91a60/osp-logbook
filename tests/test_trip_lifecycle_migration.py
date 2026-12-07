@@ -1,15 +1,16 @@
 from io import StringIO
 from pathlib import Path
 
+from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-
-from alembic import command
 
 
 def test_lifecycle_migration_generates_postgresql_ddl():
     config = Config()
-    config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
+    config.set_main_option(
+        "script_location", str(Path(__file__).resolve().parents[1] / "backend" / "alembic")
+    )
     config.set_main_option("sqlalchemy.url", "postgresql://localhost/unused_offline")
     scripts = ScriptDirectory.from_config(config)
     assert scripts.get_current_head() == "20261207_0012"

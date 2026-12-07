@@ -104,7 +104,7 @@ tests), so a unit-only run can show a lower percentage.
 ### Database initialization and upgrades
 
 Application startup runs `alembic upgrade head` before initializing the admin
-account. An empty database is created from the frozen `alembic/baseline.sql`
+account. An empty database is created from the frozen `backend/alembic/baseline.sql`
 by revision 0001 and then upgraded through every subsequent migration.
 `schema.sql` is a current schema snapshot, not the migration baseline. Existing
 databases created from the snapshot can run the same upgrade chain without
@@ -141,10 +141,10 @@ backend/infrastructure/           repositories + cache
 backend/routes/                   Flask HTTP layer
 backend/services/                 audit/cache services
 backend/web/                      session, CSRF, CSP, errors
-templates/                        Jinja UI
-static/                           JS/CSS/PWA/service worker
+backend/templates/                Jinja UI
+backend/static/                   JS/CSS/PWA/service worker
+backend/alembic/                  DB migrations
 tests/                            unit + integration tests
-alembic/                          DB migrations
 ```
 
 ## API

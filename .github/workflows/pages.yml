@@ -24,7 +24,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir -p _site
-          if [ -d static ]; then cp -r static _site/static; fi
+          if [ -d backend/static ]; then cp -r backend/static _site/static; fi
           cat > _site/index.html <<'HTMLEOF'
           <!DOCTYPE html>
           <html lang="pl">

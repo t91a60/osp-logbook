@@ -4,13 +4,13 @@ from uuid import uuid4
 
 import psycopg2
 import pytest
+from alembic import command
 from alembic.config import Config
 from psycopg2.extras import RealDictCursor
 from sqlalchemy.exc import IntegrityError
 from werkzeug.datastructures import MultiDict
 from werkzeug.security import check_password_hash
 
-from alembic import command
 from app import create_app
 from backend import db
 from backend.config import DevelopmentConfig
@@ -146,7 +146,7 @@ def test_previous_schema_upgrade_preserves_history_and_matches_fresh_schema(
     dsn = isolated_database
     if versioned:
         config = Config()
-        config.set_main_option("script_location", str(ROOT / "alembic"))
+        config.set_main_option("script_location", str(ROOT / "backend" / "alembic"))
         config.set_main_option("sqlalchemy.url", dsn)
         command.upgrade(config, "20260521_0005")
     else:
@@ -215,7 +215,7 @@ def test_previous_schema_upgrade_preserves_history_and_matches_fresh_schema(
 def test_startup_rejects_invalid_legacy_data_without_stamping_head(isolated_database):
     dsn = isolated_database
     with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
-        cur.execute((ROOT / "alembic" / "baseline.sql").read_text(encoding="utf-8"))
+        cur.execute((ROOT / "backend" / "alembic" / "baseline.sql").read_text(encoding="utf-8"))
         cur.execute("INSERT INTO vehicles (name) VALUES ('Legacy') RETURNING id")
         vehicle = cur.fetchone()[0]
         cur.execute(
