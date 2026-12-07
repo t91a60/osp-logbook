@@ -46,6 +46,49 @@ class TestStrictReadReconnect:
         assert cache.get_strict("k") == "value"
         healthy.ping.assert_called_once()
 
+    @patch("backend.infrastructure.cache.redis_cache.redis.from_url")
+    def test_ordinary_get_reconnects_after_failed_startup_probe(self, mock_from_url, monkeypatch):
+        """Ordinary reads also leave local memory once Redis is reachable again."""
+        import redis as redis_module
+
+        from backend.infrastructure.cache.redis_cache import RedisCache
+
+        monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
+        broken = MagicMock()
+        broken.ping.side_effect = redis_module.ConnectionError()
+        mock_from_url.return_value = broken
+        cache = RedisCache()
+        assert cache.redis is None
+
+        healthy = MagicMock()
+        healthy.get.return_value = '"value"'
+        mock_from_url.return_value = healthy
+        cache._last_connect_attempt = 0.0
+
+        assert cache.get("k") == "value"
+
+    def test_increment_repairs_missing_ttl(self):
+        """INCR applied but EXPIRE lost: a later increment restores the TTL."""
+        from backend.infrastructure.cache.redis_cache import RedisCache
+
+        cache = RedisCache()
+        client = MagicMock()
+        client.incr.return_value = 5
+        client.ttl.return_value = -1
+        cache.redis = client
+
+        assert cache.increment("k", 60) == 5
+        client.expire.assert_called_once_with("k", 60)
+
+    def test_increment_fallback_does_not_touch_shared_setter(self):
+        from backend.infrastructure.cache.redis_cache import RedisCache
+
+        cache = RedisCache()
+        with patch.object(cache, "set") as mock_set:
+            assert cache.increment("k", 60) == 1
+        mock_set.assert_not_called()
+        assert cache._in_memory["k"]["value"] == 1
+
 
 class TestGetVehiclesCached:
     """Test the get_vehicles_cached wrapper function."""

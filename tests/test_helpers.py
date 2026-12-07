@@ -211,6 +211,19 @@ class TestSessionRevocation:
         assert response.status_code == 302
         assert "/login" in response.headers.get("Location", "")
 
+    def test_db_failure_does_not_clear_session(self, authenticated_client):
+        """Nie da się zweryfikować → odmowa, ale cookie zostaje na później."""
+        self._set_session_key(authenticated_client, "current")
+
+        with patch(
+            "backend.helpers._load_session_key_from_db", side_effect=RuntimeError("db down")
+        ):
+            response = authenticated_client.get("/")
+
+        assert response.status_code == 503
+        with authenticated_client.session_transaction() as sess:
+            assert sess.get("session_key") == "current"
+
     def test_legacy_session_with_started_at_requires_relogin(self, authenticated_client):
         """Cookie sprzed wdrożenia odcisku nie może przejść bez reautoryzacji."""
         from datetime import UTC, datetime

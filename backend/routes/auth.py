@@ -85,10 +85,17 @@ def _is_locked_out(app: Flask, username: str) -> bool:
     if value is MISSING:
         return False
     try:
-        return int(value) >= int(max_attempts)
+        attempts = int(value)
     except (TypeError, ValueError):
         logger.warning("Lockout value invalid for %s; failing closed.", username)
         return True
+    if attempts >= int(max_attempts):
+        # Repair a counter that lost its TTL (INCR applied, EXPIRE timed out);
+        # otherwise a restored Redis keeps the account locked forever.
+        lockout_seconds = app.config.get("LOGIN_LOCKOUT_SECONDS", 900)
+        cache.ensure_expiry(_lockout_key(username), int(lockout_seconds))
+        return True
+    return False
 
 
 def _record_failed_login(app: Flask, username: str) -> None:
