@@ -1,5 +1,5 @@
 # Zależności tylko do testów i rozwoju (nie trafiają do obrazu produkcyjnego)
-pytest>=8.0.0
+pytest>=9.2.0
 pytest-cov>=5.0.0
 testcontainers[redis,postgres]>=4.4.0
 pytest-postgresql>=6.0.0
