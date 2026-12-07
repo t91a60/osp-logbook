@@ -40,6 +40,7 @@ class RedisCache:
         self._MAX_SIZE: int = 1024
         self._last_redis_failure_log = 0.0
         self._last_connect_attempt = 0.0
+        self._last_connect_failed = False
 
         if self.url:
             try:
@@ -59,6 +60,7 @@ class RedisCache:
                 )
                 self.redis = None
                 self._last_connect_attempt = time.monotonic()
+                self._last_connect_failed = True
 
     def _note_redis_failure(self, operation: str) -> None:
         """Log a Redis outage at most once per minute to avoid log flooding."""
@@ -74,7 +76,13 @@ class RedisCache:
         if not self.url:
             return False
         now = time.monotonic()
-        if now - self._last_connect_attempt < self._CONNECT_RETRY_INTERVAL:
+        # Cooldown only after a *failed* attempt: if the last attempt succeeded
+        # (client cleared later by an unrelated failure), a fresh auth read must
+        # not be suppressed for 30 s.
+        if (
+            self._last_connect_failed
+            and now - self._last_connect_attempt < self._CONNECT_RETRY_INTERVAL
+        ):
             return False
         self._last_connect_attempt = now
         try:
@@ -86,8 +94,10 @@ class RedisCache:
             )
             client.ping()
         except (redis.ConnectionError, redis.TimeoutError):
+            self._last_connect_failed = True
             self._note_redis_failure("connect")
             return False
+        self._last_connect_failed = False
         self.redis = client
         logger.info("Połączono z cache Redis.")
         return True
@@ -96,10 +106,15 @@ class RedisCache:
         """Live client for ordinary operations, retrying the connection if needed."""
         return self.redis if self._ensure_redis() else None
 
-    def _redis_failed(self, operation: str) -> None:
-        """Record a failed operation and force a reconnect attempt later."""
+    def _redis_failed(self, operation: str, client: redis.Redis) -> None:
+        """Record a failed operation; drop the client only if still current.
+
+        A late failure from an old client must not discard a replacement that
+        another operation installed in the meantime.
+        """
         self._note_redis_failure(operation)
-        self.redis = None
+        if self.redis is client:
+            self.redis = None
 
     def has(self, key: str) -> bool:
         client = self._redis_client()
@@ -107,7 +122,7 @@ class RedisCache:
             try:
                 return bool(client.exists(key))
             except (redis.ConnectionError, redis.TimeoutError):
-                self._redis_failed("exists")
+                self._redis_failed("exists", client)
         return key in self._in_memory
 
     def _get_in_memory(self, key: str) -> Any:
@@ -129,7 +144,7 @@ class RedisCache:
                 val = cast(str | None, client.get(key))
                 return json.loads(val) if val else MISSING
             except (redis.ConnectionError, redis.TimeoutError):
-                self._redis_failed("get")
+                self._redis_failed("get", client)
 
         # In-memory fallback
         return self._get_in_memory(key)
@@ -149,7 +164,7 @@ class RedisCache:
                     val = cast(str | None, client.get(key))
                     return json.loads(val) if val else MISSING
                 except (redis.ConnectionError, redis.TimeoutError):
-                    self._redis_failed("get_strict")  # reconnect on a later read
+                    self._redis_failed("get_strict", client)  # reconnect later
                     return UNAVAILABLE
         if self.url:
             # Redis was configured but is unavailable: per-process memory
@@ -174,7 +189,7 @@ class RedisCache:
                 pipe.execute()
                 return
             except (redis.ConnectionError, redis.TimeoutError):
-                self._redis_failed("set")
+                self._redis_failed("set", client)
 
         # In-memory fallback
         # Wymuszamy serializację/deserializację, żeby unikać problemów
@@ -217,7 +232,7 @@ class RedisCache:
                 pipe.execute()
                 return
             except (redis.ConnectionError, redis.TimeoutError):
-                self._redis_failed("invalidate_tags")
+                self._redis_failed("invalidate_tags", client)
 
         # In-memory fallback
         keys_to_delete = []
@@ -237,7 +252,7 @@ class RedisCache:
                 client.delete(key)
                 return
             except (redis.ConnectionError, redis.TimeoutError):
-                self._redis_failed("delete")
+                self._redis_failed("delete", client)
         self._in_memory.pop(key, None)
 
     def increment(self, key: str, ttl_seconds: int = 900) -> int:
@@ -253,14 +268,12 @@ class RedisCache:
         if client is not None:
             try:
                 new_value = cast(int, client.incr(key))
-                # Retry the expiry when a previous INCR succeeded but its
-                # EXPIRE timed out (TTL == -1); otherwise the counter lives
-                # forever and the account stays locked.
-                if new_value == 1 or cast(int, client.ttl(key)) < 0:
-                    client.expire(key, ttl_seconds)
+                # NX: install the TTL only when missing (first increment or a
+                # lost EXPIRE) and never prolong an existing lockout.
+                client.expire(key, ttl_seconds, nx=True)
                 return int(new_value)
             except (redis.ConnectionError, redis.TimeoutError):
-                self._redis_failed("increment")
+                self._redis_failed("increment", client)
         entry = self._in_memory.get(key)
         current = entry["value"] if entry and entry["expires_at"] > time.monotonic() else 0
         new_value = int(current) + 1
@@ -278,15 +291,18 @@ class RedisCache:
         return new_value
 
     def ensure_expiry(self, key: str, ttl_seconds: int) -> None:
-        """Give a counter its TTL back when a previous EXPIRE was lost."""
+        """Give a counter its TTL back when a previous EXPIRE was lost.
+
+        ``EXPIRE ... NX`` is atomic and never resets an existing deadline, so
+        concurrent repairs cannot prolong a lockout.
+        """
         client = self._redis_client()
         if client is None:
             return
         try:
-            if cast(int, client.ttl(key)) < 0:
-                client.expire(key, max(1, int(ttl_seconds)))
+            client.expire(key, max(1, int(ttl_seconds)), nx=True)
         except (redis.ConnectionError, redis.TimeoutError):
-            self._redis_failed("ensure_expiry")
+            self._redis_failed("ensure_expiry", client)
 
     def invalidate_prefix(self, prefix: str) -> None:
         """Inwaliduje klucze po prefiksie (legacy)."""
@@ -306,7 +322,7 @@ class RedisCache:
                     cursor = new_cursor
                 return
             except (redis.ConnectionError, redis.TimeoutError):
-                self._redis_failed("invalidate_prefix")
+                self._redis_failed("invalidate_prefix", client)
 
         # In-memory fallback
         keys_to_delete = [k for k in list(self._in_memory.keys()) if k.startswith(prefix)]
