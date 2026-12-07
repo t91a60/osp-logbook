@@ -1,45 +1,85 @@
+import hashlib
+import hmac
 import re
 from collections.abc import Callable
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import wraps
 from typing import Any
 
 from flask import abort, redirect, session, url_for
 
-_SESSION_REVOKED_TTL_SECONDS = 30 * 24 * 3600
+from backend.infrastructure.cache.redis_cache import MISSING, UNAVAILABLE
+
+_SESSION_KEY_CACHE_TTL_SECONDS = 60
+
+
+def session_fingerprint(password_hash: Any) -> str:
+    """Fingerprint of the password hash carried by the session.
+
+    A password change alters the hash, so every older signed cookie stops
+    matching; a deleted account simply has no row left to match.
+    """
+    return hashlib.sha256(str(password_hash or "").encode()).hexdigest()
 
 
 def revoke_user_sessions(user_id: int | str) -> None:
-    """Unieważnia istniejące sesje użytkownika.
+    """Drops the cached session fingerprint (an optimization, not the authority).
 
-    Cookie sesji jest podpisane po stronie klienta, więc nie da się go zdjąć
-    zdalnie. Zapisujemy znacznik czasu w cache, a ``login_required`` odrzuca
-    sesje rozpoczęte przed nim. Ograniczenie: przy niedostępnym Redisie
-    znacznik trafia tylko do pamięci procesu, który obsłużył żądanie.
+    Authority is the user row in PostgreSQL: the session carries a fingerprint
+    of the password hash, so a password change or account deletion invalidates
+    it even when Redis is unavailable.
     """
     from backend.services.cache_service import cache
 
-    cache.set(
-        f"session_revoked:{user_id}",
-        datetime.now(UTC).isoformat(),
-        _SESSION_REVOKED_TTL_SECONDS,
-    )
+    cache.delete(f"user_session_key:{user_id}")
 
 
-def _session_is_revoked(user_id: Any, started_at: Any) -> bool:
-    if not started_at:
-        # Legacy/synthetic sessions without a timestamp have nothing to compare.
+def _load_session_key_from_db(user_id: Any) -> str | None:
+    from backend.db import get_cursor, get_db
+
+    conn = get_db()
+    cur = get_cursor(conn)
+    try:
+        cur.execute("SELECT password FROM users WHERE id = %s", (user_id,))
+        row = cur.fetchone()
+        return session_fingerprint(row["password"]) if row else None
+    finally:
+        cur.close()
+
+
+def _session_is_revoked(user_id: Any, session_key: Any) -> bool:
+    """True when the signed cookie no longer matches the current user row.
+
+    The cache is only an optimization: on a Redis miss or outage the check
+    falls back to PostgreSQL, which is authoritative.
+    """
+    if not session_key:
+        # Legacy/synthetic sessions without a fingerprint have nothing to compare.
         return False
-    from backend.infrastructure.cache.redis_cache import MISSING
+
     from backend.services.cache_service import cache
 
-    revoked_at = cache.get(f"session_revoked:{user_id}")
-    if revoked_at is MISSING:
-        return False
-    try:
-        return datetime.fromisoformat(str(started_at)) <= datetime.fromisoformat(str(revoked_at))
-    except (TypeError, ValueError):
-        return True  # fail closed on malformed timestamps
+    cache_key = f"user_session_key:{user_id}"
+    current = cache.get_strict(cache_key)
+    if current is UNAVAILABLE or current is MISSING:
+        try:
+            current = _load_session_key_from_db(user_id)
+        except Exception:
+            return True  # cannot verify → fail closed
+        if current is not None:
+            cache.set(cache_key, current, _SESSION_KEY_CACHE_TTL_SECONDS)
+
+    if current is None:
+        return True  # account no longer exists
+    return not hmac.compare_digest(str(session_key), str(current))
+
+
+def _enforce_session_validity() -> Any:
+    """Redirect to login when the session was revoked; None when still valid."""
+    if _session_is_revoked(session["user_id"], session.get("session_key")):
+        session.clear()
+        return redirect(url_for("login"))
+    return None
 
 
 def login_required[**P](f: Callable[P, Any]) -> Callable[P, Any]:
@@ -47,9 +87,9 @@ def login_required[**P](f: Callable[P, Any]) -> Callable[P, Any]:
     def decorated(*args: P.args, **kwargs: P.kwargs) -> Any:
         if "user_id" not in session:
             return redirect(url_for("login"))
-        if _session_is_revoked(session["user_id"], session.get("session_started_at")):
-            session.clear()
-            return redirect(url_for("login"))
+        revoked = _enforce_session_validity()
+        if revoked is not None:
+            return revoked
         return f(*args, **kwargs)
 
     return decorated
@@ -87,6 +127,9 @@ def admin_required[**P](f: Callable[P, Any]) -> Callable[P, Any]:
     def decorated(*args: P.args, **kwargs: P.kwargs) -> Any:
         if "user_id" not in session:
             return redirect(url_for("login"))
+        revoked = _enforce_session_validity()
+        if revoked is not None:
+            return revoked
         if not is_current_user_admin():
             abort(403)
         return f(*args, **kwargs)

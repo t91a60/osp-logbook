@@ -6,22 +6,43 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "../..");
-const queueJs = fs.readFileSync(path.join(root, "static/js/osp-offline.js"), "utf8");
-const workerJs = fs.readFileSync(path.join(root, "static/sw.js"), "utf8")
+const queueJs = fs.readFileSync(
+  path.join(root, "static/js/osp-offline.js"),
+  "utf8",
+);
+const workerJs = fs
+  .readFileSync(path.join(root, "static/sw.js"), "utf8")
   .replace("__SW_CACHE_NAME__", "osp-logbook-test");
 
 function harness() {
   const rows = new Map();
-  const state = { account: "1", serverAccount: "1", cs: "fresh-token", abort: false, calls: [] };
+  const state = {
+    account: "1",
+    serverAccount: "1",
+    cs: "fresh-token",
+    abort: false,
+    calls: [],
+  };
   const handlers = {};
   function element(tag) {
     return {
-      tag, children: [],
-      append(...nodes) { this.children.push(...nodes); },
-      appendChild(node) { this.append(node); },
-      replaceChildren() { this.children = []; },
-      showModal() { this.open = true; },
-      addEventListener(name, callback) { handlers[name] = callback; },
+      tag,
+      children: [],
+      append(...nodes) {
+        this.children.push(...nodes);
+      },
+      appendChild(node) {
+        this.append(node);
+      },
+      replaceChildren() {
+        this.children = [];
+      },
+      showModal() {
+        this.open = true;
+      },
+      addEventListener(name, callback) {
+        handlers[name] = callback;
+      },
     };
   }
   const body = element("body");
@@ -50,8 +71,12 @@ function harness() {
                   return req;
                 }
                 return {
-                  getAll: () => task(() => Array.from(rows.values(), (row) => structuredClone(row))),
-                  put: (row) => task(() => rows.set(row.id, structuredClone(row))),
+                  getAll: () =>
+                    task(() =>
+                      Array.from(rows.values(), (row) => structuredClone(row)),
+                    ),
+                  put: (row) =>
+                    task(() => rows.set(row.id, structuredClone(row))),
                   delete: (id) => task(() => rows.delete(id)),
                 };
               },
@@ -64,39 +89,63 @@ function harness() {
       return open;
     },
   };
-  const window = { crypto: { randomUUID }, addEventListener() {}, confirm: () => state.confirm };
+  const window = {
+    crypto: { randomUUID },
+    addEventListener() {},
+    confirm: () => state.confirm,
+  };
   const document = {
     body,
     createElement: element,
-    addEventListener(name, callback) { handlers[name] = callback; },
+    addEventListener(name, callback) {
+      handlers[name] = callback;
+    },
     querySelector: () => ({ content: state.account }),
-    getElementById: id => id === "syncStatus" ? status : body.children.find(node => node.id === id),
+    getElementById: (id) =>
+      id === "syncStatus"
+        ? status
+        : body.children.find((node) => node.id === id),
   };
   const fetch = async (url, req) => {
     if (url === "/api/session") {
-      return state.serverAccount ? Response.json({ user_id: state.serverAccount, csrf_token: state.cs })
+      return state.serverAccount
+        ? Response.json({ user_id: state.serverAccount, csrf_token: state.cs })
         : Response.json({ success: false }, { status: 401 });
     }
     state.calls.push(req);
-    return state.response ? state.response() : Response.json({ success: true, trip_id: 42 });
+    return state.response
+      ? state.response()
+      : Response.json({ success: true, trip_id: 42 });
   };
   vm.runInNewContext(queueJs, {
-    window, document, indexedDB, navigator, fetch, FormData,
-    AbortController, setTimeout, clearTimeout, setInterval: () => {},
+    window,
+    document,
+    indexedDB,
+    navigator,
+    fetch,
+    FormData,
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => {},
   });
   return { queue: window.OfflineQueue, rows, navigator, state, body, handlers };
 }
 
 test("a rejected record is inspectable by its owner and requires confirmation to discard", async () => {
   const { queue, rows, navigator, state, body, handlers } = harness();
-  await queue.submit("/api/trips/42/finish", [["odo_end", "110"], ["notes", "<próba>"]]);
+  await queue.submit("/api/trips/42/finish", [
+    ["odo_end", "110"],
+    ["notes", "<próba>"],
+  ]);
   navigator.onLine = true;
-  state.response = () => Response.json({ success: false, message: "Konflikt" }, { status: 409 });
+  state.response = () =>
+    Response.json({ success: false, message: "Konflikt" }, { status: 409 });
   await queue.flush();
   handlers.DOMContentLoaded();
   function find(node, text) {
     if (node.textContent === text) return node;
-    return node.children?.map(child => find(child, text)).find(Boolean);
+    return node.children?.map((child) => find(child, text)).find(Boolean);
   }
   state.account = "2";
   await handlers.click();
@@ -117,10 +166,19 @@ test("a rejected record is inspectable by its owner and requires confirmation to
 test("outbox retains an uncertain write and retries with identical UUID and fresh CSRF", async () => {
   const { queue, rows, navigator, state } = harness();
   navigator.onLine = true;
-  state.response = () => { throw new Error("lost reply"); };
-  assert.equal((await queue.submit("/api/trips/42/finish", [
-    ["eq_id[]", "2"], ["eq_id[]", "3"], ["_csrf_token", "obsolete"],
-  ])).state, "queued");
+  state.response = () => {
+    throw new Error("lost reply");
+  };
+  assert.equal(
+    (
+      await queue.submit("/api/trips/42/finish", [
+        ["eq_id[]", "2"],
+        ["eq_id[]", "3"],
+        ["_csrf_token", "obsolete"],
+      ])
+    ).state,
+    "queued",
+  );
   assert.equal(rows.size, 1);
   const id = state.calls[0].body.get("client_mutation_id");
   assert.equal(rows.get(id).fields.length, 2);
@@ -137,7 +195,12 @@ test("outbox retains an uncertain write and retries with identical UUID and fres
 test("account switch, missing session and legacy records do not trigger sending", async () => {
   const { queue, rows, navigator, state } = harness();
   await queue.submit("/api/trips", [["vehicle_id", "1"]]);
-  rows.set("legacy", { id: "legacy", actor: "1", endpoint: "/api/trips", status: "pending" });
+  rows.set("legacy", {
+    id: "legacy",
+    actor: "1",
+    endpoint: "/api/trips",
+    status: "pending",
+  });
   navigator.onLine = true;
   state.serverAccount = state.account = "2";
   await queue.flush();
@@ -152,6 +215,37 @@ test("account switch, missing session and legacy records do not trigger sending"
   assert.equal(state.calls.length, 1);
   assert.equal(rows.size, 1);
   assert.ok(rows.has("legacy"));
+});
+
+test("a permanent forbidden refusal is marked failed so flushing continues", async () => {
+  const { queue, rows, navigator, state } = harness();
+  await queue.submit("/api/trips/1/finish", [["odo_end", "110"]]);
+  await queue.submit("/api/trips/2/finish", [["odo_end", "220"]]);
+  navigator.onLine = true;
+  state.response = () =>
+    state.calls.length === 1
+      ? Response.json(
+          { success: false, message: "Brak uprawnień", code: "forbidden" },
+          { status: 403 },
+        )
+      : Response.json({ success: true, trip_id: 43 });
+  await queue.flush();
+  assert.equal(state.calls.length, 2); // drugi wpis przetworzony mimo odmowy pierwszego
+  assert.equal(rows.size, 1);
+  assert.equal([...rows.values()][0].status, "failed");
+});
+
+test("retryable 403 responses stay pending", async () => {
+  const { queue, rows, navigator, state } = harness();
+  await queue.submit("/api/trips/1/finish", [["odo_end", "110"]]);
+  navigator.onLine = true;
+  for (const code of ["csrf_invalid", undefined]) {
+    state.response = () =>
+      Response.json({ success: false, code }, { status: 403 });
+    await queue.flush();
+    assert.equal(rows.size, 1);
+    assert.equal([...rows.values()][0].status, "pending");
+  }
 });
 
 test("HTML 200, denial and a malformed success are not confirmations", async () => {
@@ -182,24 +276,40 @@ test("worker handles static and navigation only, never retaining a private respo
   const deleted = [];
   const match = [];
   const cache = {
-    match: async (request) => { match.push(request); return "static"; },
+    match: async (request) => {
+      match.push(request);
+      return "static";
+    },
   };
   const caches = {
     keys: async () => ["unrelated-app", "osp-logbook-old", "osp-logbook-test"],
     open: async () => cache,
-    delete: async (key) => { deleted.push(key); },
+    delete: async (key) => {
+      deleted.push(key);
+    },
   };
   const self = {
     location: { origin: "https://osp.example" },
     clients: { claim: async () => {} },
-    addEventListener: (name, cb) => { listeners[name] = cb; },
+    addEventListener: (name, cb) => {
+      listeners[name] = cb;
+    },
   };
   let offline = false;
   vm.runInNewContext(workerJs, {
-    self, caches, URL, Response, fetch: () => offline ? Promise.reject(new Error()) : Promise.resolve("private"),
+    self,
+    caches,
+    URL,
+    Response,
+    fetch: () =>
+      offline ? Promise.reject(new Error()) : Promise.resolve("private"),
   });
   let result;
-  listeners.activate({ waitUntil: (promise) => { result = promise; } });
+  listeners.activate({
+    waitUntil: (promise) => {
+      result = promise;
+    },
+  });
   await result;
   assert.deepEqual(deleted, ["osp-logbook-old"]);
 
@@ -207,7 +317,9 @@ test("worker handles static and navigation only, never retaining a private respo
     let reply;
     listeners.fetch({
       request: { url: "https://osp.example" + path, method, mode },
-      respondWith: (promise) => { reply = promise; },
+      respondWith: (promise) => {
+        reply = promise;
+      },
     });
     return reply;
   }

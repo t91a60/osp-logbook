@@ -12,6 +12,7 @@ import redis
 logger = logging.getLogger(__name__)
 
 MISSING = object()  # sentinel for cache misses
+UNAVAILABLE = object()  # sentinel: authoritative cache store cannot be read
 
 
 class CustomJSONEncoder(json.JSONEncoder):
@@ -71,15 +72,7 @@ class RedisCache:
                 self._note_redis_failure("exists")
         return key in self._in_memory
 
-    def get(self, key: str) -> Any:
-        if self.redis:
-            try:
-                val = cast(str | None, self.redis.get(key))
-                return json.loads(val) if val else MISSING
-            except (redis.ConnectionError, redis.TimeoutError):
-                self._note_redis_failure("get")
-
-        # In-memory fallback
+    def _get_in_memory(self, key: str) -> Any:
         now = time.monotonic()
         entry = self._in_memory.get(key)
         if entry and entry["expires_at"] > now:
@@ -90,6 +83,39 @@ class RedisCache:
         if entry:
             self._in_memory.pop(key, None)
         return MISSING
+
+    def get(self, key: str) -> Any:
+        if self.redis:
+            try:
+                val = cast(str | None, self.redis.get(key))
+                return json.loads(val) if val else MISSING
+            except (redis.ConnectionError, redis.TimeoutError):
+                self._note_redis_failure("get")
+
+        # In-memory fallback
+        return self._get_in_memory(key)
+
+    def get_strict(self, key: str) -> Any:
+        """Read security-critical state without trusting the local fallback.
+
+        Returns ``UNAVAILABLE`` when Redis is configured but cannot be read,
+        so callers (lockout, session validity) fail closed or consult their
+        authoritative store instead of treating a timed-out read as a miss.
+        Ordinary cached data should keep using ``get``.
+        """
+        if self.redis is not None:
+            try:
+                val = cast(str | None, self.redis.get(key))
+                return json.loads(val) if val else MISSING
+            except (redis.ConnectionError, redis.TimeoutError):
+                self._note_redis_failure("get_strict")
+                return UNAVAILABLE
+        if self.url:
+            # Redis was configured but is unavailable: per-process memory
+            # cannot answer authoritatively.
+            return UNAVAILABLE
+        # No Redis configured (development/tests): memory is the real store.
+        return self._get_in_memory(key)
 
     def set(self, key: str, value: Any, ttl_seconds: int, tags: list[str] | None = None) -> None:
         ttl_seconds = max(1, int(ttl_seconds))
@@ -189,7 +215,17 @@ class RedisCache:
         entry = self._in_memory.get(key)
         current = entry["value"] if entry and entry["expires_at"] > time.monotonic() else 0
         new_value = int(current) + 1
-        self.set(key, new_value, ttl_seconds)
+        # Store only in the local fallback: writing a non-atomic counter into
+        # shared Redis via SETEX would let workers overwrite each other's INCR.
+        ttl_seconds = max(1, int(ttl_seconds))
+        self._in_memory[key] = {
+            "value": new_value,
+            "expires_at": time.monotonic() + ttl_seconds,
+            "tags": [],
+        }
+        self._in_memory.move_to_end(key)
+        while len(self._in_memory) > self._MAX_SIZE:
+            self._in_memory.popitem(last=False)
         return new_value
 
     def invalidate_prefix(self, prefix: str) -> None:

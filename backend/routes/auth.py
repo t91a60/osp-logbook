@@ -20,8 +20,8 @@ from pyotp.totp import TOTP
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.db import get_cursor, get_db
-from backend.helpers import login_required
-from backend.infrastructure.cache.redis_cache import MISSING
+from backend.helpers import login_required, session_fingerprint
+from backend.infrastructure.cache.redis_cache import MISSING, UNAVAILABLE
 from backend.services.audit_service import AuditService
 from backend.services.cache_service import cache
 
@@ -66,9 +66,12 @@ def _mfa_pending_expired(app: Flask) -> bool:
 def _is_locked_out(app: Flask, username: str) -> bool:
     max_attempts = app.config.get("LOGIN_MAX_FAILED_ATTEMPTS", 5)
     try:
-        value = cache.get(_lockout_key(username))
+        value = cache.get_strict(_lockout_key(username))
     except Exception:
         logger.warning("Lockout cache unavailable; failing closed for %s", username)
+        return True
+    if value is UNAVAILABLE:
+        logger.warning("Lockout store unavailable; failing closed for %s", username)
         return True
     if value is MISSING:
         return False
@@ -124,6 +127,9 @@ def _finalize_login(app: Flask, user: Mapping[str, Any]) -> None:
     session["username"] = user["username"]
     session["display_name"] = user["display_name"]
     session["is_admin"] = bool(user["is_admin"])
+    # Odcisk hasła: zmiana hasła lub usunięcie konta unieważnia tę sesję
+    # (sprawdzane w login_required/admin_required).
+    session["session_key"] = session_fingerprint(user["password"])
     session["_csrf_token"] = secrets.token_hex(32)
     session["session_started_at"] = datetime.now(UTC).isoformat()
     session.permanent = True
@@ -192,7 +198,9 @@ def register_routes(app: Flask) -> None:
         # haśle: inaczej licznik rósłby, ale konto nigdy nie zostałoby
         # zablokowane (brute force ograniczałby wyłącznie rate limit IP).
         if _is_locked_out(app, username):
-            flash("Zbyt wiele nieudanych prób logowania. Spróbuj za chwilę.", "error")
+            # Ta sama odpowiedź publiczna jak dla błędnych danych: blokada nie
+            # może ujawniać, że konto istnieje.
+            flash("Nieprawidłowy login lub hasło.", "error")
             return render_template("login.html")
 
         if not password_ok:

@@ -212,10 +212,14 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
             where_parts = ["m.deleted_at IS NULL"]
             params = []
 
-            vehicle_id_int = _to_int(vehicle_id)
-            if vehicle_id_int is not None:
-                where_parts.append("m.vehicle_id = %s")
-                params.append(vehicle_id_int)
+            if vehicle_id and vehicle_id != "all":
+                try:
+                    vehicle_id_int = _to_int(vehicle_id)
+                except (TypeError, ValueError):
+                    vehicle_id_int = None  # route validates; never 500 on a filter
+                if vehicle_id_int is not None:
+                    where_parts.append("m.vehicle_id = %s")
+                    params.append(vehicle_id_int)
 
             if status_filter == "pending":
                 where_parts.append(

@@ -207,7 +207,9 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(ForbiddenError)
     def handle_forbidden(error: Any) -> Any:
         if request.path.startswith("/api/"):
-            return jsonify({"success": False, "message": str(error)}), 403
+            # Stable code so the offline queue can tell a permanent refusal
+            # from retryable 403s (CSRF, account change).
+            return jsonify({"success": False, "message": str(error), "code": "forbidden"}), 403
         flash(str(error), "error")
         return redirect(url_for("dashboard")), 302
 

@@ -187,42 +187,57 @@ class TestLoginRequired:
 
 
 class TestSessionRevocation:
-    def test_revoked_session_is_rejected(self, authenticated_client):
-        from datetime import UTC, datetime
+    CACHE_KEY = "user_session_key:1"
 
-        from backend.helpers import revoke_user_sessions
+    def _set_session_key(self, client, value):
+        with client.session_transaction() as sess:
+            sess["session_key"] = value
+
+    def test_stale_session_fingerprint_is_rejected(self, authenticated_client):
+        """Po zmianie hasła odcisk w cookie nie zgadza się z wierszem w DB."""
         from backend.services.cache_service import cache
 
-        with authenticated_client.session_transaction() as sess:
-            sess["session_started_at"] = datetime.now(UTC).isoformat()
+        self._set_session_key(authenticated_client, "stale")
+        cache.delete(self.CACHE_KEY)
         try:
-            revoke_user_sessions(1)
-
-            response = authenticated_client.get("/")
-
+            with patch("backend.helpers._load_session_key_from_db", return_value="current"):
+                response = authenticated_client.get("/")
             assert response.status_code == 302
             assert "/login" in response.headers.get("Location", "")
         finally:
-            cache.delete("session_revoked:1")
+            cache.delete(self.CACHE_KEY)
 
-    @patch("backend.routes.main.get_or_set")
-    def test_session_without_timestamp_is_not_revoked(self, mock_cache, authenticated_client):
-        """Sesje bez session_started_at (legacy) nie są porównywane ze znacznikiem."""
-        from backend.helpers import revoke_user_sessions
+    def test_deleted_account_session_is_rejected(self, authenticated_client):
+        """Usunięte konto: brak wiersza w DB unieważnia sesję."""
         from backend.services.cache_service import cache
 
+        self._set_session_key(authenticated_client, "current")
+        cache.delete(self.CACHE_KEY)
+        try:
+            with patch("backend.helpers._load_session_key_from_db", return_value=None):
+                response = authenticated_client.get("/")
+            assert response.status_code == 302
+            assert "/login" in response.headers.get("Location", "")
+        finally:
+            cache.delete(self.CACHE_KEY)
+
+    @patch("backend.routes.main.get_or_set")
+    def test_matching_session_fingerprint_is_allowed(self, mock_cache, authenticated_client):
+        from backend.services.cache_service import cache
+
+        self._set_session_key(authenticated_client, "current")
         mock_cache.return_value = {
             "vehicle_cards": [],
             "recent_trips": [],
             "recent_fuel": [],
             "stats": {"trips": 0, "fuel": 0, "maintenance": 0},
         }
+        cache.delete(self.CACHE_KEY)
         try:
-            revoke_user_sessions(1)
-
-            assert authenticated_client.get("/").status_code == 200
+            with patch("backend.helpers._load_session_key_from_db", return_value="current"):
+                assert authenticated_client.get("/").status_code == 200
         finally:
-            cache.delete("session_revoked:1")
+            cache.delete(self.CACHE_KEY)
 
 
 # ---------------------------------------------------------------------------

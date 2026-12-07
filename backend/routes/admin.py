@@ -199,9 +199,18 @@ def register_routes(app: Flask) -> None:
                         for e in errors:
                             flash(e, "error")
                     else:
+                        # One canonical integer ID drives the UPDATE, the audit
+                        # entry and the session revocation.
+                        try:
+                            uid_int = int(form.uid)
+                        except (TypeError, ValueError):
+                            uid_int = 0
+                        if uid_int <= 0:
+                            flash("Nieprawidłowe ID użytkownika.", "error")
+                            return redirect(url_for("users"))
                         cur.execute(
                             "UPDATE users SET password = %s WHERE id = %s RETURNING username",
-                            (generate_password_hash(form.new_password), form.uid),
+                            (generate_password_hash(form.new_password), uid_int),
                         )
                         target = cur.fetchone()
                         if not target:
@@ -211,14 +220,13 @@ def register_routes(app: Flask) -> None:
                             AuditService.log(
                                 "Zmiana hasła",
                                 "Użytkownik",
-                                f"Zmieniono hasło użytkownika {target['username']}"
-                                f" (ID {form.uid}).",
+                                f"Zmieniono hasło użytkownika {target['username']} (ID {uid_int}).",
                                 user_id=session.get("user_id"),
                                 username=session.get("username"),
                                 cur=cur,
                             )
                             conn.commit()
-                            revoke_user_sessions(form.uid)
+                            revoke_user_sessions(uid_int)
                             flash("Haslo zmienione.", "success")
                 elif action == "reset_2fa":
                     uid = request.form.get("uid")
