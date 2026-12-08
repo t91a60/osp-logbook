@@ -39,6 +39,13 @@ def _valid_add_cmd(**overrides: Any):
     return AddFuelCommand(**defaults)
 
 
+def _insert_with_audit(entries, *, audit=None):
+    """Stand-in for FuelRepository.add_many, which runs the callback in-txn."""
+    if audit is not None:
+        audit(MagicMock())
+    return len(entries)
+
+
 def _valid_edit_cmd(**overrides: Any):
     defaults: dict[str, Any] = dict(
         entry_id=1,
@@ -59,6 +66,8 @@ def _valid_edit_cmd(**overrides: Any):
 class TestImportFuelUseCase:
     def _use_case(self):
         fuel_repo = MagicMock()
+        # The real repository runs the audit callback inside its transaction.
+        fuel_repo.add_many.side_effect = _insert_with_audit
         vehicle_repo = MagicMock()
         vehicle_repo.get_active.return_value = {"id": 1}
         return (
@@ -173,19 +182,20 @@ class TestImportFuelUseCase:
         assert (imported, errors) == (0, 1)
         fuel_repo.add_many.assert_not_called()
 
-    def test_audit_failure_keeps_committed_batch_successful(self):
+    def test_audit_failure_aborts_the_batch_instead_of_leaving_it_unlogged(self):
         use_case, fuel_repo, _ = self._use_case()
-        fuel_repo.add_many.return_value = 1
         rows = [{"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "2026-05-12"}]
 
-        with patch(
-            "backend.application.fuel.AuditService.log", side_effect=RuntimeError("audit down")
+        with (
+            patch(
+                "backend.application.fuel.AuditService.log",
+                side_effect=RuntimeError("audit down"),
+            ),
+            pytest.raises(RuntimeError, match="audit down"),
         ):
-            imported, errors = use_case.execute_instance(
-                ImportFuelCommand(rows=rows, added_by="jan")
-            )
+            use_case.execute_instance(ImportFuelCommand(rows=rows, added_by="jan"))
 
-        assert (imported, errors) == (1, 0)
+        fuel_repo.add_many.assert_called_once()
 
     def test_missing_notes_cell_becomes_empty_string(self):
         use_case, fuel_repo, _ = self._use_case()

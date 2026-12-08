@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from backend.helpers import (
@@ -229,25 +230,26 @@ class ImportFuelUseCase:
                 }
             )
 
-        inserted = self._fuel_repo.add_many(prepared) if prepared else 0
-        if inserted:
-            # One entry per import, but it still records every accepted row so
-            # the log answers which vehicles, dates and liters were written.
-            recorded = "; ".join(
-                f"Pojazd ID: {row['vehicle_id']}, Litry: {row['liters']}, Data: {row['date_val']}"
-                for row in prepared
+        # One audit entry per import that still records every accepted row, so
+        # the log answers which vehicles, dates and liters were written. The
+        # repository writes it in the same transaction as the batch: no import
+        # can commit without its audit entry, and an audit failure rolls the
+        # batch back instead of leaving unlogged rows behind.
+        recorded = "; ".join(
+            f"Pojazd ID: {row['vehicle_id']}, Litry: {row['liters']}, Data: {row['date_val']}"
+            for row in prepared
+        )
+
+        def _audit_import(cur: Any) -> None:
+            AuditService.log(
+                "Import",
+                "Tankowanie",
+                f"Import CSV: {len(prepared)} wpisów, pominięto {errors}. {recorded}",
+                username=cmd.added_by,
+                cur=cur,
             )
-            # The batch is already committed: an audit failure must not report
-            # the import as failed (a retry would duplicate the rows).
-            try:
-                AuditService.log(
-                    "Import",
-                    "Tankowanie",
-                    f"Import CSV: {inserted} wpisów, pominięto {errors}. {recorded}",
-                    username=cmd.added_by,
-                )
-            except Exception:
-                logger.exception("Import CSV: nie udało się zapisać wpisu audytu")
+
+        inserted = self._fuel_repo.add_many(prepared, audit=_audit_import) if prepared else 0
         return inserted, errors
 
     @classmethod

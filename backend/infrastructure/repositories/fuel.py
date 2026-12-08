@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from psycopg2.extras import execute_values
@@ -60,8 +61,17 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             conn.rollback()
             raise
 
-    def add_many(self, entries: list[dict[str, Any]]) -> int:
-        """Insert many fuel rows in one transaction; returns inserted count."""
+    def add_many(
+        self,
+        entries: list[dict[str, Any]],
+        *,
+        audit: Callable[[Any], None] | None = None,
+    ) -> int:
+        """Insert many fuel rows in one transaction; returns inserted count.
+
+        ``audit`` runs inside the same transaction, so the rows and the audit
+        entry commit or roll back together.
+        """
         if not entries:
             return 0
         conn = get_db()
@@ -93,6 +103,8 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
                 # execute_values sends one statement per page, so rowcount
                 # reflects only the final page; every prepared row is committed.
                 inserted = len(rows)
+                if audit is not None:
+                    audit(cur)
             conn.commit()
             # One invalidation for the whole batch instead of per row.
             try:

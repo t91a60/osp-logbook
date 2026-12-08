@@ -282,3 +282,41 @@ class TestContextProcessors:
             with c.session_transaction() as sess:
                 assert "_csrf_token" in sess
                 assert len(sess["_csrf_token"]) == 64  # token_hex(32) = 64 chars
+
+
+class TestLimiterStorageBinding:
+    def _build_app(self, config_class):
+        with (
+            patch("backend.db.apply_pending_migrations"),
+            patch("backend.db.init_db"),
+            patch("backend.db.log_schema_version"),
+            patch("app.ensure_bootstrap_admin"),
+        ):
+            return create_app(config_class=config_class)
+
+    def test_limiter_storage_uses_the_validated_uri(self, monkeypatch):
+        """Storage must follow the checked URI, never the raw env or a stale app."""
+        from limits.storage import MemoryStorage, RedisStorage
+
+        from app import get_limiter
+        from backend.config import DevelopmentConfig
+
+        class LimiterConfig(DevelopmentConfig):
+            SECRET_KEY = "test-secret-key-for-testing"
+            DATABASE_URL = "postgresql://localhost/osp_test"
+            RATELIMIT_ENABLED = True
+
+        monkeypatch.setenv("FLASK_ENV", "development")
+        monkeypatch.setenv("RATELIMIT_STORAGE_URI", "  redis://127.0.0.1:6399/0  ")
+
+        production_like = self._build_app(LimiterConfig)
+
+        assert production_like.config["RATELIMIT_STORAGE_URI"] == "redis://127.0.0.1:6399/0"
+        assert isinstance(get_limiter().storage, RedisStorage)
+
+        monkeypatch.setenv("RATELIMIT_STORAGE_URI", "memory://")
+
+        local = self._build_app(LimiterConfig)
+
+        assert local.config["RATELIMIT_STORAGE_URI"] == "memory://"
+        assert isinstance(get_limiter().storage, MemoryStorage)

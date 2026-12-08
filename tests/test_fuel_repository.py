@@ -386,6 +386,43 @@ class TestFuelRepositoryAddMany:
             "api:last_km:1",
         ]
 
+    @patch("backend.infrastructure.repositories.fuel.invalidate_prefix")
+    @patch("backend.infrastructure.repositories.fuel.execute_values")
+    @patch("backend.infrastructure.repositories.fuel.get_cursor")
+    @patch("backend.infrastructure.repositories.fuel.get_db")
+    def test_audit_callback_runs_before_commit(
+        self, mock_get_db, mock_get_cursor, mock_execute_values, mock_invalidate
+    ):
+        repo = FuelRepository()
+        conn = MagicMock()
+        mock_get_db.return_value = conn
+        cur = MagicMock()
+        mock_get_cursor.return_value.__enter__.return_value = cur
+        commit_state_at_audit: list[bool] = []
+        audit = MagicMock(side_effect=lambda _cur: commit_state_at_audit.append(conn.commit.called))
+
+        repo.add_many(self._entries(1), audit=audit)
+
+        audit.assert_called_once_with(cur)
+        assert commit_state_at_audit == [False]
+        conn.commit.assert_called_once()
+
+    @patch("backend.infrastructure.repositories.fuel.execute_values")
+    @patch("backend.infrastructure.repositories.fuel.get_cursor")
+    @patch("backend.infrastructure.repositories.fuel.get_db")
+    def test_audit_failure_rolls_back(self, mock_get_db, mock_get_cursor, mock_execute_values):
+        repo = FuelRepository()
+        conn = MagicMock()
+        mock_get_db.return_value = conn
+        mock_get_cursor.return_value.__enter__.return_value = MagicMock()
+        audit = MagicMock(side_effect=RuntimeError("audit down"))
+
+        with pytest.raises(RuntimeError, match="audit down"):
+            repo.add_many(self._entries(1), audit=audit)
+
+        conn.rollback.assert_called_once()
+        conn.commit.assert_not_called()
+
     @patch("backend.infrastructure.repositories.fuel.get_db")
     def test_empty_batch_skips_database(self, mock_get_db):
         assert FuelRepository().add_many([]) == 0

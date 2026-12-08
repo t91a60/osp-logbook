@@ -30,14 +30,15 @@ def get_limiter() -> Limiter:
 
     Routes call ``get_limiter()`` instead of importing ``limiter`` directly,
     avoiding circular imports and the fragile module-level overwrite pattern.
+    Storage is bound per app in ``create_app`` from the validated
+    ``RATELIMIT_STORAGE_URI``, so every app initializes the same singleton
+    with the URI it actually checked.
     """
     global _limiter
     if _limiter is None:
-        storage_uri = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
         _limiter = Limiter(
             key_func=get_remote_address,
             default_limits=[],
-            storage_uri=storage_uri,
         )
     return _limiter
 
@@ -77,6 +78,11 @@ def create_app(config_class: object = None) -> Flask:
 
     if os.environ.get("OSP_TRUST_PROXY") == "1":
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+    # Bind the singleton to the URI validated above: init_app rebuilds its
+    # storage from this config, while the limits already registered by route
+    # decorators stay on the same limiter instance.
+    app.config["RATELIMIT_STORAGE_URI"] = ratelimit_storage_uri or "memory://"
 
     # Reuse the process-wide limiter: modules that decorate routes at import
     # time (equipment blueprint) must never hold a stale instance.
