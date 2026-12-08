@@ -196,6 +196,9 @@ def parse_trip_equipment_form(form: Any) -> list[dict[str, Any]]:
     return equipment_used
 
 
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 def normalize_iso_date(value: str | date | datetime | int | None) -> str | None:
     """Normalize different DB date representations to YYYY-MM-DD string."""
     match value:
@@ -235,6 +238,32 @@ def days_since_iso_date(
         return (ref - date.fromisoformat(normalized)).days
     except ValueError:
         return None
+
+
+def _validate_date_bound(value: str | None, name: str) -> str:
+    """Validate one optional filter bound as a complete ``YYYY-MM-DD`` date."""
+    text = (value or "").strip()
+    if not text:
+        return ""
+    if not _ISO_DATE_RE.fullmatch(text):
+        raise ValueError(f"Data '{name}' musi mieć format YYYY-MM-DD.")
+    try:
+        return date.fromisoformat(text).isoformat()
+    except ValueError:
+        raise ValueError(f"Data '{name}' musi mieć format YYYY-MM-DD.") from None
+
+
+def validate_date_range(od: str | None, do_: str | None) -> tuple[str, str]:
+    """Normalize and validate optional ``od``/``do`` date filters.
+
+    Raises ``ValueError`` with a user-facing message on malformed or inverted
+    ranges; routes map it to HTTP 400 instead of letting PostgreSQL raise.
+    """
+    od_norm = _validate_date_bound(od, "od")
+    do_norm = _validate_date_bound(do_, "do")
+    if od_norm and do_norm and od_norm > do_norm:
+        raise ValueError("Data 'od' nie może być późniejsza niż 'do'.")
+    return od_norm, do_norm
 
 
 def build_date_where(
@@ -311,9 +340,6 @@ def paginate(
     rows = cur.fetchall()
     entries = [{k: v for k, v in row.items() if k != "__total_count"} for row in rows]
     return entries, total, total_pages, page
-
-
-_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def ensure_non_empty_text(value: str | None, field_name: str) -> str:

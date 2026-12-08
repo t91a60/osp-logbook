@@ -21,6 +21,13 @@ class TestTripsRoute:
         assert response.status_code == 200
         assert response.data == b"trips-page"
 
+    @patch("backend.routes.trips.get_vehicles_cached")
+    def test_invalid_date_filter_returns_400(self, mock_vehicles, authenticated_client):
+        mock_vehicles.return_value = []
+
+        assert authenticated_client.get("/wyjazdy?od=20260501").status_code == 400
+        assert authenticated_client.get("/wyjazdy?od=2026-05-31&do=2026-05-01").status_code == 400
+
     @patch("backend.routes.trips.AddTripUseCase.execute")
     @patch("backend.routes.trips.get_vehicles_cached")
     def test_post_valid_data_creates_trip(self, mock_vehicles, mock_execute, authenticated_client):
@@ -185,6 +192,15 @@ class TestFuelRoute:
 
         assert response.status_code == 200
         assert response.data == b"fuel-page"
+
+    @patch("backend.routes.fuel.get_vehicles_cached")
+    def test_invalid_date_filter_returns_400(self, mock_vehicles, authenticated_client):
+        mock_vehicles.return_value = []
+
+        assert authenticated_client.get("/tankowania?od=2026-02-30").status_code == 400
+        assert (
+            authenticated_client.get("/tankowania?od=2026-05-31&do=2026-05-01").status_code == 400
+        )
 
     @patch("backend.routes.fuel.AddFuelUseCase.execute")
     @patch("backend.routes.fuel.get_vehicles_cached")

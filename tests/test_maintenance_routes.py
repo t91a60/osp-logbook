@@ -54,6 +54,13 @@ class TestMaintenanceGetRoute:
         assert mock_render.call_args.kwargs["selected_status"] == "overdue"
         assert mock_render.call_args.kwargs["selected_vehicle"] == "1"
 
+    @patch("backend.routes.maintenance.get_vehicles_cached")
+    def test_invalid_date_filter_returns_400(self, mock_vehicles, authenticated_client):
+        mock_vehicles.return_value = []
+
+        assert authenticated_client.get("/serwis?od=2026-13-01").status_code == 400
+        assert authenticated_client.get("/serwis?od=2026-05-31&do=2026-05-01").status_code == 400
+
 
 class TestMaintenancePostRoute:
     @patch("backend.routes.maintenance.get_vehicles_cached")

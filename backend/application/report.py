@@ -12,6 +12,7 @@ No Flask imports.  _parse_period is extracted from routes/report.py (DRY).
 
 from __future__ import annotations
 
+import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -186,6 +187,14 @@ def _resolve_period(
     period = (raw or "").strip()
 
     # ── Quarterly ───────────────────────────────────────────────────────
+    def _quarter_bounds(year: int, quarter: int) -> tuple[date, date]:
+        start_month = (quarter - 1) * 3 + 1
+        end_month = start_month + 2
+        return (
+            date(year, start_month, 1),
+            date(year, end_month, calendar.monthrange(year, end_month)[1]),
+        )
+
     if "-Q" in period:
         try:
             year_text, quarter_text = period.split("-Q", 1)
@@ -193,16 +202,11 @@ def _resolve_period(
             quarter = int(quarter_text)
             if quarter not in (1, 2, 3, 4):
                 raise ValueError
+            first_date, last_date = _quarter_bounds(year, quarter)
         except ValueError:
             year = today.year
             quarter = (today.month - 1) // 3 + 1
-
-        start_month = (quarter - 1) * 3 + 1
-        first_date = date(year, start_month, 1)
-        if quarter == 4:
-            last_date = date(year + 1, 1, 1) - timedelta(days=1)
-        else:
-            last_date = date(year, start_month + 3, 1) - timedelta(days=1)
+            first_date, last_date = _quarter_bounds(year, quarter)
         label = f"Q{quarter} {year}"
         canonical = f"{year}-Q{quarter}"
         return canonical, first_date.isoformat(), last_date.isoformat(), label

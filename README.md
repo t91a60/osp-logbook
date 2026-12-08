@@ -50,6 +50,7 @@ python run.py
 ```
 
 Windows PowerShell:
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -63,6 +64,7 @@ python run.py
 ```
 
 Open:
+
 ```text
 http://localhost:5000
 ```
@@ -72,6 +74,7 @@ http://localhost:5000
 See .env.example.
 
 Minimum:
+
 - SECRET_KEY
 - DATABASE_URL
 - BOOTSTRAP_ADMIN_PASSWORD (tylko przy tworzeniu pierwszego administratora)
@@ -94,10 +97,14 @@ as `OSP_TEST_POSTGRES_DSN` and `OSP_TEST_REDIS_URL`. **Never point these
 variables at a live or staging database:** integration fixtures create, modify
 and remove data. The restore test also requires `pg_dump` and `psql`.
 
+Without Docker, run `pytest tests/ --ignore=tests/integration -q`. The 85%
+coverage gate is enforced in CI over the full suite (including integration
+tests), so a unit-only run can show a lower percentage.
+
 ### Database initialization and upgrades
 
 Application startup runs `alembic upgrade head` before initializing the admin
-account. An empty database is created from the frozen `alembic/baseline.sql`
+account. An empty database is created from the frozen `backend/alembic/baseline.sql`
 by revision 0001 and then upgraded through every subsequent migration.
 `schema.sql` is a current schema snapshot, not the migration baseline. Existing
 databases created from the snapshot can run the same upgrade chain without
@@ -127,21 +134,23 @@ PostgreSQL + Redis
 ```
 
 Important folders:
+
 ```text
 backend/application/              business use cases
 backend/infrastructure/           repositories + cache
 backend/routes/                   Flask HTTP layer
 backend/services/                 audit/cache services
 backend/web/                      session, CSRF, CSP, errors
-templates/                        Jinja UI
-static/                           JS/CSS/PWA/service worker
+backend/templates/                Jinja UI
+backend/static/                   JS/CSS/PWA/service worker
+backend/alembic/                  DB migrations
 tests/                            unit + integration tests
-alembic/                          DB migrations
 ```
 
 ## API
 
 OpenAPI:
+
 ```text
 /api/openapi.json
 ```
@@ -151,6 +160,7 @@ The UI uses cookie sessions and CSRF. API mutation behavior is still being evolv
 ## Production model
 
 For future deployments to other OSP units, the preferred model is:
+
 - one codebase,
 - configurable unit profile,
 - separate app instance per OSP,

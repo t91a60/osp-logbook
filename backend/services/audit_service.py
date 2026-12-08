@@ -32,9 +32,13 @@ class AuditService:
                 raise
             return
 
-        pool = get_pool()
+        # Audit is best-effort here: acquiring or returning a pooled connection
+        # can fail (e.g. during a pool reset) and must not fail the caller after
+        # its own transaction has already committed.
+        pool = None
         conn = None
         try:
+            pool = get_pool()
             conn = pool.getconn()
             conn.autocommit = False
             with get_cursor(conn) as inner_cur:
@@ -52,5 +56,6 @@ class AuditService:
                     conn.rollback()
             logger.error("Nie udalo sie zapisac audytu: %s", e)
         finally:
-            if conn is not None:
-                pool.putconn(conn, close=bool(conn.closed))
+            if conn is not None and pool is not None:
+                with suppress(Exception):
+                    pool.putconn(conn, close=bool(conn.closed))

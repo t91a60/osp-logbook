@@ -48,8 +48,7 @@ jobs:
       - name: Install dependencies
         run: |
           .venv/bin/python -m pip install --upgrade pip
-          .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
-          .venv/bin/pip install ruff pyright
+          .venv/bin/pip install -r requirements-dev.lock
 
       - name: Lint with ruff
         run: .venv/bin/ruff check backend tests app.py run.py

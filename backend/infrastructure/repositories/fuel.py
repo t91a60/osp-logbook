@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
+from psycopg2.extras import execute_values
+
 from backend.db import get_cursor, get_db
 from backend.domain.exceptions import ForbiddenError, NotFoundError
 from backend.helpers import build_date_where, paginate, parse_positive_int
@@ -52,6 +57,63 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
             except Exception:
                 pass
+        except Exception:
+            conn.rollback()
+            raise
+
+    def add_many(
+        self,
+        entries: list[dict[str, Any]],
+        *,
+        audit: Callable[[Any], None] | None = None,
+    ) -> int:
+        """Insert many fuel rows in one transaction; returns inserted count.
+
+        ``audit`` runs inside the same transaction, so the rows and the audit
+        entry commit or roll back together.
+        """
+        if not entries:
+            return 0
+        conn = get_db()
+        vehicle_ids = sorted({vid for e in entries if (vid := _to_int(e.get("vehicle_id")))})
+        rows = [
+            (
+                _to_int(e.get("vehicle_id")),
+                e["date_val"],
+                e["driver"],
+                _to_int(e.get("odometer")),
+                _to_float(e.get("liters")),
+                _to_float(e.get("cost")),
+                e.get("notes", ""),
+                e.get("added_by", ""),
+            )
+            for e in entries
+        ]
+        try:
+            with get_cursor(conn) as cur:
+                execute_values(
+                    cur,
+                    """
+                    INSERT INTO fuel
+                        (vehicle_id, date, driver, odometer, liters, cost, notes, added_by)
+                    VALUES %s
+                    """,
+                    rows,
+                )
+                # execute_values sends one statement per page, so rowcount
+                # reflects only the final page; every prepared row is committed.
+                inserted = len(rows)
+                if audit is not None:
+                    audit(cur)
+            conn.commit()
+            # One invalidation for the whole batch instead of per row.
+            try:
+                invalidate_prefix("dashboard:")
+                for vid in vehicle_ids:
+                    invalidate_prefix(f"api:last_km:{vid}")
+            except Exception:
+                pass
+            return inserted
         except Exception:
             conn.rollback()
             raise

@@ -3,11 +3,14 @@
 from datetime import date, datetime
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from backend.helpers import (
     build_date_where,
     days_since_iso_date,
     normalize_iso_date,
     parse_positive_int,
+    validate_date_range,
 )
 
 
@@ -277,3 +280,35 @@ class TestAdminRequired:
 
         response = admin_client.get("/pojazdy")
         assert response.status_code not in (302, 403)
+
+
+# ---------------------------------------------------------------------------
+# validate_date_range
+# ---------------------------------------------------------------------------
+class TestValidateDateRange:
+    def test_omitted_bounds_stay_empty(self):
+        assert validate_date_range(None, None) == ("", "")
+        assert validate_date_range("", "") == ("", "")
+
+    def test_surrounding_whitespace_is_accepted(self):
+        assert validate_date_range(" 2026-05-01 ", " 2026-05-31 ") == (
+            "2026-05-01",
+            "2026-05-31",
+        )
+
+    def test_single_bound_is_allowed(self):
+        assert validate_date_range("2026-05-01", None) == ("2026-05-01", "")
+
+    def test_inverted_range_is_rejected(self):
+        with pytest.raises(ValueError, match="późniejsza"):
+            validate_date_range("2026-06-01", "2026-05-01")
+
+    def test_non_iso_dates_are_rejected(self):
+        # date.fromisoformat() accepts these in Python 3.11+; filters must not.
+        for value in ("20260512", "2026-W20-2", "2026-05-12T10:00", "12.05.2026"):
+            with pytest.raises(ValueError, match="format YYYY-MM-DD"):
+                validate_date_range(value, None)
+
+    def test_invalid_calendar_date_is_rejected(self):
+        with pytest.raises(ValueError, match="format YYYY-MM-DD"):
+            validate_date_range(None, "2026-02-30")

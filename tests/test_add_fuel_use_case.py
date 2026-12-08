@@ -5,8 +5,9 @@ in backend/application/fuel.py.
 All tests use injected mock repositories — no Flask test client, no DB.
 """
 
+from datetime import date
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -17,6 +18,8 @@ from backend.application.fuel import (
     DeleteFuelUseCase,
     EditFuelCommand,
     EditFuelUseCase,
+    ImportFuelCommand,
+    ImportFuelUseCase,
 )
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 
@@ -36,6 +39,13 @@ def _valid_add_cmd(**overrides: Any):
     return AddFuelCommand(**defaults)
 
 
+def _insert_with_audit(entries, *, audit=None):
+    """Stand-in for FuelRepository.add_many, which runs the callback in-txn."""
+    if audit is not None:
+        audit(MagicMock())
+    return len(entries)
+
+
 def _valid_edit_cmd(**overrides: Any):
     defaults: dict[str, Any] = dict(
         entry_id=1,
@@ -51,6 +61,160 @@ def _valid_edit_cmd(**overrides: Any):
     )
     defaults.update(overrides)
     return EditFuelCommand(**defaults)
+
+
+class TestImportFuelUseCase:
+    def _use_case(self):
+        fuel_repo = MagicMock()
+        # The real repository runs the audit callback inside its transaction.
+        fuel_repo.add_many.side_effect = _insert_with_audit
+        vehicle_repo = MagicMock()
+        vehicle_repo.get_active.return_value = {"id": 1}
+        return (
+            ImportFuelUseCase(fuel_repo=fuel_repo, vehicle_repo=vehicle_repo),
+            fuel_repo,
+            vehicle_repo,
+        )
+
+    def test_batch_inserts_once_and_reuses_vehicle_lookup(self):
+        use_case, fuel_repo, vehicle_repo = self._use_case()
+        fuel_repo.add_many.return_value = 2
+        rows = [
+            {"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "2026-05-12"},
+            {"vehicle_id": "1", "liters": "20", "driver": "Jan", "date": "2026-05-12"},
+        ]
+
+        with patch("backend.application.fuel.AuditService.log") as mock_audit:
+            imported, errors = use_case.execute_instance(
+                ImportFuelCommand(rows=rows, added_by="jan")
+            )
+
+        assert (imported, errors) == (2, 0)
+        fuel_repo.add_many.assert_called_once()
+        assert len(fuel_repo.add_many.call_args.args[0]) == 2
+        vehicle_repo.get_active.assert_called_once_with(1)
+        mock_audit.assert_called_once()
+
+    def test_audit_entry_records_vehicle_date_and_liters_per_row(self):
+        use_case, fuel_repo, vehicle_repo = self._use_case()
+        fuel_repo.add_many.return_value = 2
+        vehicle_repo.get_active.side_effect = [{"id": 1}, {"id": 2}]
+        rows = [
+            {"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "2026-05-12"},
+            {"vehicle_id": "2", "liters": "30.5", "driver": "Jan", "date": "2026-05-13"},
+        ]
+
+        with patch("backend.application.fuel.AuditService.log") as mock_audit:
+            use_case.execute_instance(ImportFuelCommand(rows=rows, added_by="jan"))
+
+        details = mock_audit.call_args.args[2]
+        assert "2 wpisów, pominięto 0" in details
+        assert "Pojazd ID: 1, Litry: 10.0, Data: 2026-05-12" in details
+        assert "Pojazd ID: 2, Litry: 30.5, Data: 2026-05-13" in details
+
+    def test_invalid_rows_are_skipped(self):
+        use_case, fuel_repo, _ = self._use_case()
+        fuel_repo.add_many.return_value = 1
+        rows = [
+            {"vehicle_id": "0", "liters": "10", "driver": "Jan", "date": "2026-05-12"},
+            {"vehicle_id": "1", "liters": "abc", "driver": "Jan", "date": "2026-05-12"},
+            {"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "2026-05-12"},
+        ]
+
+        with patch("backend.application.fuel.AuditService.log"):
+            imported, errors = use_case.execute_instance(
+                ImportFuelCommand(rows=rows, added_by="jan")
+            )
+
+        assert (imported, errors) == (1, 2)
+        assert len(fuel_repo.add_many.call_args.args[0]) == 1
+
+    def test_nothing_valid_skips_insert(self):
+        use_case, fuel_repo, _ = self._use_case()
+        rows = [{"vehicle_id": "1", "liters": "0", "driver": "Jan", "date": "2026-05-12"}]
+
+        imported, errors = use_case.execute_instance(ImportFuelCommand(rows=rows, added_by="jan"))
+
+        assert (imported, errors) == (0, 1)
+        fuel_repo.add_many.assert_not_called()
+
+    def test_negative_cost_is_skipped_before_batch(self):
+        use_case, fuel_repo, _ = self._use_case()
+        fuel_repo.add_many.return_value = 1
+        rows = [
+            {
+                "vehicle_id": "1",
+                "liters": "10",
+                "cost": "-5",
+                "driver": "Jan",
+                "date": "2026-05-12",
+            },
+            {"vehicle_id": "1", "liters": "10", "cost": "5", "driver": "Jan", "date": "2026-05-12"},
+        ]
+
+        with patch("backend.application.fuel.AuditService.log"):
+            imported, errors = use_case.execute_instance(
+                ImportFuelCommand(rows=rows, added_by="jan")
+            )
+
+        assert (imported, errors) == (1, 1)
+        prepared = fuel_repo.add_many.call_args.args[0]
+        assert len(prepared) == 1
+        assert prepared[0]["cost"] == 5.0
+
+    def test_blank_date_falls_back_to_today(self):
+        use_case, fuel_repo, _ = self._use_case()
+        fuel_repo.add_many.return_value = 1
+        rows = [{"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "   "}]
+
+        with patch("backend.application.fuel.AuditService.log"):
+            imported, _ = use_case.execute_instance(ImportFuelCommand(rows=rows, added_by="jan"))
+
+        assert imported == 1
+        assert fuel_repo.add_many.call_args.args[0][0]["date_val"] == date.today().isoformat()
+
+    def test_invalid_nonempty_date_is_skipped(self):
+        use_case, fuel_repo, _ = self._use_case()
+        rows = [{"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "2026-13-01"}]
+
+        imported, errors = use_case.execute_instance(ImportFuelCommand(rows=rows, added_by="jan"))
+
+        assert (imported, errors) == (0, 1)
+        fuel_repo.add_many.assert_not_called()
+
+    def test_audit_failure_aborts_the_batch_instead_of_leaving_it_unlogged(self):
+        use_case, fuel_repo, _ = self._use_case()
+        rows = [{"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "2026-05-12"}]
+
+        with (
+            patch(
+                "backend.application.fuel.AuditService.log",
+                side_effect=RuntimeError("audit down"),
+            ),
+            pytest.raises(RuntimeError, match="audit down"),
+        ):
+            use_case.execute_instance(ImportFuelCommand(rows=rows, added_by="jan"))
+
+        fuel_repo.add_many.assert_called_once()
+
+    def test_missing_notes_cell_becomes_empty_string(self):
+        use_case, fuel_repo, _ = self._use_case()
+        fuel_repo.add_many.return_value = 1
+        # csv.DictReader yields None for omitted trailing cells.
+        rows = [
+            {
+                "vehicle_id": "1",
+                "liters": "10",
+                "driver": "Jan",
+                "date": "2026-05-12",
+                "notes": None,
+            }
+        ]
+
+        with patch("backend.application.fuel.AuditService.log"):
+            use_case.execute_instance(ImportFuelCommand(rows=rows, added_by="jan"))
+
+        assert fuel_repo.add_many.call_args.args[0][0]["notes"] == ""
 
 
 class TestAddFuelUseCase:

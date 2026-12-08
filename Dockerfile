@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y libpq5 \
 
 COPY . /app
 ENV FLASK_ENV=production
-RUN test -n "$(python -m alembic heads)"
+RUN test -n "$(python -m alembic -c backend/alembic.ini heads)"
 
 RUN addgroup --system --gid 1000 appuser \
     && adduser --system --uid 1000 --gid 1000 appuser \

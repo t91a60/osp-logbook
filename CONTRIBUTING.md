@@ -51,7 +51,7 @@ CI jest źródłem prawdy dla pełnego zestawu wymaganych kontroli.
 - backend/routes — HTTP only.
 - backend/services — usługi współdzielone.
 - backend/web — session/CSRF/headers/error handling.
-- templates/static — Jinja + PWA.
+- backend/templates + backend/static — Jinja + PWA (pakowane w wheel).
 
 Preferowany przepływ:
 route -> use case -> repository -> DB/cache.
@@ -62,7 +62,7 @@ route -> use case -> repository -> DB/cache.
 - Nie dodawaj logiki biznesowej do template/JS tylko po to, aby ominąć backend validation.
 - Każda ważna walidacja istnieje po stronie serwera.
 - Zmiana schematu = migracja Alembic + test.
-- `alembic/baseline.sql` jest zamrożonym schematem rewizji 0001; nie dodawaj
+- `backend/alembic/baseline.sql` jest zamrożonym schematem rewizji 0001; nie dodawaj
   do niego przyszłych pól. Aktualizuj migrację i snapshot `schema.sql` razem.
   Testy DB sprawdzają pustą bazę, upgrade z historią oraz ponowny start.
 - Dane historyczne są ważniejsze niż wygoda DELETE.

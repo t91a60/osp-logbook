@@ -211,9 +211,10 @@ class TestCsvImportLimits:
         assert response.status_code == 400
         assert "UTF-8" in response.get_json()["message"]
 
-    @patch("backend.routes.api.AddFuelUseCase.execute")
+    @patch("backend.routes.api.ImportFuelUseCase.execute")
     def test_row_limit_truncates_import(self, mock_execute, authenticated_client, monkeypatch):
         monkeypatch.setattr("backend.routes.api.MAX_CSV_ROWS", 2)
+        mock_execute.return_value = (2, 0)
         content = b"vehicle_id,liters\n1,10\n2,20\n3,30\n"
 
         response = self._post_csv(authenticated_client, content)
@@ -222,4 +223,4 @@ class TestCsvImportLimits:
         body = response.get_json()
         assert body["imported"] == 2
         assert "Przetworzono tylko pierwsze 2" in body["message"]
-        assert mock_execute.call_count == 2
+        assert len(mock_execute.call_args.args[0].rows) == 2

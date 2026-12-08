@@ -4,3 +4,6 @@ pytest-cov>=5.0.0
 pip-audit>=2.7.0
 testcontainers[redis,postgres]>=4.4.0
 pytest-postgresql>=6.0.0
+# Pinned so lint/type results are reproducible; CI installs these versions.
+ruff==0.17.2
+pyright==1.1.414

@@ -34,7 +34,7 @@ def lifecycle_db(pg_dsn):
 
 def migration_module():
     config = Config()
-    config.set_main_option("script_location", str(ROOT / "alembic"))
+    config.set_main_option("script_location", str(ROOT / "backend" / "alembic"))
     revision = ScriptDirectory.from_config(config).get_revision("20261006_0006")
     assert revision is not None
     return revision.module

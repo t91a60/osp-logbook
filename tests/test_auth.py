@@ -190,9 +190,10 @@ class TestAdminRepairRemoved:
 class TestLoginLockout:
     """B.7 — blokada konta po zbyt wielu nieudanych próbach."""
 
-    def _attempt(self, client, username, password, user, csrf="token123"):
+    def _attempt(self, client, username, password, user, csrf="token123", ip=None):
         with client.session_transaction() as sess:
             sess["_csrf_token"] = csrf
+        extra = {"environ_base": {"REMOTE_ADDR": ip}} if ip else {}
         with (
             patch("backend.routes.auth.get_db") as mock_get_db,
             patch("backend.routes.auth.get_cursor") as mock_get_cursor,
@@ -209,11 +210,12 @@ class TestLoginLockout:
                     "username": username,
                     "password": password,
                 },
+                **extra,
             )
 
     def test_account_locks_after_max_attempts(self, client, app):
         username = "lockuser"
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
 
         user = _auth_user(username=username)
         # Wyczerpujemy limit nieudanych prób.
@@ -227,11 +229,11 @@ class TestLoginLockout:
         assert not resp.headers.get("Location")
         assert _lockout_count(username) >= 5
 
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
 
     def test_successful_login_resets_lockout_counter(self, client, app):
         username = "resetuser"
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
 
         user = _auth_user(username=username)
         # Trzy nieudane próby poniżej progu.
@@ -246,7 +248,7 @@ class TestLoginLockout:
     def test_unknown_username_not_recorded_in_lockout(self, client):
         """B.7 — boty próbujące nieistniejących userów nie zaśmiecają cache."""
         username = "ghostuser"
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
 
         for _ in range(3):
             self._attempt(client, username, "whatever", None)
@@ -256,7 +258,7 @@ class TestLoginLockout:
     def test_locked_account_does_not_keep_incrementing(self, client, app):
         """Po przekroczeniu progu kolejne próby są odrzucane bez podbijania licznika."""
         username = "lockuser2"
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
         user = _auth_user(username=username)
 
         for _ in range(5):
@@ -268,7 +270,43 @@ class TestLoginLockout:
         assert resp.status_code == 200
         # Blokada sprawdzana przed weryfikacją hasła: licznik nie rośnie dalej.
         assert _lockout_count(username) == 5
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
+
+    def test_lockout_is_scoped_to_client_ip(self, client, app):
+        """Blokada jednego adresu nie blokuje konta dla innych adresów."""
+        username = "iplockuser"
+        for ip in ("10.0.0.1", "10.0.0.2"):
+            cache.delete(_lockout_key(username, ip))
+        user = _auth_user(username=username)
+
+        for _ in range(5):
+            self._attempt(client, username, "wrong-password", user, ip="10.0.0.1")
+        assert _lockout_count(username, "10.0.0.1") >= 5
+
+        resp = self._attempt(client, username, "correct-password", user, ip="10.0.0.2")
+
+        assert resp.status_code == 302
+        assert _lockout_count(username, "10.0.0.2") == 0
+        # Licznik zablokowanego adresu pozostaje nietknięty.
+        assert _lockout_count(username, "10.0.0.1") >= 5
+        cache.delete(_lockout_key(username, "10.0.0.1"))
+
+    def test_successful_login_clears_only_own_ip_counter(self, client, app):
+        username = "ipresetuser"
+        for ip in ("10.0.0.1", "10.0.0.2"):
+            cache.delete(_lockout_key(username, ip))
+        user = _auth_user(username=username)
+
+        for _ in range(3):
+            self._attempt(client, username, "wrong-password", user, ip="10.0.0.1")
+        self._attempt(client, username, "wrong-password", user, ip="10.0.0.2")
+
+        resp = self._attempt(client, username, "correct-password", user, ip="10.0.0.1")
+
+        assert resp.status_code == 302
+        assert _lockout_count(username, "10.0.0.1") == 0
+        assert _lockout_count(username, "10.0.0.2") == 1
+        cache.delete(_lockout_key(username, "10.0.0.2"))
 
 
 class TestMfaLogin:
@@ -314,7 +352,7 @@ class TestMfaLogin:
     def test_mfa_valid_code_logs_in(self, client, app):
         secret = pyotp.random_base32()
         username = "totpok"
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
         user = _auth_user(username=username, totp_secret=secret, totp_enabled=True)
 
         _, fresh_csrf = self._setup_login(client, user)
@@ -339,12 +377,12 @@ class TestMfaLogin:
         with client.session_transaction() as sess:
             assert sess["user_id"] == user["id"]
             assert "mfa_pending_uid" not in sess
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
 
     def test_mfa_wrong_code_keeps_password_session(self, client):
         secret = pyotp.random_base32()
         username = "totpbad"
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
         user = _auth_user(username=username, totp_secret=secret, totp_enabled=True)
 
         _, fresh_csrf = self._setup_login(client, user)
@@ -369,13 +407,13 @@ class TestMfaLogin:
             assert "user_id" not in sess
         # Nieprawidłowy kod podbija licznik blokady.
         assert _lockout_count(username) >= 1
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
 
     def test_password_reset_between_steps_requires_relogin(self, client):
         """Krok 2 nie może wydać sesji dla hasła, którego nikt nie sprawdził."""
         secret = pyotp.random_base32()
         username = "totpreset"
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
         user = _auth_user(username=username, totp_secret=secret, totp_enabled=True)
 
         _, fresh_csrf = self._setup_login(client, user)
@@ -406,11 +444,15 @@ class TestMfaLogin:
         with client.session_transaction() as sess:
             assert "user_id" not in sess
             assert "mfa_pending_uid" not in sess
-        cache.delete(f"login_fail:{username}")
+        cache.delete(_lockout_key(username))
 
 
-def _lockout_count(username):
-    value = cache.get(f"login_fail:{username}")
+def _lockout_key(username, ip="127.0.0.1"):
+    return f"login_fail:{username}:{ip}"
+
+
+def _lockout_count(username, ip="127.0.0.1"):
+    value = cache.get(_lockout_key(username, ip))
     return 0 if value is MISSING else int(value)
 
 

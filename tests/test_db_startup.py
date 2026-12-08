@@ -1,13 +1,14 @@
 """Startup contract tests for backend/db.py without a live PostgreSQL server."""
 
 import logging
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from alembic import command
 from alembic.config import Config
 from flask import Flask
 
-from alembic import command
 from backend import db as db_module
 
 
@@ -97,7 +98,7 @@ class TestInitDbBootstrap:
         assert len(insert_calls) == 1
         assert insert_calls[0].args[1][0] == "admin"
         assert insert_calls[0].args[1][1] != "StrongBootstrapPassword123"
-        assert insert_calls[0].args[1][4] is True
+        assert insert_calls[0].args[1][3] is True
         conn.commit.assert_called_once()
 
 
@@ -168,6 +169,13 @@ class TestApplyPendingMigrationsErrors:
         command.upgrade(config, "head", sql=True)
 
         assert logger.disabled is False
+
+    def test_ini_script_location_resolves_to_bundled_scripts(self):
+        config = Config(str(db_module.ALEMBIC_INI_PATH))
+
+        configured = config.get_main_option("script_location")
+        assert configured is not None
+        assert Path(configured).resolve() == db_module.ALEMBIC_SCRIPT_PATH.resolve()
 
     def test_missing_alembic_ini_is_reported(self, monkeypatch, tmp_path):
         monkeypatch.setenv("DATABASE_URL", "postgresql://localhost/test")

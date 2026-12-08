@@ -17,6 +17,8 @@ from backend.application import (
     AddTripUseCase,
     FinishTripCommand,
     FinishTripUseCase,
+    ImportFuelCommand,
+    ImportFuelUseCase,
     StartTripCommand,
     StartTripUseCase,
     UseCaseFactory,
@@ -531,42 +533,19 @@ def register_routes(app: Flask) -> None:
                 return _json_error("Plik CSV jest zbyt duży (limit 5 MB).", 400)
             content = raw.decode("utf-8-sig")
             reader = csv.DictReader(io.StringIO(content))
-            imported = 0
-            errors = 0
+            rows: list[dict[str, str]] = []
             truncated = False
-
-            for line_no, row in enumerate(reader, start=2):
-                if line_no - 1 > MAX_CSV_ROWS:
+            for row in reader:
+                if len(rows) >= MAX_CSV_ROWS:
                     truncated = True
                     break
-                try:
-                    vehicle_id = int(row.get("vehicle_id", 0))
-                    liters = float(row.get("liters", 0))
-                    if vehicle_id <= 0 or liters <= 0:
-                        errors += 1
-                        continue
+                rows.append(row)
 
-                    cmd = AddFuelCommand(
-                        vehicle_id=vehicle_id,
-                        date_val=normalize_iso_date(row.get("date", ""))
-                        or date.today().isoformat(),
-                        driver=row.get("driver", session.get("username", "")),
-                        odometer=None,
-                        liters=liters,
-                        cost=float(row.get("cost", 0)) if row.get("cost") else None,
-                        notes=row.get("notes", ""),
-                        added_by=session.get("username", ""),
-                    )
-                    AddFuelUseCase.execute(cmd)
-                    imported += 1
-                except (DomainError, ValueError, KeyError) as exc:
-                    errors += 1
-                    current_app.logger.warning("CSV import: pominięto wiersz %d: %s", line_no, exc)
-                except Exception:
-                    errors += 1
-                    current_app.logger.exception(
-                        "CSV import: nieoczekiwany błąd w wierszu %d", line_no
-                    )
+            # One validated batch → one bulk insert, one cache invalidation,
+            # one audit entry (see ImportFuelUseCase).
+            imported, errors = ImportFuelUseCase.execute(
+                ImportFuelCommand(rows=rows, added_by=session.get("username", ""))
+            )
 
             message = f"Zaimportowano {imported} wpisów, {errors} błędów."
             if truncated:

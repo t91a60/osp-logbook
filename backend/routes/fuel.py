@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from flask.typing import ResponseReturnValue
 from psycopg2 import IntegrityError
 
@@ -18,7 +18,12 @@ from backend.application import (
     GetFuelUseCase,
 )
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
-from backend.helpers import is_current_user_admin, login_required, parse_positive_int
+from backend.helpers import (
+    is_current_user_admin,
+    login_required,
+    parse_positive_int,
+    validate_date_range,
+)
 from backend.services.cache_service import get_vehicles_cached
 
 
@@ -65,8 +70,10 @@ def register_routes(app: Flask) -> None:
 
         vid = request.args.get("vehicle_id", "")
         okres = request.args.get("okres", "")
-        od = request.args.get("od", "")
-        do_ = request.args.get("do", "")
+        try:
+            od, do_ = validate_date_range(request.args.get("od"), request.args.get("do"))
+        except ValueError as exc:
+            abort(400, description=str(exc))
         page = parse_positive_int(request.args.get("page"), default=1)
 
         query = GetFuelQuery(

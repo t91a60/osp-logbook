@@ -7,6 +7,7 @@ from pathlib import Path
 
 import psycopg2
 import psycopg2.extensions
+from alembic import command
 from alembic.config import Config as AlembicConfig
 from flask import Flask, g
 from psycopg2.extras import RealDictCursor
@@ -14,7 +15,6 @@ from psycopg2.pool import ThreadedConnectionPool
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
-from alembic import command
 from backend.config import production_mode
 
 logger = logging.getLogger(__name__)
@@ -22,8 +22,9 @@ logger = logging.getLogger(__name__)
 _db_pool: ThreadedConnectionPool | None = None
 _db_pool_lock: threading.Lock = threading.Lock()
 ADMIN_PLACEHOLDER_PASSWORD = "CHANGE_ME_RUN_FLASK_INIT"
-ALEMBIC_INI_PATH = Path(__file__).resolve().parents[1] / "alembic.ini"
-ALEMBIC_SCRIPT_PATH = Path(__file__).resolve().parents[1] / "alembic"
+# Bundled inside the package, so a pip-installed wheel resolves them too.
+ALEMBIC_INI_PATH = Path(__file__).resolve().parent / "alembic.ini"
+ALEMBIC_SCRIPT_PATH = Path(__file__).resolve().parent / "alembic"
 
 
 def _pool_size(name: str, default: int) -> int:
@@ -250,18 +251,22 @@ def init_db() -> None:
             if needs_password_update:
                 if not admin_password:
                     conn.rollback()
+                    logger.error(
+                        "Konto admin ma hasło-placeholder z schema.sql — logowanie "
+                        "nie zadziała. Ustaw BOOTSTRAP_ADMIN_PASSWORD i uruchom init_db()."
+                    )
                     raise RuntimeError("Set BOOTSTRAP_ADMIN_PASSWORD before running init_db()")
                 generated_password = generate_password_hash(admin_password)
 
             if admin_missing:
                 cur.execute(
                     """
-                    INSERT INTO users (username, password, display_name, role, is_admin)
-                    VALUES (%s, %s, %s, %s, %s)
+                    INSERT INTO users (username, password, display_name, is_admin)
+                    VALUES (%s, %s, %s, %s)
                     ON CONFLICT (username) DO NOTHING
                     RETURNING id;
                     """,
-                    ("admin", generated_password, "Administrator", "admin", True),
+                    ("admin", generated_password, "Administrator", True),
                 )
                 cur.fetchone()
             elif admin_row["password"] == ADMIN_PLACEHOLDER_PASSWORD:
@@ -270,11 +275,10 @@ def init_db() -> None:
                     UPDATE users
                     SET password = %s,
                         display_name = %s,
-                        role = %s,
                         is_admin = %s
                     WHERE id = %s;
                     """,
-                    (generated_password, "Administrator", "admin", True, admin_row["id"]),
+                    (generated_password, "Administrator", True, admin_row["id"]),
                 )
 
         conn.commit()

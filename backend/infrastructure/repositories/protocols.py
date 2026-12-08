@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Protocol
 
 from backend.domain.trips import TripStatus
@@ -188,6 +189,13 @@ class FuelRepositoryProtocol(Protocol):
         notes: str,
         added_by: str,
     ) -> None: ...
+
+    def add_many(
+        self,
+        entries: list[dict[str, Any]],
+        *,
+        audit: Callable[[Any], None] | None = None,
+    ) -> int: ...
 
     def get_by_id(self, entry_id: int | str) -> dict[str, Any] | None: ...
 

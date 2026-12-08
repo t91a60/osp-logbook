@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from flask import Flask
 from flask_compress import Compress
@@ -20,6 +21,8 @@ from backend.web import (
 )
 
 _limiter: Limiter | None = None
+# Templates/static ship inside the backend package so installed builds find them.
+_PACKAGE_ROOT = Path(__file__).resolve().parent / "backend"
 
 
 def get_limiter() -> Limiter:
@@ -27,14 +30,15 @@ def get_limiter() -> Limiter:
 
     Routes call ``get_limiter()`` instead of importing ``limiter`` directly,
     avoiding circular imports and the fragile module-level overwrite pattern.
+    Storage is bound per app in ``create_app`` from the validated
+    ``RATELIMIT_STORAGE_URI``, so every app initializes the same singleton
+    with the URI it actually checked.
     """
     global _limiter
     if _limiter is None:
-        storage_uri = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
         _limiter = Limiter(
             key_func=get_remote_address,
             default_limits=[],
-            storage_uri=storage_uri,
         )
     return _limiter
 
@@ -43,7 +47,11 @@ def create_app(config_class: object = None) -> Flask:
     if config_class is None:
         config_class = get_config()
 
-    app = Flask(__name__, template_folder="templates")
+    app = Flask(
+        __name__,
+        template_folder=str(_PACKAGE_ROOT / "templates"),
+        static_folder=str(_PACKAGE_ROOT / "static"),
+    )
     app.config.from_object(config_class)
     Compress(app)
     if not app.config.get("SECRET_KEY"):
@@ -71,13 +79,14 @@ def create_app(config_class: object = None) -> Flask:
     if os.environ.get("OSP_TRUST_PROXY") == "1":
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
-    global _limiter
-    _limiter = Limiter(
-        key_func=get_remote_address,
-        default_limits=[],
-        storage_uri=ratelimit_storage_uri or "memory://",
-    )
-    _limiter.init_app(app)
+    # Bind the singleton to the URI validated above: init_app rebuilds its
+    # storage from this config, while the limits already registered by route
+    # decorators stay on the same limiter instance.
+    app.config["RATELIMIT_STORAGE_URI"] = ratelimit_storage_uri or "memory://"
+
+    # Reuse the process-wide limiter: modules that decorate routes at import
+    # time (equipment blueprint) must never hold a stale instance.
+    get_limiter().init_app(app)
     configure_session_security(app)
     register_request_guards(app)
     register_context_processors(app)
