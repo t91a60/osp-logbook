@@ -86,6 +86,23 @@ class TestImportFuelUseCase:
         vehicle_repo.get_active.assert_called_once_with(1)
         mock_audit.assert_called_once()
 
+    def test_audit_entry_records_vehicle_date_and_liters_per_row(self):
+        use_case, fuel_repo, vehicle_repo = self._use_case()
+        fuel_repo.add_many.return_value = 2
+        vehicle_repo.get_active.side_effect = [{"id": 1}, {"id": 2}]
+        rows = [
+            {"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "2026-05-12"},
+            {"vehicle_id": "2", "liters": "30.5", "driver": "Jan", "date": "2026-05-13"},
+        ]
+
+        with patch("backend.application.fuel.AuditService.log") as mock_audit:
+            use_case.execute_instance(ImportFuelCommand(rows=rows, added_by="jan"))
+
+        details = mock_audit.call_args.args[2]
+        assert "2 wpisów, pominięto 0" in details
+        assert "Pojazd ID: 1, Litry: 10.0, Data: 2026-05-12" in details
+        assert "Pojazd ID: 2, Litry: 30.5, Data: 2026-05-13" in details
+
     def test_invalid_rows_are_skipped(self):
         use_case, fuel_repo, _ = self._use_case()
         fuel_repo.add_many.return_value = 1
