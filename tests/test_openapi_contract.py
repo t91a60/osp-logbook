@@ -110,9 +110,9 @@ class TestRequestBodiesMatchHandlers:
 
         assert "/api/import/csv" in upload_paths
 
-    def test_mutating_operations_require_csrf_header(self):
-        """csrf_protect rejects mutating requests without X-CSRFToken."""
-        missing: list[str] = []
+    def test_mutating_operations_accept_csrf_header_or_form_token(self):
+        """csrf_protect accepts X-CSRFToken or the ``_csrf_token`` form field."""
+        problems: list[str] = []
         for path, method, operation in _operations(build_openapi()):
             if method not in _MUTATING:
                 continue
@@ -121,10 +121,16 @@ class TestRequestBodiesMatchHandlers:
                 for param in operation.get("parameters", [])
                 if param.get("in") == "header" and param.get("name") == "X-CSRFToken"
             ]
-            if not headers or headers[0].get("required") is not True:
-                missing.append(f"{method.upper()} {path}")
+            if not headers:
+                problems.append(f"{method.upper()} {path}: no X-CSRFToken parameter")
+                continue
+            header = headers[0]
+            if header.get("required") is not False:
+                problems.append(f"{method.upper()} {path}: CSRF header must be optional")
+            if "_csrf_token" not in header.get("description", ""):
+                problems.append(f"{method.upper()} {path}: description must document _csrf_token")
 
-        assert not missing, f"Mutating operations without a required CSRF header: {missing}"
+        assert not problems, "CSRF contract is not header-or-form-token: " + "; ".join(problems)
 
 
 _POST_CASES = [

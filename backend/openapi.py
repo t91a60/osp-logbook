@@ -27,27 +27,33 @@ def _form_body(
     description: str,
     *,
     required: bool = True,
+    required_fields: list[str] | None = None,
 ) -> dict[str, Any]:
     """Describe a form request body accepted by ``request.form``."""
+    schema: dict[str, Any] = {"type": "object", "properties": fields}
+    if required_fields:
+        schema["required"] = required_fields
     return {
         "required": required,
         "description": description,
-        "content": {
-            content_type: {"schema": {"type": "object", "properties": fields}}
-            for content_type in FORM_CONTENT_TYPES
-        },
+        "content": {content_type: {"schema": schema} for content_type in FORM_CONTENT_TYPES},
     }
 
 
 def _csrf_header() -> dict[str, Any]:
-    """CSRF header required on every mutating request (`csrf_protect`)."""
+    """CSRF token, sent either as a header or in the ``_csrf_token`` form field.
+
+    ``csrf_protect`` accepts the header on any mutating request and, for form
+    posts, the ``_csrf_token`` field; the header itself is therefore optional.
+    """
     return {
         "name": "X-CSRFToken",
         "in": "header",
-        "required": True,
+        "required": False,
         "description": (
-            "Token CSRF sesji z `/api/session` (albo pole formularza "
-            "`_csrf_token`). Bez niego mutujące żądanie kończy się 403."
+            "Token CSRF sesji z `/api/session`. Nagłówek jest opcjonalny: "
+            "formularze mogą zamiast niego wysłać pole `_csrf_token`. Bez "
+            "któregokolwiek z nich mutujące żądanie kończy się 403."
         ),
         "schema": {"type": "string"},
     }
@@ -74,10 +80,15 @@ _TRIP_FIELDS = _string_fields(
         "trip_mode",
         "client_mutation_id",
         "_client_mutation_id",
-        "eq_id[]",
-        "eq_qty[]",
-        "eq_min[]",
     ]
+)
+# Equipment rows are repeated form fields (parallel arrays), not scalars.
+_TRIP_FIELDS.update(
+    {
+        "eq_id[]": {"type": "array", "items": {"type": "string"}},
+        "eq_qty[]": {"type": "array", "items": {"type": "string"}},
+        "eq_min[]": {"type": "array", "items": {"type": "string"}},
+    }
 )
 _FUEL_FIELDS = _string_fields(
     ["vehicle_id", "date", "driver", "odometer", "liters", "cost", "notes"]
@@ -152,6 +163,7 @@ def build_openapi() -> dict[str, Any]:
                     "requestBody": _form_body(
                         _TRIP_FIELDS,
                         "Pola formularza wyjazdu (licznik początkowy jest wymagany).",
+                        required_fields=["vehicle_id", "date", "driver", "purpose"],
                     ),
                     "responses": {
                         "200": {"description": "Wyjazd zapisany lub rozpoczęty"},
@@ -168,7 +180,11 @@ def build_openapi() -> dict[str, Any]:
                     "tags": ["fuel"],
                     "summary": "Dodanie tankowania",
                     "parameters": [_csrf_header()],
-                    "requestBody": _form_body(_FUEL_FIELDS, "Pola formularza tankowania."),
+                    "requestBody": _form_body(
+                        _FUEL_FIELDS,
+                        "Pola formularza tankowania.",
+                        required_fields=["vehicle_id", "date", "driver", "liters"],
+                    ),
                     "responses": {
                         "200": {"description": "Tankowanie zapisane"},
                         "400": {"description": "Błąd walidacji"},
@@ -185,7 +201,9 @@ def build_openapi() -> dict[str, Any]:
                     "summary": "Dodanie wpisu serwisowego",
                     "parameters": [_csrf_header()],
                     "requestBody": _form_body(
-                        _MAINTENANCE_FIELDS, "Pola formularza wpisu serwisowego."
+                        _MAINTENANCE_FIELDS,
+                        "Pola formularza wpisu serwisowego.",
+                        required_fields=["vehicle_id", "date", "description"],
                     ),
                     "responses": {
                         "200": {"description": "Wpis serwisowy zapisany"},
@@ -205,6 +223,7 @@ def build_openapi() -> dict[str, Any]:
                     "requestBody": _form_body(
                         _QUICK_FUEL_FIELDS,
                         "Minimalny zestaw pól; `vehicle_id` i `liters` są wymagane.",
+                        required_fields=["vehicle_id", "liters"],
                     ),
                     "responses": {
                         "200": {"description": "Zapisano"},
@@ -224,6 +243,7 @@ def build_openapi() -> dict[str, Any]:
                     "requestBody": _form_body(
                         _QUICK_MAINTENANCE_FIELDS,
                         "Minimalny zestaw pól; `vehicle_id` i `description` są wymagane.",
+                        required_fields=["vehicle_id", "description"],
                     ),
                     "responses": {
                         "200": {"description": "Zapisano"},
@@ -358,6 +378,7 @@ def build_openapi() -> dict[str, Any]:
                                             "description": "Plik .csv w UTF-8 (limit 5 MB).",
                                         }
                                     },
+                                    "required": ["file"],
                                 }
                             }
                         },
@@ -379,6 +400,7 @@ def build_openapi() -> dict[str, Any]:
                     "requestBody": _form_body(
                         _string_fields(["username", "password", "twofa_code", "_csrf_token"]),
                         "Dane logowania; `twofa_code` w drugim kroku MFA.",
+                        required_fields=["username", "password"],
                     ),
                     "responses": {
                         "302": {"description": "Zalogowano — przekierowanie na pulpit"},

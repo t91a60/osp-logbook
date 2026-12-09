@@ -28,6 +28,12 @@ def _fast_thread_switching():
         sys.setswitchinterval(previous)
 
 
+@pytest.fixture(autouse=True)
+def _use_memory_cache(monkeypatch):
+    """Ignore any local REDIS_URL so every RedisCache uses the memory store."""
+    monkeypatch.delenv("REDIS_URL", raising=False)
+
+
 def _in_memory_cache() -> RedisCache:
     cache = RedisCache(url=None)
     assert cache.redis is None

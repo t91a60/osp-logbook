@@ -21,6 +21,7 @@ from backend.services import cache_service
 @pytest.fixture()
 def in_memory_cache(monkeypatch):
     """Isolate the module-level cache so the test never touches Redis."""
+    monkeypatch.delenv("REDIS_URL", raising=False)
     cache = RedisCache(url=None)
     monkeypatch.setattr(cache_service, "cache", cache)
     return cache
