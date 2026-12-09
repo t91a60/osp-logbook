@@ -7,7 +7,7 @@ from backend.domain.exceptions import ForbiddenError, NotFoundError
 from backend.helpers import build_date_where, normalize_iso_date, paginate, parse_positive_int
 from backend.infrastructure.repositories.base import BaseRepository, _to_float, _to_int
 from backend.infrastructure.repositories.protocols import MaintenanceRepositoryProtocol
-from backend.services.cache_service import invalidate_prefix
+from backend.services.cache_service import invalidate_prefix, invalidate_tags
 
 
 class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
@@ -52,9 +52,11 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
                     ),
                 )
             conn.commit()
-            # Invalidate dashboard snapshot and last-km cache so UIs refresh immediately
+            # Invalidate dashboard snapshot, tagged dashboard reads and last-km cache
+            # so UIs refresh immediately.
             try:
                 invalidate_prefix("dashboard:")
+                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
             except Exception:
                 pass
@@ -142,6 +144,7 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
             conn.commit()
             try:
                 invalidate_prefix("dashboard:")
+                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
             except Exception:
                 pass
@@ -186,6 +189,7 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
             conn.commit()
             try:
                 invalidate_prefix("dashboard:")
+                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vid}")
             except Exception:
                 pass
