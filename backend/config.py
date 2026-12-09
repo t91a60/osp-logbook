@@ -52,8 +52,9 @@ class ProductionConfig(Config):
 
 def production_mode() -> bool:
     # Either supported launch flag makes startup fail closed.
-    return any(os.environ.get(key, "").strip().lower() == "production"
-               for key in ("APP_ENV", "FLASK_ENV"))
+    return any(
+        os.environ.get(key, "").strip().lower() == "production" for key in ("APP_ENV", "FLASK_ENV")
+    )
 
 
 def get_config() -> type[Config]:

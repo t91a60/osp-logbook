@@ -55,20 +55,35 @@ def test_migration_preserves_all_legacy_data_and_equipment(lifecycle_db):
         (None, None, None, None),
         (100, None, None, "2026-05-02"),
     ]:
-        trip_ids.append(conn.execute(sa.text(
-            "INSERT INTO trips (vehicle_id, date, driver, odo_start, odo_end, "
-            "purpose, time_end, deleted_at) "
-            "VALUES (:vid, '2026-05-01', 'Jan', :start, :end, 'Akcja', :time_end, :deleted) "
-            "RETURNING id"
-        ), dict(vid=vehicle_id, start=odo_start, end=odo_end,
-                time_end=time_end, deleted=deleted_at)).scalar_one())
-    equipment_id = conn.execute(sa.text(
-        "INSERT INTO equipment (vehicle_id, name) VALUES (:vid, 'Pompa') RETURNING id"
-    ), {"vid": vehicle_id}).scalar_one()
-    conn.execute(sa.text(
-        "INSERT INTO trip_equipment (trip_id, equipment_id, minutes_used) "
-        "VALUES (:tid, :eid, 20)"
-    ), {"tid": trip_ids[0], "eid": equipment_id})
+        trip_ids.append(
+            conn.execute(
+                sa.text(
+                    "INSERT INTO trips (vehicle_id, date, driver, odo_start, odo_end, "
+                    "purpose, time_end, deleted_at) "
+                    "VALUES (:vid, '2026-05-01', 'Jan', :start, :end, "
+                    "'Akcja', :time_end, :deleted) "
+                    "RETURNING id"
+                ),
+                dict(
+                    vid=vehicle_id,
+                    start=odo_start,
+                    end=odo_end,
+                    time_end=time_end,
+                    deleted=deleted_at,
+                ),
+            ).scalar_one()
+        )
+    equipment_id = conn.execute(
+        sa.text("INSERT INTO equipment (vehicle_id, name) VALUES (:vid, 'Pompa') RETURNING id"),
+        {"vid": vehicle_id},
+    ).scalar_one()
+    conn.execute(
+        sa.text(
+            "INSERT INTO trip_equipment (trip_id, equipment_id, minutes_used) "
+            "VALUES (:tid, :eid, 20)"
+        ),
+        {"tid": trip_ids[0], "eid": equipment_id},
+    )
     before_trips = conn.exec_driver_sql("SELECT * FROM trips ORDER BY id").mappings().all()
     before_equipment = conn.exec_driver_sql("SELECT * FROM trip_equipment").mappings().all()
 
@@ -87,12 +102,19 @@ def test_fresh_schema_round_trips_trip_status(lifecycle_db, status):
     vehicle_id = conn.exec_driver_sql(
         "INSERT INTO vehicles (name) VALUES ('Test vehicle') RETURNING id"
     ).scalar_one()
-    trip_id = conn.execute(sa.text(
-        "INSERT INTO trips (vehicle_id, date, driver, purpose, status) "
-        "VALUES (:vid, '2026-05-01', 'Jan', 'Akcja', :status) RETURNING id"
-    ), {"vid": vehicle_id, "status": status}).scalar_one()
-    assert conn.execute(sa.text("SELECT status FROM trips WHERE id = :id"),
-                        {"id": trip_id}).scalar_one() == status
+    trip_id = conn.execute(
+        sa.text(
+            "INSERT INTO trips (vehicle_id, date, driver, purpose, status) "
+            "VALUES (:vid, '2026-05-01', 'Jan', 'Akcja', :status) RETURNING id"
+        ),
+        {"vid": vehicle_id, "status": status},
+    ).scalar_one()
+    assert (
+        conn.execute(
+            sa.text("SELECT status FROM trips WHERE id = :id"), {"id": trip_id}
+        ).scalar_one()
+        == status
+    )
 
 
 @pytest.mark.parametrize("status", [None, "UNKNOWN", "active"])
@@ -102,10 +124,13 @@ def test_database_rejects_invalid_status(lifecycle_db, status):
         "INSERT INTO vehicles (name) VALUES ('Test vehicle') RETURNING id"
     ).scalar_one()
     with pytest.raises(IntegrityError), conn.begin_nested():
-        conn.execute(sa.text(
-            "INSERT INTO trips (vehicle_id, date, driver, purpose, status) "
-            "VALUES (:vid, '2026-05-01', 'Jan', 'Akcja', :status)"
-        ), {"vid": vehicle_id, "status": status})
+        conn.execute(
+            sa.text(
+                "INSERT INTO trips (vehicle_id, date, driver, purpose, status) "
+                "VALUES (:vid, '2026-05-01', 'Jan', 'Akcja', :status)"
+            ),
+            {"vid": vehicle_id, "status": status},
+        )
 
 
 def test_unique_index_allows_only_one_active_trip_per_vehicle(lifecycle_db):
@@ -142,6 +167,7 @@ def test_unique_index_allows_only_one_active_trip_per_vehicle(lifecycle_db):
         {"id": second},
     )
     insert()
+
 
 def test_finish_trip_updates_same_record_and_is_race_safe(lifecycle_db):
     conn = lifecycle_db
@@ -187,8 +213,6 @@ def test_finish_trip_updates_same_record_and_is_race_safe(lifecycle_db):
 
     with pytest.raises(IntegrityError), conn.begin_nested():
         conn.execute(
-            sa.text(
-                "UPDATE trips SET odo_end = 999 WHERE id = :id"
-            ),
+            sa.text("UPDATE trips SET odo_end = 999 WHERE id = :id"),
             {"id": trip_id},
         )
