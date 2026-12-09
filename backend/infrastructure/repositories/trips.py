@@ -10,7 +10,7 @@ from backend.helpers import (
 )
 from backend.infrastructure.repositories.base import BaseRepository, _to_int
 from backend.infrastructure.repositories.protocols import TripRepositoryProtocol
-from backend.services.cache_service import invalidate_prefix
+from backend.services.cache_service import invalidate_prefix, invalidate_tags
 
 
 class TripRepository(BaseRepository, TripRepositoryProtocol):
@@ -136,9 +136,11 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
                             eq_rows,
                         )
             conn.commit()
-            # Invalidate dashboard snapshot and last-km cache so UIs refresh immediately
+            # Invalidate dashboard snapshot, tagged dashboard reads and last-km cache
+            # so UIs refresh immediately.
             try:
                 invalidate_prefix("dashboard:")
+                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
             except Exception:
                 # Don't fail the DB write if cache invalidation has issues
@@ -341,6 +343,7 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             if row:
                 try:
                     invalidate_prefix("dashboard:")
+                    invalidate_tags(["dashboard"])
                     invalidate_prefix(f"api:last_km:{row['vehicle_id']}")
                 except Exception:
                     pass
@@ -391,6 +394,7 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             conn.commit()
             try:
                 invalidate_prefix("dashboard:")
+                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{row['vehicle_id']}")
             except Exception:
                 pass
