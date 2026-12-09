@@ -130,7 +130,8 @@ class TestAddTripUseCaseSideEffects:
         mock_vehicle_repo,
     ):
         mock_trip_repo.get_by_client_mutation_id.return_value = {
-            "id": 77, "added_by": _valid_cmd().added_by,
+            "id": 77,
+            "added_by": _valid_cmd().added_by,
         }
         uc = AddTripUseCase(trip_repo=mock_trip_repo, vehicle_repo=mock_vehicle_repo)
 
