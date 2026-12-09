@@ -17,10 +17,9 @@ os.environ.setdefault("FLASK_ENV", "development")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-testing")
 os.environ.setdefault("DATABASE_URL", "postgresql://localhost/osp_test")
 
-# Import the submodule before patching it: patch() resolves "backend.db.*" with
-# pkgutil.resolve_name(), which masks an ImportError raised while importing
-# backend.db (e.g. a missing runtime dependency) as "module 'backend' has no
-# attribute 'db'".
+# Import backend.db explicitly so a real import failure (for example a missing
+# runtime dependency) surfaces as ImportError here instead of being masked by
+# patch() as "AttributeError: module 'backend' has no attribute 'db'".
 from backend import db  # noqa: E402, F401
 
 with (
