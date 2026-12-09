@@ -2,6 +2,7 @@ import datetime
 import json
 import logging
 import os
+import threading
 import time
 from collections import OrderedDict
 from decimal import Decimal
@@ -37,6 +38,11 @@ class RedisCache:
         self.url = url or os.environ.get("REDIS_URL")
         self.redis: redis.Redis | None = None
         self._in_memory: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        # Guards every read/write of the fallback store. A Gunicorn gthread
+        # worker shares it between request threads, so mutating it during a
+        # concurrent invalidation iteration would raise "OrderedDict mutated
+        # during iteration". Never held across Redis network I/O.
+        self._in_memory_lock = threading.Lock()
         self._MAX_SIZE: int = 1024
         self._last_redis_failure_log = 0.0
         self._last_connect_attempt = 0.0
@@ -123,19 +129,21 @@ class RedisCache:
                 return bool(client.exists(key))
             except (redis.ConnectionError, redis.TimeoutError):
                 self._redis_failed("exists", client)
-        return key in self._in_memory
+        with self._in_memory_lock:
+            return key in self._in_memory
 
     def _get_in_memory(self, key: str) -> Any:
         now = time.monotonic()
-        entry = self._in_memory.get(key)
-        if entry and entry["expires_at"] > now:
-            self._in_memory.move_to_end(key)
-            return entry["value"]
+        with self._in_memory_lock:
+            entry = self._in_memory.get(key)
+            if entry and entry["expires_at"] > now:
+                self._in_memory.move_to_end(key)
+                return entry["value"]
 
-        # Cleanup expired
-        if entry:
-            self._in_memory.pop(key, None)
-        return MISSING
+            # Cleanup expired
+            if entry:
+                self._in_memory.pop(key, None)
+            return MISSING
 
     def get(self, key: str) -> Any:
         client = self._redis_client()
@@ -200,14 +208,15 @@ class RedisCache:
         except TypeError:
             val_to_store = value
 
-        self._in_memory[key] = {
-            "value": val_to_store,
-            "expires_at": time.monotonic() + ttl_seconds,
-            "tags": tags,
-        }
-        self._in_memory.move_to_end(key)
-        while len(self._in_memory) > self._MAX_SIZE:
-            self._in_memory.popitem(last=False)
+        with self._in_memory_lock:
+            self._in_memory[key] = {
+                "value": val_to_store,
+                "expires_at": time.monotonic() + ttl_seconds,
+                "tags": tags,
+            }
+            self._in_memory.move_to_end(key)
+            while len(self._in_memory) > self._MAX_SIZE:
+                self._in_memory.popitem(last=False)
 
     def invalidate_tags(self, tags: list[str]) -> None:
         """Inwaliduje wszystkie klucze powiązane z podanymi tagami."""
@@ -235,14 +244,15 @@ class RedisCache:
                 self._redis_failed("invalidate_tags", client)
 
         # In-memory fallback
-        keys_to_delete = []
-        for key, entry in self._in_memory.items():
-            entry_tags = entry.get("tags", [])
-            if any(t in entry_tags for t in tags):
-                keys_to_delete.append(key)
+        with self._in_memory_lock:
+            keys_to_delete = []
+            for key, entry in self._in_memory.items():
+                entry_tags = entry.get("tags", [])
+                if any(t in entry_tags for t in tags):
+                    keys_to_delete.append(key)
 
-        for k in keys_to_delete:
-            self._in_memory.pop(k, None)
+            for k in keys_to_delete:
+                self._in_memory.pop(k, None)
 
     def delete(self, key: str) -> None:
         """Usuwa klucz z cache (Redis lub in-memory)."""
@@ -253,7 +263,8 @@ class RedisCache:
                 return
             except (redis.ConnectionError, redis.TimeoutError):
                 self._redis_failed("delete", client)
-        self._in_memory.pop(key, None)
+        with self._in_memory_lock:
+            self._in_memory.pop(key, None)
 
     def increment(self, key: str, ttl_seconds: int = 900) -> int:
         """Atomowy licznik z TTL (np. nieudane próby logowania).
@@ -274,21 +285,22 @@ class RedisCache:
                 return int(new_value)
             except (redis.ConnectionError, redis.TimeoutError):
                 self._redis_failed("increment", client)
-        entry = self._in_memory.get(key)
-        current = entry["value"] if entry and entry["expires_at"] > time.monotonic() else 0
-        new_value = int(current) + 1
-        # Store only in the local fallback: writing a non-atomic counter into
-        # shared Redis via SETEX would let workers overwrite each other's INCR.
-        ttl_seconds = max(1, int(ttl_seconds))
-        self._in_memory[key] = {
-            "value": new_value,
-            "expires_at": time.monotonic() + ttl_seconds,
-            "tags": [],
-        }
-        self._in_memory.move_to_end(key)
-        while len(self._in_memory) > self._MAX_SIZE:
-            self._in_memory.popitem(last=False)
-        return new_value
+        with self._in_memory_lock:
+            entry = self._in_memory.get(key)
+            current = entry["value"] if entry and entry["expires_at"] > time.monotonic() else 0
+            new_value = int(current) + 1
+            # Store only in the local fallback: writing a non-atomic counter into
+            # shared Redis via SETEX would let workers overwrite each other's INCR.
+            ttl_seconds = max(1, int(ttl_seconds))
+            self._in_memory[key] = {
+                "value": new_value,
+                "expires_at": time.monotonic() + ttl_seconds,
+                "tags": [],
+            }
+            self._in_memory.move_to_end(key)
+            while len(self._in_memory) > self._MAX_SIZE:
+                self._in_memory.popitem(last=False)
+            return new_value
 
     def _expire_if_missing(self, client: redis.Redis, key: str, ttl_seconds: int) -> None:
         """Set a TTL only when the key has none.
@@ -340,9 +352,11 @@ class RedisCache:
                 self._redis_failed("invalidate_prefix", client)
 
         # In-memory fallback
-        keys_to_delete = [k for k in list(self._in_memory.keys()) if k.startswith(prefix)]
-        for k in keys_to_delete:
-            self._in_memory.pop(k, None)
+        with self._in_memory_lock:
+            keys_to_delete = [k for k in list(self._in_memory.keys()) if k.startswith(prefix)]
+            for k in keys_to_delete:
+                self._in_memory.pop(k, None)
 
     def clear(self) -> None:
-        self._in_memory.clear()
+        with self._in_memory_lock:
+            self._in_memory.clear()
