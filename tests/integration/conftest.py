@@ -7,6 +7,38 @@ from testcontainers.postgres import PostgresContainer
 from testcontainers.redis import RedisContainer
 
 
+def _docker_is_reachable():
+    """Return True when a Docker daemon answers, so testcontainers can start."""
+    try:
+        import docker
+    except ImportError:
+        return False
+    try:
+        client = docker.from_env()
+        client.ping()
+    except Exception:  # Docker errors are diverse: missing socket, permission, down.
+        return False
+    return True
+
+
+@pytest.fixture(scope="session", autouse=True)
+def require_integration_backends():
+    """Skip the whole integration suite when no database/cache can be reached.
+
+    Without this, unavailable Docker turns every integration test into a
+    fixture ERROR. An explicit pair of DSNs is enough to run against
+    externally managed services.
+    """
+    if os.environ.get("OSP_TEST_POSTGRES_DSN") and os.environ.get("OSP_TEST_REDIS_URL"):
+        return
+    if _docker_is_reachable():
+        return
+    pytest.skip(
+        "integration tests require Docker, or both OSP_TEST_POSTGRES_DSN and "
+        "OSP_TEST_REDIS_URL pointing at reachable PostgreSQL and Redis instances"
+    )
+
+
 @pytest.fixture(scope="session")
 def redis_container():
     with RedisContainer("redis:7-alpine") as container:
@@ -15,6 +47,9 @@ def redis_container():
 
 @pytest.fixture(scope="session")
 def redis_url(request):
+    # Resolve the gate first: explicit fixture requests can be set up before
+    # autouse session fixtures, which would otherwise let containers start.
+    request.getfixturevalue("require_integration_backends")
     if dsn := os.environ.get("OSP_TEST_REDIS_URL"):
         return dsn
     redis_container = request.getfixturevalue("redis_container")
@@ -36,6 +71,9 @@ def pg_container():
 
 @pytest.fixture(scope="session")
 def pg_dsn(request):
+    # Resolve the gate first: explicit fixture requests can be set up before
+    # autouse session fixtures, which would otherwise let containers start.
+    request.getfixturevalue("require_integration_backends")
     if dsn := os.environ.get("OSP_TEST_POSTGRES_DSN"):
         return dsn
     pg_container = request.getfixturevalue("pg_container")
