@@ -2,7 +2,7 @@
 set -euo pipefail
 
 echo "=== $(date) ==="
-systemctl is-active osp-logbook postgresql nginx cloudflared
+systemctl is-active osp-logbook postgresql nginx cloudflared || true
 df -h /
 if [ -d "/mnt/pgdata" ]; then
   df -h /mnt/pgdata
