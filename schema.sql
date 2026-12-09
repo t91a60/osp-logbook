@@ -169,17 +169,25 @@ CREATE INDEX IF NOT EXISTS idx_fuel_date_created_desc ON fuel (date DESC, create
 CREATE INDEX IF NOT EXISTS idx_maintenance_due_date_pending ON maintenance (due_date) WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS idx_trips_purpose_trgm ON trips USING gin(purpose gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_trips_driver_trgm ON trips USING gin(driver gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_trips_notes_trgm ON trips USING gin(notes gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_fuel_driver_trgm ON fuel USING gin(driver gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_fuel_notes_trgm ON fuel USING gin(notes gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_maintenance_description_trgm
+    ON maintenance USING gin(description gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_maintenance_notes_trgm
+    ON maintenance USING gin(notes gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_trips_active_date_created_desc ON trips (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_trips_active_vehicle ON trips (vehicle_id) WHERE status = 'ACTIVE' AND deleted_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_trips_client_mutation_id ON trips (client_mutation_id) WHERE client_mutation_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_fuel_active_date_created_desc ON fuel (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_maintenance_active_date_created_desc ON maintenance (date DESC, created_at DESC) WHERE deleted_at IS NULL;
 
-INSERT INTO schema_version (version) VALUES (17), (18), (19) ON CONFLICT (version) DO NOTHING;
+INSERT INTO schema_version (version) VALUES (17), (18), (19), (20) ON CONFLICT (version) DO NOTHING;
 -- version 12 = soft delete columns for trips/fuel/maintenance (migracja 0003)
 -- version 13 = soft delete for trip_equipment + idx_trip_equip_active (migracja 0004)
 -- version 14 = jeden aktywny wyjazd na pojazd (migracja 0007)
 -- version 19 = usunięcie legacy kolumny users.role (migracja 0012)
+-- version 20 = indeksy trigramowe dla wspólnego wyszukiwania (migracja 0013)
 
 INSERT INTO users (username, password, display_name, is_admin)
 VALUES ('admin', 'CHANGE_ME_RUN_FLASK_INIT', 'Administrator', TRUE)
