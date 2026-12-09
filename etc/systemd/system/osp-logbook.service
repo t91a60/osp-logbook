@@ -23,5 +23,17 @@ RuntimeDirectoryMode=0755
 Restart=on-failure
 RestartSec=5s
 
+# Sandboxing (systemd.exec). The service writes only to its runtime socket
+# directory and its log directory; everything else stays read-only.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/run/osp-logbook /var/log/osp-logbook
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryDenyWriteExecute=yes
+
 [Install]
 WantedBy=multi-user.target
