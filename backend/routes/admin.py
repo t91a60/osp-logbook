@@ -187,10 +187,10 @@ def register_routes(app: Flask) -> None:
                                 cur=cur,
                             )
                             conn.commit()
-                            flash("Uzytkownik dodany.", "success")
+                            flash("Użytkownik dodany.", "success")
                         except IntegrityError:
                             conn.rollback()
-                            flash("Login juz istnieje.", "error")
+                            flash("Login już istnieje.", "error")
                 elif action == "change_pw":
                     from backend.schemas import UserChangePasswordForm
 
@@ -227,7 +227,7 @@ def register_routes(app: Flask) -> None:
                                 cur=cur,
                             )
                             conn.commit()
-                            flash("Haslo zmienione.", "success")
+                            flash("Hasło zmienione.", "success")
                 elif action == "reset_2fa":
                     uid = request.form.get("uid")
                     try:
@@ -325,4 +325,4 @@ def register_routes(app: Flask) -> None:
             all_users = cur.fetchall()
         finally:
             cur.close()
-        return render_template("users.html", users=all_users)
+        return render_template("users.html", users=all_users, password_min_length=MIN_PASSWORD_LEN)

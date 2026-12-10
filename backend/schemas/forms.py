@@ -23,7 +23,7 @@ class LoginForm:
         if not self.username:
             errors.append("Login jest wymagany.")
         if not self.password:
-            errors.append("Haslo jest wymagane.")
+            errors.append("Hasło jest wymagane.")
         return errors
 
 
@@ -77,7 +77,7 @@ class EquipmentForm:
         if not self.vehicle_id:
             errors.append("Pojazd jest wymagany.")
         if not self.name:
-            errors.append("Nazwa sprzetu jest wymagana.")
+            errors.append("Nazwa sprzętu jest wymagana.")
         return errors
 
 
@@ -102,13 +102,13 @@ class UserAddForm:
         if not self.username:
             errors.append("Login jest wymagany.")
         elif len(self.username) < 3:
-            errors.append("Login musi miec co najmniej 3 znaki.")
+            errors.append("Login musi mieć co najmniej 3 znaki.")
         if not self.password:
-            errors.append("Haslo jest wymagane.")
+            errors.append("Hasło jest wymagane.")
         elif len(self.password) < Config.PASSWORD_MIN_LENGTH:
-            errors.append(f"Haslo musi miec co najmniej {Config.PASSWORD_MIN_LENGTH} znakow.")
+            errors.append(f"Hasło musi mieć co najmniej {Config.PASSWORD_MIN_LENGTH} znaków.")
         if not self.display_name:
-            errors.append("Imie i nazwisko jest wymagane.")
+            errors.append("Imię i nazwisko jest wymagane.")
         return errors
 
 
@@ -127,9 +127,9 @@ class UserChangePasswordForm:
     def validate(self) -> list[str]:
         errors: list[str] = []
         if not self.uid:
-            errors.append("Brak ID uzytkownika.")
+            errors.append("Brak ID użytkownika.")
         if not self.new_password:
-            errors.append("Nowe haslo jest wymagane.")
+            errors.append("Nowe hasło jest wymagane.")
         elif len(self.new_password) < Config.PASSWORD_MIN_LENGTH:
-            errors.append(f"Haslo musi miec co najmniej {Config.PASSWORD_MIN_LENGTH} znakow.")
+            errors.append(f"Hasło musi mieć co najmniej {Config.PASSWORD_MIN_LENGTH} znaków.")
         return errors
