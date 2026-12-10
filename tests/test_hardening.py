@@ -44,3 +44,18 @@ def test_trip_delete_follows_same_origin_referer(
 
     assert response.status_code == 302
     assert response.headers["Location"] == referer
+
+
+@patch("backend.routes.trips.AuditService.log")
+@patch("backend.routes.trips.UseCaseFactory.get_trip_repo")
+def test_trip_delete_survives_a_malformed_referer(
+    mock_get_repo,
+    mock_audit,
+    authenticated_client,
+):
+    # urlsplit raises ValueError for an unbalanced IPv6 bracket; the completed
+    # delete must still redirect safely instead of ending in a 500.
+    response = _delete_trip(authenticated_client, "http://[::1/wyjazdy")
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/wyjazdy"

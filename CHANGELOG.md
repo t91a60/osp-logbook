@@ -6,8 +6,32 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
 
 ## [Unreleased]
 
+### Zmiany
+
+- Minimalna długość hasła ustawianego w panelu administratora to 12 znaków
+  (wcześniej 8); istniejące hasła pozostają ważne.
+- Wyszukiwanie w widoku HTML i w `/api/search` używa wspólnego zapytania.
+  JSON zwraca nadal tylko pola `type`, `id`, `date`, `vehicle`,
+  `driver` i `description`; znaki `%` i `_` w zapytaniu są dopasowywane dosłownie.
+- Migracja `20261208_0013` dodaje pięć indeksów trigramowych (GIN) dla
+  wyszukiwania. Indeksy są budowane w jednej transakcji bez `CONCURRENTLY`, więc
+  na czas budowy blokują zapisy do tabel `trips`, `fuel` i `maintenance`
+  (dla bazy jednej jednostki OSP to sekundy). Cofnięcie: `alembic downgrade
+  20261207_0012` usuwa te indeksy; samo przywrócenie starszego obrazu aplikacji
+  ich nie usuwa, ale nie przeszkadzają one starszej wersji.
+
 ### Poprawki
 
+- Usunięcie wyjazdu nie kończy się już błędem 500, gdy nagłówek `Referer` jest
+  nieprawidłowym adresem URL; następuje bezpieczne przekierowanie na listę.
+- Unieważnienie tagu `dashboard` wykonywane jest po usunięciu wpisu z cache
+  ostatniego przebiegu pojazdu, więc awaria Redis przy tagach nie zostawia
+  nieaktualnego przebiegu.
+- Specyfikacja OpenAPI: dodano odpowiedź 401 (wygasła sesja) przy operacjach GET,
+  opis skąd wziąć token CSRF przed logowaniem, limit 2 MiB całego żądania importu
+  CSV (odpowiedź 413) i dokładniejszy opis przekierowania po logowaniu.
+- Zależności: przywrócono dolne granice `gunicorn>=27.0.1`, `redis>=8.2.0`
+  i `qrcode>=8.2` w `pyproject.toml` i `requirements.txt`.
 - Naprawiono import w `tests/conftest.py`, który przerywał zbieranie testów
   jednostkowych przed inicjalizacją `backend.db`.
 - Testy integracyjne są pomijane, gdy środowisko testowe (Docker/testcontainers)

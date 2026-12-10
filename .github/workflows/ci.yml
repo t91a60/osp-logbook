@@ -75,10 +75,10 @@ jobs:
           .venv/bin/pip install -r requirements-dev.lock
 
       - name: Lint with ruff
-        run: .venv/bin/ruff check backend tests app.py run.py
+        run: .venv/bin/ruff check backend tests app.py run.py wsgi.py
 
       - name: Check formatting with ruff
-        run: .venv/bin/ruff format --check backend tests app.py run.py
+        run: .venv/bin/ruff format --check backend tests app.py run.py wsgi.py
 
       - name: Type check with pyright
         run: .venv/bin/pyright

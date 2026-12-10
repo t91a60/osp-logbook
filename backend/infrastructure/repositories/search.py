@@ -13,6 +13,7 @@ from backend.db import get_cursor, get_db
 
 MIN_QUERY_LENGTH = 2
 MAX_QUERY_LENGTH = 100
+PUBLIC_FIELDS = ("type", "id", "date", "vehicle", "driver", "description")
 
 
 def _shape(row: dict[str, Any]) -> dict[str, Any]:
@@ -25,9 +26,18 @@ def _shape(row: dict[str, Any]) -> dict[str, Any]:
         "vehicle": vehicle,
         "vname": vehicle,
         "driver": row.get("driver") or "",
-        "description": row.get("description") or "",
-        "notes": row.get("notes") or "",
+        "description": row.get("description") or row.get("notes") or "",
     }
+
+
+def public_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Fields exposed by the JSON endpoint (an allowlist, so new columns stay private)."""
+    return {key: row[key] for key in PUBLIC_FIELDS}
+
+
+def _escape_like(value: str) -> str:
+    """Escape ILIKE wildcards so percent and underscore in user input match literally."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def search_all(query: str) -> list[dict[str, Any]]:
@@ -40,7 +50,7 @@ def search_all(query: str) -> list[dict[str, Any]]:
     if len(query) < MIN_QUERY_LENGTH or len(query) > MAX_QUERY_LENGTH:
         return []
 
-    pattern = f"%{query}%"
+    pattern = f"%{_escape_like(query)}%"
     conn = get_db()
     cur = get_cursor(conn)
     try:

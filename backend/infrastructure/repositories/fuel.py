@@ -55,8 +55,8 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             # so UIs refresh immediately.
             try:
                 invalidate_prefix("dashboard:")
-                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
         except Exception:
@@ -111,9 +111,9 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             # One invalidation for the whole batch instead of per row.
             try:
                 invalidate_prefix("dashboard:")
-                invalidate_tags(["dashboard"])
                 for vid in vehicle_ids:
                     invalidate_prefix(f"api:last_km:{vid}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
             return inserted
@@ -181,8 +181,8 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             conn.commit()
             try:
                 invalidate_prefix("dashboard:")
-                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
         except Exception:
@@ -226,8 +226,8 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             conn.commit()
             try:
                 invalidate_prefix("dashboard:")
-                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vid}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
         except Exception:

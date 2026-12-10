@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 
 from flask import Flask
@@ -123,6 +124,9 @@ def create_app(config_class: object = None) -> Flask:
     return app
 
 
+_app_lock = threading.Lock()
+
+
 def __getattr__(name: str) -> Flask:
     """Build the module-level app on first access, never at import time.
 
@@ -134,7 +138,10 @@ def __getattr__(name: str) -> Flask:
     if name != "app":
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     global app
-    app = create_app()
+    with _app_lock:
+        # Re-check under the lock: another thread may have built it meanwhile.
+        if "app" not in globals():
+            app = create_app()
     return app
 
 

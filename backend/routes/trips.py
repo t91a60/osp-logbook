@@ -30,7 +30,11 @@ def _safe_redirect_target() -> str:
     """Return the referrer only when it stays on this origin, else the trips page."""
     referrer = request.referrer
     if referrer:
-        target = urlsplit(referrer)
+        try:
+            target = urlsplit(referrer)
+        except ValueError:
+            # Malformed URL (e.g. an unbalanced "[" in the host): fall back safely.
+            return url_for("trips")
         if target.netloc:
             if target.scheme in {"http", "https"} and target.netloc.lower() == request.host.lower():
                 return referrer

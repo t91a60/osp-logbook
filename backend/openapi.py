@@ -70,9 +70,12 @@ def _csrf_header() -> dict[str, Any]:
         "in": "header",
         "required": False,
         "description": (
-            "Token CSRF sesji z `/api/session`. Nagłówek jest opcjonalny: "
-            "formularze mogą zamiast niego wysłać pole `_csrf_token`. Bez "
-            "któregokolwiek z nich mutujące żądanie kończy się 403."
+            "Token CSRF sesji z `/api/session` (wymaga zalogowania; przed "
+            "logowaniem token jest w ukrytym polu `_csrf_token` formularza "
+            "`GET /login`, razem z ciasteczkiem sesji). Nagłówek jest "
+            "opcjonalny: formularze mogą zamiast niego wysłać pole "
+            "`_csrf_token`. Bez któregokolwiek z nich mutujące żądanie kończy "
+            "się 403."
         ),
         "schema": {"type": "string"},
     }
@@ -288,6 +291,12 @@ def build_openapi() -> dict[str, Any]:
                     "responses": {
                         "200": {"description": "Status pojazdów"},
                         "302": {"description": "Przekierowanie na logowanie (brak sesji)"},
+                        "401": {
+                            "description": (
+                                "Sesja wygasła (nieaktywność) - odpowiedź JSON dla klienta "
+                                "JSON/AJAX; bez sesji w ogóle jest 302"
+                            )
+                        },
                         "429": {"description": "Przekroczono rate limit"},
                     },
                 }
@@ -307,6 +316,12 @@ def build_openapi() -> dict[str, Any]:
                     "responses": {
                         "200": {"description": "Ostatni kilometr"},
                         "302": {"description": "Przekierowanie na logowanie (brak sesji)"},
+                        "401": {
+                            "description": (
+                                "Sesja wygasła (nieaktywność) - odpowiedź JSON dla klienta "
+                                "JSON/AJAX; bez sesji w ogóle jest 302"
+                            )
+                        },
                         "429": {"description": "Przekroczono rate limit"},
                     },
                 }
@@ -326,6 +341,12 @@ def build_openapi() -> dict[str, Any]:
                     "responses": {
                         "200": {"description": "Lista sprzętu"},
                         "302": {"description": "Przekierowanie na logowanie (brak sesji)"},
+                        "401": {
+                            "description": (
+                                "Sesja wygasła (nieaktywność) - odpowiedź JSON dla klienta "
+                                "JSON/AJAX; bez sesji w ogóle jest 302"
+                            )
+                        },
                         "429": {"description": "Przekroczono rate limit"},
                     },
                 }
@@ -337,6 +358,12 @@ def build_openapi() -> dict[str, Any]:
                     "responses": {
                         "200": {"description": "Lista kierowców"},
                         "302": {"description": "Przekierowanie na logowanie (brak sesji)"},
+                        "401": {
+                            "description": (
+                                "Sesja wygasła (nieaktywność) - odpowiedź JSON dla klienta "
+                                "JSON/AJAX; bez sesji w ogóle jest 302"
+                            )
+                        },
                         "429": {"description": "Przekroczono rate limit"},
                     },
                 }
@@ -356,6 +383,12 @@ def build_openapi() -> dict[str, Any]:
                     "responses": {
                         "200": {"description": "Wyniki"},
                         "302": {"description": "Przekierowanie na logowanie (brak sesji)"},
+                        "401": {
+                            "description": (
+                                "Sesja wygasła (nieaktywność) - odpowiedź JSON dla klienta "
+                                "JSON/AJAX; bez sesji w ogóle jest 302"
+                            )
+                        },
                         "429": {"description": "Przekroczono rate limit"},
                     },
                 }
@@ -381,6 +414,12 @@ def build_openapi() -> dict[str, Any]:
                     "responses": {
                         "200": {"description": "Historia"},
                         "302": {"description": "Przekierowanie na logowanie (brak sesji)"},
+                        "401": {
+                            "description": (
+                                "Sesja wygasła (nieaktywność) - odpowiedź JSON dla klienta "
+                                "JSON/AJAX; bez sesji w ogóle jest 302"
+                            )
+                        },
                         "400": {"description": "Nieprawidłowa tabela"},
                         "429": {"description": "Przekroczono rate limit"},
                     },
@@ -401,7 +440,12 @@ def build_openapi() -> dict[str, Any]:
                                         "file": {
                                             "type": "string",
                                             "format": "binary",
-                                            "description": "Plik .csv w UTF-8 (limit 5 MB).",
+                                            "description": (
+                                                "Plik .csv w UTF-8 (limit 5 MB na plik). "
+                                                "W produkcji całe żądanie jest dodatkowo "
+                                                "ograniczone do 2 MiB (`MAX_CONTENT_LENGTH`, "
+                                                "nginx `client_max_body_size 2M`)."
+                                            ),
                                         }
                                     },
                                     "required": ["file"],
@@ -413,6 +457,12 @@ def build_openapi() -> dict[str, Any]:
                         "200": {"description": "Zaimportowano"},
                         "400": {"description": "Błąd pliku"},
                         "401": {"description": "Brak sesji"},
+                        "413": {
+                            "description": (
+                                "Żądanie za duże (produkcja: ponad 2 MiB; odpowiedź HTML "
+                                "z serwera, nie JSON)"
+                            )
+                        },
                         "403": {"description": "Błędny token CSRF"},
                         "429": {"description": "Przekroczono rate limit"},
                     },
@@ -447,11 +497,12 @@ def build_openapi() -> dict[str, Any]:
                     "responses": {
                         "302": {
                             "description": (
-                                "Zalogowano - przekierowanie na pulpit. Ten sam kod "
-                                "zwraca odrzucenie złego tokenu CSRF w formularzu "
-                                "przeglądarkowym, ale kieruje wtedy na `/login` "
-                                "(lub na pulpit, gdy sesja jest już zalogowana); "
-                                "adres w `Location` rozróżnia oba przypadki."
+                                "Przekierowanie. Udane logowanie kieruje na pulpit, a "
+                                "odrzucony token CSRF w formularzu przeglądarkowym na "
+                                "`/login` (na pulpit, gdy sesja jest już zalogowana, "
+                                "więc wtedy `Location` nie odróżnia obu przypadków). "
+                                "Czy logowanie się udało, sprawdź przez "
+                                "`GET /api/session` (200 = zalogowano)."
                             )
                         },
                         "200": {

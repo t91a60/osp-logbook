@@ -56,8 +56,8 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
             # so UIs refresh immediately.
             try:
                 invalidate_prefix("dashboard:")
-                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
         except Exception:
@@ -144,8 +144,8 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
             conn.commit()
             try:
                 invalidate_prefix("dashboard:")
-                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
         except Exception:
@@ -189,8 +189,8 @@ class MaintenanceRepository(BaseRepository, MaintenanceRepositoryProtocol):
             conn.commit()
             try:
                 invalidate_prefix("dashboard:")
-                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vid}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
         except Exception:

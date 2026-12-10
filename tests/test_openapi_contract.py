@@ -208,3 +208,32 @@ class TestLoginResponseContract:
         assert {"302", "403"} <= set(responses)
         assert "/login" in responses["302"]["description"]
         assert "csrf_invalid" in responses["403"]["description"]
+
+
+class TestSessionAndLimitsContract:
+    def test_expiring_get_operations_document_401_next_to_302(self):
+        """Idle-expired sessions answer JSON clients with 401 (app_setup.expired_session)."""
+        missing = [
+            path
+            for path, method, operation in _operations(build_openapi())
+            if method == "get"
+            and "302" in operation["responses"]
+            and "401" not in operation["responses"]
+        ]
+        assert not missing, f"GET operations with 302 but no 401: {missing}"
+
+    def test_login_302_does_not_claim_location_tells_outcomes_apart(self):
+        description = build_openapi()["paths"]["/login"]["post"]["responses"]["302"]["description"]
+        assert "/api/session" in description
+        assert "rozróżnia oba przypadki" not in description
+
+    def test_csrf_header_explains_how_to_get_a_token_before_login(self):
+        header = build_openapi()["paths"]["/login"]["post"]["parameters"][0]
+        assert "GET /login" in header["description"]
+        assert "_csrf_token" in header["description"]
+
+    def test_csv_import_documents_the_production_request_cap(self):
+        operation = build_openapi()["paths"]["/api/import/csv"]["post"]
+        assert "413" in operation["responses"]
+        file_schema = operation["requestBody"]["content"]["multipart/form-data"]["schema"]
+        assert "2 MiB" in file_schema["properties"]["file"]["description"]

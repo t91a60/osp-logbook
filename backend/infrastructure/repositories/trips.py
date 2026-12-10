@@ -140,8 +140,8 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             # so UIs refresh immediately.
             try:
                 invalidate_prefix("dashboard:")
-                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 # Don't fail the DB write if cache invalidation has issues
                 pass
@@ -343,8 +343,8 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             if row:
                 try:
                     invalidate_prefix("dashboard:")
-                    invalidate_tags(["dashboard"])
                     invalidate_prefix(f"api:last_km:{row['vehicle_id']}")
+                    invalidate_tags(["dashboard"])
                 except Exception:
                     pass
             return row
@@ -394,8 +394,8 @@ class TripRepository(BaseRepository, TripRepositoryProtocol):
             conn.commit()
             try:
                 invalidate_prefix("dashboard:")
-                invalidate_tags(["dashboard"])
                 invalidate_prefix(f"api:last_km:{row['vehicle_id']}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
         except Exception:

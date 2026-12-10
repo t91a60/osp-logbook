@@ -109,3 +109,40 @@ def test_write_invalidates_cached_dashboard_vehicle_cards(writer, in_memory_cach
     fresh_cur.fetchall.return_value = [{"id": 1, "last_km": 2000}]
     assert repo.get_vehicle_cards(cur=fresh_cur) == [{"id": 1, "last_km": 2000}]
     fresh_cur.execute.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "writer",
+    [_add_trip, _add_fuel, _add_maintenance],
+    ids=["trip", "fuel", "maintenance"],
+)
+def test_tag_invalidation_failure_does_not_skip_last_km_eviction(writer, in_memory_cache):
+    """The tag clear runs last, so its failure cannot leave a stale last-km entry."""
+    evicted: list[str] = []
+
+    def record(prefix):
+        evicted.append(prefix)
+
+    with (
+        patch("backend.infrastructure.repositories.trips.invalidate_prefix", side_effect=record),
+        patch("backend.infrastructure.repositories.fuel.invalidate_prefix", side_effect=record),
+        patch(
+            "backend.infrastructure.repositories.maintenance.invalidate_prefix",
+            side_effect=record,
+        ),
+        patch(
+            "backend.infrastructure.repositories.trips.invalidate_tags",
+            side_effect=RuntimeError("redis down"),
+        ),
+        patch(
+            "backend.infrastructure.repositories.fuel.invalidate_tags",
+            side_effect=RuntimeError("redis down"),
+        ),
+        patch(
+            "backend.infrastructure.repositories.maintenance.invalidate_tags",
+            side_effect=RuntimeError("redis down"),
+        ),
+    ):
+        writer()
+
+    assert "api:last_km:1" in evicted

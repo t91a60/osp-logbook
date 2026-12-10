@@ -30,7 +30,7 @@ from backend.helpers import (
     normalize_iso_date,
     parse_trip_equipment_form,
 )
-from backend.infrastructure.repositories.search import search_all
+from backend.infrastructure.repositories.search import public_row, search_all
 from backend.services.cache_service import get_or_set
 
 # Limity importu CSV: chronią pamięć procesu i czas przetwarzania żądania.
@@ -411,7 +411,7 @@ def register_routes(app: Flask) -> None:
     def api_search() -> ResponseReturnValue:
         """Full-text search across trips, fuel, maintenance by notes/driver/purpose."""
         query = request.args.get("q", "").strip()
-        return jsonify(search_all(query))
+        return jsonify([public_row(row) for row in search_all(query)])
 
     # ── Audit History API ──────────────────────────────────────────────────
 
