@@ -27,4 +27,4 @@ RUN addgroup --system --gid 1000 appuser \
 USER appuser
 
 EXPOSE 5000
-CMD ["gunicorn", "--config", "gunicorn.conf.py", "app:app"]
+CMD ["gunicorn", "--config", "gunicorn.conf.py", "wsgi:app"]

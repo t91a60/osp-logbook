@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 _STARTUP_ENV_VARS = ("SECRET_KEY", "DATABASE_URL", "APP_ENV", "FLASK_ENV")
 
@@ -70,3 +72,53 @@ def test_create_app_requires_database_url() -> None:
 
     assert result.returncode == 0, result.stderr
     assert "DATABASE_URL" in result.stdout
+
+
+@pytest.mark.parametrize("target", ["wsgi:app", "app:app"])
+def test_gunicorn_entrypoints_expose_a_flask_app(target: str) -> None:
+    """``wsgi:app`` is the documented entrypoint; legacy ``app:app`` must keep working."""
+    module_name = target.split(":")[0]
+    result = _run_in_clean_process(
+        "from unittest.mock import patch\n"
+        "from flask import Flask\n"
+        "with patch('backend.db.apply_pending_migrations'), patch('backend.db.init_db'):\n"
+        f"    import {module_name} as entrypoint\n"
+        "    print(isinstance(entrypoint.app, Flask))\n",
+        SECRET_KEY="test-secret-key-0123456789abcdef0123456789abcdef",
+        DATABASE_URL="postgresql://localhost/osp_test",
+        APP_ENV="testing",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().splitlines()[-1] == "True"
+
+
+def test_deployment_entrypoints_use_wsgi_app() -> None:
+    for relative in ("Dockerfile", "etc/systemd/system/osp-logbook.service"):
+        text = (REPO_ROOT / relative).read_text(encoding="utf-8")
+        assert "wsgi:app" in text, relative
+        assert " app:app" not in text, relative
+
+
+def test_direct_execution_uses_the_canonical_app_module_limiter() -> None:
+    """`python app.py` runs as __main__; routes import the limiter from `app`.
+
+    Both must be the same initialized limiter, otherwise the login rate limit
+    is skipped when the app is launched directly.
+    """
+    result = _run_in_clean_process(
+        "import runpy\n"
+        "from unittest.mock import patch\n"
+        "from flask import Flask\n"
+        "with patch('backend.db.apply_pending_migrations'), patch('backend.db.init_db'), "
+        "patch.object(Flask, 'run', lambda *a, **k: None):\n"
+        "    executed = runpy.run_path('app.py', run_name='__main__')\n"
+        "import app\n"
+        "print(executed['app'] is app.app, app.get_limiter().initialized)\n",
+        SECRET_KEY="test-secret-key-0123456789abcdef0123456789abcdef",
+        DATABASE_URL="postgresql://localhost/osp_test",
+        APP_ENV="testing",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip().splitlines()[-1] == "True True"

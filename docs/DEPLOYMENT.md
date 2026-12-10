@@ -28,8 +28,12 @@ zapewnia izolacji wielu OSP w jednej instancji.
    nadpisuje `X-Forwarded-For` i `X-Forwarded-Proto` wiarygodnymi wartościami.
 4. Zbuduj obraz: `docker build -t osp-logbook:pilot .`. Uruchom go z ustawieniami
    z punktu 2 we właściwej prywatnej sieci. Alternatywa:
-   `gunicorn --config gunicorn.conf.py app:app`. [`etc/systemd/`](../etc/systemd/system/osp-logbook.service)
-   zawiera szablon z gniazdem Unix do dopasowania do hosta. [`render.yaml`](../render.yaml)
+   `gunicorn --config gunicorn.conf.py wsgi:app` (starsze `app:app` nadal działa). [`etc/systemd/`](../etc/systemd/system/osp-logbook.service)
+   zawiera szablon z gniazdem Unix do dopasowania do hosta. W jednostce systemd
+   dyrektywa `MemoryDenyWriteExecute=yes` jest zakomentowana: blokuje pamięć
+   jednocześnie zapisywalną i wykonywalną, której mogą potrzebować closure
+   libffi (Python `ctypes`/`cffi`). Włącz ją dopiero po sprawdzeniu, że usługa
+   startuje i obsługuje żądania na docelowym hoście. [`render.yaml`](../render.yaml)
    nie jest zweryfikowaną instrukcją hostingu produkcyjnego.
 5. Aplikacja wykonuje `alembic upgrade head` podczas startu. Przed aktualizacją
    zrób kopię, zweryfikuj odtwarzanie i przećwicz aktualizację na odtworzonej

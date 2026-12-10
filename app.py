@@ -149,7 +149,12 @@ if __name__ == "__main__":
     if production_mode():
         raise SystemExit("Use Gunicorn to run OSP Logbook in production.")
 
-    app = create_app()
+    # Use the canonical "app" module, not this "__main__" copy: route modules do
+    # "from app import get_limiter", so the factory must initialize that
+    # module's limiter or the login rate limit is silently skipped.
+    import app as canonical_app
+
+    app = canonical_app.app
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("OSP_DEV_HOST", "127.0.0.1")
     use_https = app.config.get("USE_HTTPS", False)

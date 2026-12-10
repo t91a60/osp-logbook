@@ -138,7 +138,7 @@ http://localhost:5000
 
 Domyślnie `run.py` nasłuchuje na `127.0.0.1` i porcie `5000` (zmienne `OSP_DEV_HOST`
 i `PORT`). W trybie produkcyjnym `run.py` odmawia startu; użyj wtedy Gunicorna
-(`gunicorn --config gunicorn.conf.py app:app`).
+(`gunicorn --config gunicorn.conf.py wsgi:app`; starsze `app:app` nadal działa).
 
 ## Konfiguracja
 

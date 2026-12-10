@@ -16,9 +16,16 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
 - Migracja `20261208_0013` dodaje pięć indeksów trigramowych (GIN) dla
   wyszukiwania. Indeksy są budowane w jednej transakcji bez `CONCURRENTLY`, więc
   na czas budowy blokują zapisy do tabel `trips`, `fuel` i `maintenance`
-  (dla bazy jednej jednostki OSP to sekundy). Cofnięcie: `alembic downgrade
-  20261207_0012` usuwa te indeksy; samo przywrócenie starszego obrazu aplikacji
-  ich nie usuwa, ale nie przeszkadzają one starszej wersji.
+  (dla bazy jednej jednostki OSP to sekundy). Cofnięcie usuwa te indeksy; samo
+  przywrócenie starszego obrazu aplikacji ich nie usuwa, ale nie przeszkadzają
+  one starszej wersji. Polecenie `alembic downgrade` uruchomione z katalogu
+  głównego repozytorium nie działa (nie znajduje `backend/alembic.ini`, a plik
+  ini zawiera tylko zastępczy URL bazy), dlatego użyj z katalogu głównego, przy
+  ustawionym `DATABASE_URL` wdrożonej bazy:
+
+  ```bash
+  python -c "import os; from alembic import command; from alembic.config import Config; cfg = Config('backend/alembic.ini'); cfg.set_main_option('sqlalchemy.url', os.environ['DATABASE_URL'].replace('%', '%%')); command.downgrade(cfg, '20261207_0012')"
+  ```
 
 ### Poprawki
 
@@ -51,6 +58,15 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   `ProtectHome=yes`, puste `CapabilityBoundingSet=`/`AmbientCapabilities=`,
   `MemoryDenyWriteExecute=yes`) z zapisem wyłącznie do
   `/run/osp-logbook` i `/var/log/osp-logbook`.
+- Punktem wejścia Gunicorna jest teraz `wsgi:app` (`Dockerfile`, jednostka
+  systemd, `docs/DEPLOYMENT.md`, `README.md`). Starsze `app:app` nadal działa
+  dzięki leniwemu `__getattr__` w `app.py`.
+- `MemoryDenyWriteExecute=yes` w jednostce systemd jest zakomentowane. Dyrektywa
+  blokuje pamięć jednocześnie zapisywalną i wykonywalną, której potrzebują
+  closure libffi (Python `ctypes`/`cffi`). Obecne zależności nie zawierają
+  `cffi`, `cryptography`, `argon2-cffi` ani `bcrypt`, ale nie sprawdzono tego na
+  działającym hoście z systemd, więc dyrektywę można włączyć dopiero po
+  potwierdzeniu, że usługa startuje i obsługuje żądania.
 - Udokumentowano w `etc/nginx/sites-available/osp-logbook.conf`, że przykład
   wymaga terminacji TLS (certbot lub Cloudflare Tunnel) i gdzie ustawić
   `OSP_TRUST_PROXY=1`.
