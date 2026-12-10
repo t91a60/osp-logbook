@@ -6,6 +6,26 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
 
 ## [Unreleased]
 
+### Interfejs
+
+- Naprawione szablony edycji tankowania, edycji wpisu serwisowego i importu CSV:
+  zepsute znaczniki Jinja powodowały błąd 500 przy każdym otwarciu tych stron.
+  Lista tankowań i lista serwisu mają teraz przycisk „Edytuj” (dla autora wpisu
+  i administratora).
+- Błędy HTTP (404, 403, 405, 400 i inne) w przeglądarce pokazują polską stronę
+  błędu zamiast domyślnej angielskiej strony Werkzeuga; API bez zmian.
+- Panel użytkowników: pole „Administrator” przy dodawaniu konta, oznaczenie roli
+  i stanu 2FA, przycisk „Resetuj 2FA” (akcja istniała tylko w backendzie), brak
+  przycisku usuwania własnego konta.
+- Pojazdy: poprawiony układ listy (niedomknięte znaczniki), typ pojazdu przy
+  edycji jest polem tekstowym z podpowiedziami, więc zapis nie kasuje typu spoza
+  listy.
+- Start: przyciski pojazdu nie wychodzą poza ekran telefonu; wskaźnik
+  synchronizacji jest ukryty, gdy nic nie czeka w kolejce, i nie zasłania paska
+  kart.
+- Polskie znaki w etykietach i komunikatach, etykiety `for`/`id` w formularzach,
+  linki powrotu, puste stany z ikonami, poprawne grupowanie listy sprzętu.
+
 ### Zmiany
 
 - Minimalna długość hasła ustawianego w panelu administratora to 12 znaków
