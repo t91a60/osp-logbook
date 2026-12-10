@@ -1,5 +1,6 @@
-{% extends "base.html" %} {% block title %}Edytuj serwis - OSP Logbook{%
-endblock %} {% block content %}
+{% extends "base.html" %}
+{% block title %}Edytuj wpis serwisowy – OSP Logbook{% endblock %}
+{% block content %}
 <div class="page">
   <a href="{{ url_for('maintenance') }}" class="back-link">
     <svg
@@ -19,159 +20,60 @@ endblock %} {% block content %}
   </a>
 
   <div class="form-section">
-    <form method="POST">
+    <div class="form-section-title">Wpis serwisowy</div>
+    <form method="POST" action="{{ url_for('maintenance_edit', eid=entry.id) }}">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
       <div class="form-grid">
         <div class="form-field full">
-          <label class="form-label">Pojazd</label>
-          <select name="vehicle_id" class="form-select" required>
+          <label class="form-label" for="me-vehicle">Pojazd *</label>
+          <select id="me-vehicle" name="vehicle_id" class="form-select" required>
             {% for v in vehicles %}
-            <option
-              value="{{ v.id }}"
-              {%
-              if
-              v.id=""
-              ="entry.vehicle_id"
-              %}selected{%
-              endif
-              %}
-            >
-              {{ v.name }}
-            </option>
+            <option value="{{ v.id }}" {% if v.id|string == entry.vehicle_id|string %}selected{% endif %}>{{ v.name }}</option>
             {% endfor %}
           </select>
         </div>
-        <div class="form-field">
-          <label class="form-label">Data</label>
-          <input
-            type="date"
-            name="date"
-            class="form-input"
-            value="{{ entry.date }}"
-            required
-          />
+        <div class="form-field full">
+          <label class="form-label" for="me-description">Opis czynności *</label>
+          <input id="me-description" type="text" name="description" class="form-input" value="{{ entry.description or '' }}" required />
         </div>
         <div class="form-field">
-          <label class="form-label">Opis</label>
-          <input
-            type="text"
-            name="description"
-            class="form-input"
-            value="{{ entry.description or '' }}"
-            required
-          />
+          <label class="form-label" for="me-date">Data *</label>
+          <input id="me-date" type="date" name="date" class="form-input" value="{{ entry.date }}" required />
         </div>
         <div class="form-field">
-          <label class="form-label">Licznik (km)</label>
-          <input
-            type="number"
-            name="odometer"
-            class="form-input"
-            value="{{ entry.odometer or '' }}"
-            min="0"
-          />
+          <label class="form-label" for="me-due">Termin</label>
+          <input id="me-due" type="date" name="due_date" class="form-input" value="{{ entry.due_date or '' }}" />
         </div>
         <div class="form-field">
-          <label class="form-label">Koszt</label>
-          <input
-            type="number"
-            name="cost"
-            class="form-input"
-            value="{{ entry.cost or '' }}"
-            step="0.01"
-            min="0"
-          />
-        </div>
-        <div class="form-field">
-          <label class="form-label">Status</label>
-          <select name="status" class="form-select">
-            <option
-              value="pending"
-              {%
-              if
-              entry.status=""
-              ="pending"
-              %}selected{%
-              endif
-              %}
-            >
-              Oczekuje
-            </option>
-            <option
-              value="completed"
-              {%
-              if
-              entry.status=""
-              ="completed"
-              %}selected{%
-              endif
-              %}
-            >
-              Wykonane
-            </option>
+          <label class="form-label" for="me-status">Status</label>
+          <select id="me-status" name="status" class="form-select">
+            <option value="pending" {% if entry.status == 'pending' %}selected{% endif %}>Oczekuje</option>
+            <option value="completed" {% if entry.status == 'completed' %}selected{% endif %}>Wykonane</option>
           </select>
         </div>
         <div class="form-field">
-          <label class="form-label">Priorytet</label>
-          <select name="priority" class="form-select">
-            <option
-              value="low"
-              {%
-              if
-              entry.priority=""
-              ="low"
-              %}selected{%
-              endif
-              %}
-            >
-              Niski
-            </option>
-            <option
-              value="medium"
-              {%
-              if
-              entry.priority=""
-              ="medium"
-              %}selected{%
-              endif
-              %}
-            >
-              Średni
-            </option>
-            <option
-              value="high"
-              {%
-              if
-              entry.priority=""
-              ="high"
-              %}selected{%
-              endif
-              %}
-            >
-              Wysoki
-            </option>
+          <label class="form-label" for="me-priority">Priorytet</label>
+          <select id="me-priority" name="priority" class="form-select">
+            <option value="low" {% if entry.priority == 'low' %}selected{% endif %}>Niski</option>
+            <option value="medium" {% if entry.priority == 'medium' %}selected{% endif %}>Średni</option>
+            <option value="high" {% if entry.priority == 'high' %}selected{% endif %}>Wysoki</option>
           </select>
         </div>
         <div class="form-field">
-          <label class="form-label">Termin</label>
-          <input
-            type="date"
-            name="due_date"
-            class="form-input"
-            value="{{ entry.due_date or '' }}"
-          />
+          <label class="form-label" for="me-odometer">Stan km</label>
+          <input id="me-odometer" type="number" name="odometer" class="form-input" value="{{ entry.odometer if entry.odometer is not none else '' }}" min="0" inputmode="numeric" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="me-cost">Koszt (zł)</label>
+          <input id="me-cost" type="number" name="cost" class="form-input" value="{{ entry.cost if entry.cost is not none else '' }}" step="0.01" min="0" inputmode="decimal" />
         </div>
         <div class="form-field full">
-          <label class="form-label">Notatki</label>
-          <input
-            type="text"
-            name="notes"
-            class="form-input"
-            value="{{ entry.notes or '' }}"
-          />
+          <label class="form-label" for="me-notes">Uwagi</label>
+          <input id="me-notes" type="text" name="notes" class="form-input" value="{{ entry.notes or '' }}" />
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
+      <a href="{{ url_for('maintenance') }}" class="btn btn-secondary">Anuluj</a>
     </form>
   </div>
 </div>

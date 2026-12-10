@@ -1,66 +1,135 @@
-{% extends "base.html" %} {% block title %}Import – OSP Logbook{% endblock %} {%
-block content %}
+{% extends "base.html" %}
+{% block title %}Import – OSP Logbook{% endblock %}
+{% block content %}
 <div class="page">
+  <a href="{{ url_for('more.more') }}" class="back-link">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+    Więcej
+  </a>
+
   <div class="form-section">
     <div class="form-section-title">Importuj tankowania z pliku CSV</div>
-    <p class="text-muted stack">
-      Format: <code>date,vehicle_id,liters,cost,driver,notes</code><br />
-      Przykład: <code>2026-01-15,1,45.5,280.00,Jan Kowalski,Diesel</code>
+    <p class="text-muted mb-12">
+      Pierwszy wiersz pliku to nagłówek z nazwami kolumn:
+      <code>date,vehicle_id,liters,cost,driver,notes</code>.
+      Kolumny <code>vehicle_id</code> i <code>liters</code> są wymagane.
+      Plik w kodowaniu UTF-8, maks. 5 MB i 5000 wierszy.
+    </p>
+    <p class="text-muted mb-12">
+      Przykład wiersza: <code>2026-01-15,1,45.5,280.00,Jan Kowalski,Diesel</code>
     </p>
 
-    <form id="importForm" enctype="multipart/form-data" class="stack">
+    <form id="importForm" enctype="multipart/form-data" class="stack" novalidate>
       <div class="form-field">
-        <label class="form-label" for="csvFile">Plik CSV</label>
-        <input
-          type="file"
-          id="csvFile"
-          accept=".csv"
-          class="form-input"
-          required
-          aria-label="Wybierz plik CSV do importu"
-        />
+        <label class="form-label" for="csvFile">Plik CSV *</label>
+        <input type="file" id="csvFile" name="file" accept=".csv,text/csv" class="form-input" required aria-describedby="importResult" />
       </div>
-      <button type="submit" class="btn btn-primary" id="importBtn">
-        Importuj
-      </button>
+      <button type="submit" class="btn btn-primary" id="importBtn">Importuj</button>
     </form>
 
-    <div id="importResult" class="hidden mt-16"></div>
+    <div id="importResult" class="hidden mt-16" aria-live="polite"></div>
   </div>
+
+  {% if vehicles %}
+  <h2 class="section-title">Identyfikatory pojazdów</h2>
+  <div class="list-section" role="list" aria-label="Identyfikatory pojazdów do pliku CSV">
+    {% for v in vehicles %}
+    <div class="list-row" role="listitem">
+      <div class="list-row-body">
+        <div class="list-row-title">{{ v.name }}</div>
+        {% if v.plate %}<div class="list-row-subtitle">{{ v.plate }}</div>{% endif %}
+      </div>
+      <div class="list-row-text-right">vehicle_id = {{ v.id }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
 </div>
-{% endblock %} {% block extra_js %}
+{% endblock %}
+{% block extra_js %}
 <script nonce="{{ csp_nonce() }}">
   document.addEventListener("DOMContentLoaded", function () {
-    document
-      .getElementById("importForm")
-      .addEventListener("submit", function (e) {
-        e.preventDefault();
-        var fileInput = document.getElementById("csvFile");
-        var file = fileInput.files[0];
-        if (!file) return;
+    var form = document.getElementById("importForm");
+    var fileInput = document.getElementById("csvFile");
+    var btn = document.getElementById("importBtn");
+    var result = document.getElementById("importResult");
 
-        var btn = document.getElementById("importBtn");
-        btn.disabled = true;
-        btn.textContent = "Importowanie...";
+    function showResult(ok, message) {
+      result.classList.remove("hidden");
+      result.textContent = "";
+      var alertDiv = document.createElement("div");
+      alertDiv.className = ok ? "alert alert-success" : "alert alert-warning";
+      alertDiv.setAttribute("role", ok ? "status" : "alert");
+      alertDiv.textContent = message;
+      result.appendChild(alertDiv);
+    }
 
-        var formData = new FormData();
-        formData.append("file", file);
+    function reset() {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+      btn.textContent = "Importuj";
+    }
 
-        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
-        var csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var file = fileInput.files[0];
+      if (!file) {
+        showResult(false, "Wybierz plik CSV do importu.");
+        fileInput.focus();
+        return;
+      }
+      if (!/\.csv$/i.test(file.name)) {
+        showResult(false, "Plik musi mieć rozszerzenie .csv.");
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showResult(false, "Plik CSV jest zbyt duży (limit 5 MB).");
+        return;
+      }
 
-        fetch('{{ url_for("api_import_csv") }}', {
-          method: "POST",
-          headers: { "X-CSRFToken": csrfToken },
-          body: formData,
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
+      btn.textContent = "Importowanie…";
+
+      var formData = new FormData();
+      formData.append("file", file);
+      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      var csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+      fetch("{{ url_for('api_import_csv') }}", {
+        method: "POST",
+        headers: { "X-CSRFToken": csrfToken },
+        body: formData,
+        credentials: "same-origin",
+      })
+        .then(function (r) {
+          return r.json().catch(function () {
+            return { success: false, message: "Serwer zwrócił nieoczekiwaną odpowiedź (HTTP " + r.status + ")." };
+          });
         })
-          .then(function (r) {
-            return r.json();
-          })
-          .then(function (data) {
-            var result = document.getElementById("importResult");
-            result.classList.remove("hidden");
-            var alertDiv = document.createElement("div");
-            alertDiv.className = data.success ? "alert alert-success" : "alert alert-warning";
-            alertDiv.setAttribute("role", data.success ? "status" : "alert");
-            alertDiv.textContent = (data.success ? "OK: " : "BLAD: ") + (data.message || "Blad importu");
+        .then(function (data) {
+          var ok = !!(data && data.success);
+          var message = (data && data.message) || (ok ? "Import zakończony." : "Błąd importu.");
+          showResult(ok && !data.errors, message);
+          if (ok) form.reset();
+        })
+        .catch(function () {
+          showResult(false, "Błąd połączenia. Sprawdź internet i spróbuj ponownie.");
+        })
+        .then(reset);
+    });
+  });
+</script>
+{% endblock %}

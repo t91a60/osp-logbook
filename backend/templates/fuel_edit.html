@@ -1,5 +1,6 @@
-{% extends "base.html" %} {% block title %}Edytuj tankowanie - OSP Logbook{%
-endblock %} {% block content %}
+{% extends "base.html" %}
+{% block title %}Edytuj tankowanie – OSP Logbook{% endblock %}
+{% block content %}
 <div class="page">
   <a href="{{ url_for('fuel') }}" class="back-link">
     <svg
@@ -19,90 +20,45 @@ endblock %} {% block content %}
   </a>
 
   <div class="form-section">
-    <form method="POST">
+    <div class="form-section-title">Tankowanie z dnia {{ entry.date }}</div>
+    <form method="POST" action="{{ url_for('fuel_edit', eid=entry.id) }}">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
       <div class="form-grid">
         <div class="form-field full">
-          <label class="form-label">Pojazd</label>
-          <select name="vehicle_id" class="form-select" required>
+          <label class="form-label" for="fe-vehicle">Pojazd *</label>
+          <select id="fe-vehicle" name="vehicle_id" class="form-select" required>
             {% for v in vehicles %}
-            <option
-              value="{{ v.id }}"
-              {%
-              if
-              v.id=""
-              ="entry.vehicle_id"
-              %}selected{%
-              endif
-              %}
-            >
-              {{ v.name }}
-            </option>
+            <option value="{{ v.id }}" {% if v.id|string == entry.vehicle_id|string %}selected{% endif %}>{{ v.name }}</option>
             {% endfor %}
           </select>
         </div>
         <div class="form-field">
-          <label class="form-label">Data</label>
-          <input
-            type="date"
-            name="date"
-            class="form-input"
-            value="{{ entry.date }}"
-            required
-          />
+          <label class="form-label" for="fe-date">Data *</label>
+          <input id="fe-date" type="date" name="date" class="form-input" value="{{ entry.date }}" required />
         </div>
         <div class="form-field">
-          <label class="form-label">Kierowca</label>
-          <input
-            type="text"
-            name="driver"
-            class="form-input"
-            value="{{ entry.driver or '' }}"
-          />
+          <label class="form-label" for="fe-driver">Tankował</label>
+          <input id="fe-driver" type="text" name="driver" class="form-input" value="{{ entry.driver or '' }}" autocomplete="off" />
         </div>
         <div class="form-field">
-          <label class="form-label">Licznik (km)</label>
-          <input
-            type="number"
-            name="odometer"
-            class="form-input"
-            value="{{ entry.odometer or '' }}"
-            min="0"
-          />
+          <label class="form-label" for="fe-odometer">Stan km</label>
+          <input id="fe-odometer" type="number" name="odometer" class="form-input" value="{{ entry.odometer if entry.odometer is not none else '' }}" min="0" inputmode="numeric" />
         </div>
         <div class="form-field">
-          <label class="form-label">Litry</label>
-          <input
-            type="number"
-            name="liters"
-            class="form-input"
-            value="{{ entry.liters or '' }}"
-            step="0.01"
-            min="0"
-          />
+          <label class="form-label" for="fe-liters">Litry *</label>
+          <input id="fe-liters" type="number" name="liters" class="form-input" value="{{ entry.liters if entry.liters is not none else '' }}" step="0.01" min="0.01" inputmode="decimal" required />
         </div>
         <div class="form-field">
-          <label class="form-label">Koszt</label>
-          <input
-            type="number"
-            name="cost"
-            class="form-input"
-            value="{{ entry.cost or '' }}"
-            step="0.01"
-            min="0"
-          />
+          <label class="form-label" for="fe-cost">Koszt (zł)</label>
+          <input id="fe-cost" type="number" name="cost" class="form-input" value="{{ entry.cost if entry.cost is not none else '' }}" step="0.01" min="0" inputmode="decimal" />
         </div>
         <div class="form-field full">
-          <label class="form-label">Notatki</label>
-          <input
-            type="text"
-            name="notes"
-            class="form-input"
-            value="{{ entry.notes or '' }}"
-          />
+          <label class="form-label" for="fe-notes">Uwagi</label>
+          <input id="fe-notes" type="text" name="notes" class="form-input" value="{{ entry.notes or '' }}" />
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
+      <a href="{{ url_for('fuel') }}" class="btn btn-secondary">Anuluj</a>
     </form>
   </div>
 </div>
