@@ -11,7 +11,7 @@ block content %}
       type="search"
       name="q"
       value="{{ query }}"
-      placeholder="Szukaj w wyjazdach, tankowaniach, serwisie..."
+      placeholder="Szukaj w wyjazdach, tankowaniach, serwisie…"
       aria-label="Wyszukiwanie"
       class="search-input"
       autofocus
@@ -22,7 +22,7 @@ block content %}
 
   {% if query %}
   <div class="section-title mt-16">
-    Wyniki: "{{ query }}" ({{ results|length }})
+    Wyniki dla „{{ query }}” ({{ results|length }})
   </div>
 
   {% if results %}
@@ -48,8 +48,16 @@ block content %}
   </div>
   {% else %}
   <div class="empty-state mt-32">
-    <p class="empty-state-text">Brak wyników dla "{{ query }}".</p>
+    <div class="empty-state-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" /></svg></div>
+    <p>Brak wyników dla „{{ query }}”.</p>
+    <p class="empty-state-text">Spróbuj innej frazy, np. nazwiska kierowcy, celu wyjazdu albo opisu serwisu.</p>
   </div>
-  {% endif %} {% endif %}
+  {% endif %}
+  {% else %}
+  <div class="empty-state mt-32">
+    <div class="empty-state-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" /></svg></div>
+    <p>Wpisz frazę, aby przeszukać wyjazdy, tankowania i serwis.</p>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

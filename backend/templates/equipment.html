@@ -1,106 +1,104 @@
 {% extends "base.html" %}
-{% block title %}Sprzet – OSP Logbook{% endblock %}
+{% block title %}Sprzęt – OSP Logbook{% endblock %}
 {% block content %}
 <div class="page">
-  <div class="filter-chips" role="group" aria-label="Filtry pojazdów">
+  <div class="filter-chips wrapable" role="group" aria-label="Filtruj sprzęt według pojazdu">
     <a href="{{ url_for('equipment.equipment_list') }}"
-       class="chip {% if not selected_vehicle %}active{% endif %}">Wszystkie</a>
+       class="chip {% if not selected_vehicle %}active{% endif %}"
+       {% if not selected_vehicle %}aria-current="page"{% endif %}>Wszystkie</a>
     {% for v in vehicles %}
+    {% set is_sel = selected_vehicle|string == v.id|string %}
     <a href="{{ url_for('equipment.equipment_list', vehicle_id=v.id) }}"
-       class="chip {% if selected_vehicle|string == v.id|string %}active{% endif %}">{{ v.name }}</a>
+       class="chip {% if is_sel %}active{% endif %}"
+       {% if is_sel %}aria-current="page"{% endif %}>{{ v.name }}</a>
     {% endfor %}
   </div>
 
-  {% if session.get('is_admin') and selected_vehicle %}
+  {% if session.get('is_admin') %}
+  {% if selected_vehicle %}
   <div class="form-section">
-    <div class="form-section-title">Dodaj sprzet</div>
+    <div class="form-section-title">Dodaj sprzęt</div>
     <form method="POST" action="{{ url_for('equipment.equipment_add') }}">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="vehicle_id" value="{{ selected_vehicle }}">
       <div class="form-grid">
         <div class="form-field full">
-          <label class="form-label">Nazwa *</label>
-          <input type="text" name="name" class="form-input" required placeholder="np. Defibrylator AED">
+          <label class="form-label" for="eq-name">Nazwa *</label>
+          <input id="eq-name" type="text" name="name" class="form-input" required placeholder="np. Defibrylator AED">
         </div>
         <div class="form-field">
-          <label class="form-label">Kategoria</label>
-          <select name="category" class="form-select">
+          <label class="form-label" for="eq-category">Kategoria</label>
+          <select id="eq-category" name="category" class="form-select">
             {% for cat in categories %}
             <option value="{{ cat }}">{{ cat }}</option>
             {% endfor %}
           </select>
         </div>
         <div class="form-field">
-          <label class="form-label">Ilosc</label>
-          <input type="number" name="quantity" class="form-input" value="1" min="1">
+          <label class="form-label" for="eq-quantity">Ilość</label>
+          <input id="eq-quantity" type="number" name="quantity" class="form-input" value="1" min="1" inputmode="numeric">
         </div>
         <div class="form-field">
-          <label class="form-label">Jednostka</label>
-          <input type="text" name="unit" class="form-input" value="szt" placeholder="szt / m / l">
+          <label class="form-label" for="eq-unit">Jednostka</label>
+          <input id="eq-unit" type="text" name="unit" class="form-input" value="szt" placeholder="szt / m / l">
         </div>
         <div class="form-field full">
-          <label class="form-label">Notatki</label>
-          <input type="text" name="notes" class="form-input" placeholder="opcjonalnie">
+          <label class="form-label" for="eq-notes">Notatki</label>
+          <input id="eq-notes" type="text" name="notes" class="form-input" placeholder="opcjonalnie">
         </div>
       </div>
-      <button type="submit" class="btn btn-primary">Dodaj sprzet</button>
+      <button type="submit" class="btn btn-primary">Dodaj sprzęt</button>
     </form>
   </div>
 
-  {% for v in vehicles %}{% if v.id|string == selected_vehicle|string %}
-  <form method="POST" action="{{ url_for('equipment.equipment_preload', eid=v.id) }}">
+  <form method="POST" action="{{ url_for('equipment.equipment_preload', eid=selected_vehicle) }}" class="equipment-preload-form">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-secondary" id="preloadInventoryBtn">
-      Zaladuj inwentarz Fiat Ducato
-    </button>
+    <button type="submit" class="btn btn-secondary">Załaduj domyślny inwentarz Fiat Ducato</button>
   </form>
-  {% endif %}{% endfor %}
+  {% elif vehicles %}
+  <div class="info-card">
+    <div class="info-card-body">Aby dodać sprzęt, wybierz pojazd z listy powyżej.</div>
+  </div>
+  {% endif %}
   {% endif %}
 
   {% if items %}
-    {% set current_cat = namespace(val='') %}
-    {% set current_vname = namespace(val='') %}
-    {% for item in items %}
-      {% if item.vname != current_vname.val %}
-        {% if not loop.first %}</div>{% endif %}
-        {% set current_vname.val = item.vname %}
-        {% set current_cat.val = '' %}
-        <p class="section-title{{ ' mt-20' if not loop.first }}">{{ item.vname }}</p>
-      {% endif %}
-      {% if item.category != current_cat.val %}
-        {% if not loop.first and item.vname == current_vname.val %}</div>{% endif %}
-        {% set current_cat.val = item.category %}
-        <p class="category-label">{{ item.category }}</p>
-        <div class="list-section">
-      {% endif %}
-
-      <div class="list-row">
-        <div class="list-row-body">
-          <div class="list-row-name">{{ item.name }}</div>
-          <div class="list-row-detail">{{ item.quantity }} {{ item.unit }}{% if item.notes %} · {{ item.notes }}{% endif %}</div>
-        </div>
-        {% if session.get('is_admin') %}
-        <div class="list-row-actions">
-          <a href="{{ url_for('equipment.equipment_edit', eid=item.id) }}"
-             class="btn btn-sm btn-secondary">Edytuj</a>
-          <form method="POST" action="{{ url_for('equipment.equipment_delete', eid=item.id) }}"
-                class="equipment-delete-form">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-sm btn-danger">Usun</button>
-          </form>
-        </div>
-        {% endif %}
+  {% for vname, vitems in items|groupby('vname') %}
+  <h2 class="section-title{{ ' mt-20' if not loop.first }}">{{ vname }}</h2>
+  {% for category, citems in vitems|groupby('category') %}
+  <p class="category-label">{{ category }}</p>
+  <div class="list-section" role="list" aria-label="{{ vname }}: {{ category }}">
+    {% for item in citems %}
+    <div class="list-row" role="listitem">
+      <div class="list-row-body">
+        <div class="list-row-name">{{ item.name }}</div>
+        <div class="list-row-detail">{{ item.quantity }} {{ item.unit }}{% if item.notes %} · {{ item.notes }}{% endif %}</div>
       </div>
-    {% endfor %}
+      {% if session.get('is_admin') %}
+      <div class="list-row-actions">
+        <a href="{{ url_for('equipment.equipment_edit', eid=item.id) }}"
+           class="btn btn-sm btn-secondary"
+           aria-label="Edytuj: {{ item.name }}">Edytuj</a>
+        <form method="POST" action="{{ url_for('equipment.equipment_delete', eid=item.id) }}"
+              class="equipment-delete-form">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm btn-danger" aria-label="Usuń: {{ item.name }}">Usuń</button>
+        </form>
+      </div>
+      {% endif %}
     </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  {% endfor %}
   {% else %}
   <div class="empty-state">
-    <div class="empty-state-emoji">KIN</div>
-    <p>Brak sprzetu{% if selected_vehicle %} dla wybranego pojazdu{% endif %}.</p>
+    <div class="empty-state-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" /><path d="M3 8l9 5 9-5" /><path d="M12 13v8" /></svg></div>
+    <p>Brak sprzętu{% if selected_vehicle %} dla wybranego pojazdu{% endif %}.</p>
     {% if session.get('is_admin') and selected_vehicle %}
-    <p class="empty-state-text">Dodaj sprzet powyzej lub zaladuj gotowy inwentarz Ducato.</p>
-    {% elif not selected_vehicle %}
-    <p class="empty-state-text">Wybierz pojazd aby zobaczyc jego sprzet.</p>
+    <p class="empty-state-text">Dodaj sprzęt powyżej albo załaduj domyślny inwentarz.</p>
+    {% elif not vehicles %}
+    <p class="empty-state-text">Najpierw dodaj pojazd w panelu administratora.</p>
     {% endif %}
   </div>
   {% endif %}
@@ -109,12 +107,14 @@
 {% block extra_js %}
 <script nonce="{{ csp_nonce() }}">
 document.addEventListener('DOMContentLoaded', function() {
-  document.getElementById('preloadInventoryBtn')?.addEventListener('click', function(e) {
-    if (!confirm('Zaladowac domyslny inwentarz Ducato? Istniejace pozycje nie zostana zduplikowane.')) e.preventDefault();
+  document.querySelectorAll('.equipment-preload-form').forEach(function(f) {
+    f.addEventListener('submit', function(e) {
+      if (!confirm('Załadować domyślny inwentarz Fiat Ducato? Istniejące pozycje nie zostaną zduplikowane.')) e.preventDefault();
+    });
   });
   document.querySelectorAll('.equipment-delete-form').forEach(function(f) {
     f.addEventListener('submit', function(e) {
-      if (!confirm('Usunac ten sprzet?')) e.preventDefault();
+      if (!confirm('Usunąć ten sprzęt?')) e.preventDefault();
     });
   });
 });

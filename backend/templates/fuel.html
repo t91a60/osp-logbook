@@ -195,7 +195,7 @@ block content %}
       <input type="hidden" name="od" value="{{ od }}" />
       <input type="hidden" name="do" value="{{ do_ }}" />
       <!-- prettier-ignore -->
-      <select name="vehicle_id" class="form-select" id="fuelFilterSelect">
+      <select name="vehicle_id" class="form-select" id="fuelFilterSelect" aria-label="Filtruj według pojazdu">
         <option value="">Wszystkie pojazdy</option>
         {% for v in vehicles %}
         <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>{{ v.name }}</option>
@@ -246,6 +246,14 @@ block content %}
             >{{ "%.2f"|format(f.cost) }} zł</span
           >{% endif %} {% if f.odometer %}<span>{{ f.odometer }} km</span>{%
           endif %}
+          {% if session.get('is_admin') or f.added_by == session.get('username') %}
+          <a
+            href="{{ url_for('fuel_edit', eid=f.id) }}"
+            class="btn btn-secondary btn-sm entry-edit-link no-print"
+            aria-label="Edytuj tankowanie z {{ f.date }}"
+            >Edytuj</a
+          >
+          {% endif %}
           <form
             method="POST"
             action="{{ url_for('fuel_delete', eid=f.id) }}"
@@ -311,7 +319,7 @@ block content %}
     </nav>
     {% endif %} {% else %}
     <div class="empty-state">
-      <div class="empty-state-icon">⛽</div>
+      <div class="empty-state-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22V8a2 2 0 012-2h6a2 2 0 012 2v14" /><path d="M3 22h10" /><path d="M13 8h2l2 2v5a2 2 0 002 2h0a2 2 0 002-2V9l-3-3h-3" /><path d="M7 14v-4" /></svg></div>
       <p>Brak wpisów</p>
     </div>
     {% endif %}
