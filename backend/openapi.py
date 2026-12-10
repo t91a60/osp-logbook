@@ -112,6 +112,17 @@ _TRIP_FIELDS.update(
         "eq_min[]": {"type": "array", "items": {"type": "string"}},
     }
 )
+_FINISH_TRIP_FIELDS = _string_fields(
+    ["odo_end", "time_end", "notes", "client_mutation_id", "_client_mutation_id"]
+)
+_FINISH_TRIP_FIELDS.update(
+    {
+        "eq_id[]": {"type": "array", "items": {"type": "string"}},
+        "eq_qty[]": {"type": "array", "items": {"type": "string"}},
+        "eq_min[]": {"type": "array", "items": {"type": "string"}},
+    }
+)
+
 _FUEL_FIELDS = _string_fields(
     ["vehicle_id", "date", "driver", "odometer", "liters", "cost", "notes"]
 )
@@ -199,6 +210,78 @@ def build_openapi() -> dict[str, Any]:
                         "400": {"description": "Błąd walidacji"},
                         "401": {"description": "Brak sesji"},
                         "403": {"description": "Błędny lub brakujący token CSRF"},
+                        "429": {"description": "Przekroczono rate limit"},
+                        "500": {"description": "Błąd zapisu po stronie serwera"},
+                    },
+                }
+            },
+            "/api/session": {
+                "get": {
+                    "tags": ["auth"],
+                    "summary": "Bieżąca sesja i token CSRF",
+                    "description": (
+                        "Zwraca token CSRF do nagłówka `X-CSRFToken`. Nie przekierowuje "
+                        "na logowanie: brak sesji to 401 niezależnie od typu klienta."
+                    ),
+                    "responses": {
+                        "200": {"description": "`user_id` i `csrf_token` zalogowanego użytkownika"},
+                        "401": {"description": "Brak sesji"},
+                    },
+                }
+            },
+            "/api/trips/active": {
+                "get": {
+                    "tags": ["trips"],
+                    "summary": "Aktywny wyjazd (opcjonalnie dla pojazdu)",
+                    "parameters": [
+                        {
+                            "name": "vehicle_id",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "Ogranicza wynik do jednego pojazdu.",
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": (
+                                "`active` to dane aktywnego wyjazdu albo `null`, gdy go nie ma"
+                            )
+                        },
+                        "302": {"description": "Przekierowanie na logowanie (brak sesji)"},
+                        "401": {
+                            "description": (
+                                "Sesja wygasła (nieaktywność) - odpowiedź JSON dla klienta "
+                                "JSON/AJAX; bez sesji w ogóle jest 302"
+                            )
+                        },
+                    },
+                }
+            },
+            "/api/trips/{trip_id}/finish": {
+                "post": {
+                    "tags": ["trips"],
+                    "summary": "Zakończenie aktywnego wyjazdu",
+                    "parameters": [
+                        _csrf_header(),
+                        {
+                            "name": "trip_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "integer"},
+                        },
+                    ],
+                    "requestBody": _form_body(
+                        _FINISH_TRIP_FIELDS,
+                        "Licznik końcowy (`odo_end`) jest wymagany.",
+                        required_fields=["odo_end"],
+                    ),
+                    "responses": {
+                        "200": {"description": "Wyjazd zakończony; odpowiedź zawiera `trip_id`"},
+                        "400": {"description": "Błąd walidacji"},
+                        "401": {"description": "Brak sesji"},
+                        "403": {"description": "Błędny token CSRF lub brak uprawnień"},
+                        "404": {"description": "Wyjazd nie istnieje"},
                         "429": {"description": "Przekroczono rate limit"},
                         "500": {"description": "Błąd zapisu po stronie serwera"},
                     },

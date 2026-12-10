@@ -237,3 +237,30 @@ class TestSessionAndLimitsContract:
         assert "413" in operation["responses"]
         file_schema = operation["requestBody"]["content"]["multipart/form-data"]["schema"]
         assert "2 MiB" in file_schema["properties"]["file"]["description"]
+
+
+class TestEveryApiRouteIsDocumented:
+    # The spec itself is served here; documenting it would be circular.
+    _EXEMPT = {"/api/openapi.json"}
+
+    def test_no_api_route_is_missing_from_the_spec(self, app):
+        documented = {(path, method) for path, method, _ in _operations(build_openapi())}
+        missing = sorted(
+            f"{method.upper()} {path}"
+            for path, rule in _rules(app).items()
+            if path.startswith("/api/") and path not in self._EXEMPT
+            for method in rule.methods - {"HEAD", "OPTIONS"}
+            if (path, method.lower()) not in documented
+        )
+        assert not missing, f"API routes absent from the OpenAPI document: {missing}"
+
+    def test_csrf_bootstrap_endpoint_is_documented(self):
+        """The CSRF header text sends clients to /api/session, so it must exist in the spec."""
+        spec = build_openapi()
+        assert "get" in spec["paths"]["/api/session"]
+        assert {"200", "401"} <= set(spec["paths"]["/api/session"]["get"]["responses"])
+
+    def test_finish_trip_requires_the_end_odometer(self):
+        operation = build_openapi()["paths"]["/api/trips/{trip_id}/finish"]["post"]
+        schema = operation["requestBody"]["content"]["multipart/form-data"]["schema"]
+        assert schema["required"] == ["odo_end"]

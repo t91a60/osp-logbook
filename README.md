@@ -164,7 +164,8 @@ aplikacji skonfiguruj HTTPS na zaufanym proxy. Szczegóły:
 ## Testy i kontrola jakości
 
 ```bash
-ruff check backend tests app.py run.py
+ruff check backend tests app.py run.py wsgi.py
+ruff format --check backend tests app.py run.py wsgi.py
 pyright
 pytest tests/ -q
 node --test tests/js/*.test.cjs
@@ -217,6 +218,7 @@ PostgreSQL + Redis
 | --- | --- |
 | `app.py` | Fabryka aplikacji Flask, `/health`, rejestracja tras |
 | `run.py` | Serwer deweloperski |
+| `wsgi.py` | Punkt wejścia Gunicorna (`wsgi:app`) |
 | `backend/domain/` | Wyjątki i reguły domenowe |
 | `backend/application/` | Use case'y biznesowe |
 | `backend/infrastructure/` | Repozytoria i cache |
