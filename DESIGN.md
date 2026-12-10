@@ -1,14 +1,14 @@
-# DESIGN.md — OSP Logbook
+# DESIGN.md: OSP Logbook
 
-> Transcribed from the design direction approved during the iPhone-first redesign project.
-> You are the author; this file only records decisions you already made. Edit freely.
+> Design direction approved during the iPhone-first redesign. This file only records
+> decisions that were already made; edit it when the design changes.
 
 ## Identity
 
 - Product: internal logbook for an OSP fire brigade (Polish: Ochotnicza Straż Pożarna).
 - Personality: calm, native, trustworthy, fast. It is a daily tool for the firehouse,
   felt at home on a firefighter's phone, not a marketing site.
-- The UI speaks Polish. All copy is Polish, matter-of-fact, specific.
+- The UI speaks Polish. All copy is Polish, matter-of-fact and specific.
 - Visual language: iOS system design (genuine platform idiom, not a copy of a specific
   app). It should feel like a built-in iOS app.
 
@@ -20,7 +20,7 @@
 - Tertiary fills: `#3a3a3c`.
 - Labels: `rgba(235,235,245,.6)` secondary, `rgba(235,235,245,.3)` tertiary.
 - Separators: `rgba(84,84,88,.6)`.
-- Accent (the fire identity): `#e65100` - reserved for the primary action only.
+- Accent (the fire identity): `#e65100`, reserved for the primary action only
   (darkened from `#ff5e00` for WCAG AA contrast on black).
 - System colors used strictly for meaning: red `#ff453a` (error/overdue),
   green `#30d158` (success/completed), yellow `#ffd60a` (warning).
@@ -39,16 +39,17 @@
 
 - **Navigation bar**: large title that collapses to inline on scroll; `+` action
   reserved for the primary creation action on Start.
-- **Tab bar**: 49pt, 5 items, safe-area aware (home indicator), selected tinted accent.
+- **Tab bar**: 49pt, 5 items, safe-area aware (home indicator), selected item tinted
+  with the accent.
 - **Lists**: inset grouped (`border-radius 10r`), rows inside with hairline separators
   and leading padding 16r. Sections separated, not bordered.
 - **Cells**: title (body, white) + subtitle (footnote, secondary label).
 - **Cards on Start**: `.stats-grid` (3 tiles) and `.vehicle-cell*` (name + plate +
-  last-trip line + per-vehicle action buttons); iOS Settings/HomeScreen idiom.
+  last-trip line + per-vehicle action buttons); iOS Settings/Home Screen idiom.
 - **Forms**: grouped cells; every field is a row with label + input, 44px min height.
 - **Buttons**: `.btn` base, `.btn-primary` (accent fill, white text), `.btn-secondary`
   (tertiary-fill cell), `.btn-danger` (red text, iOS destructive idiom), `.btn-sm`.
-- **Chips**: segmented-control idiom for period filters (month/quarter, This/last).
+- **Chips**: segmented-control idiom for period filters (month/quarter, this/last).
 - **Bottom sheet**: docked, rounded 10r top corners, grabber, drag-to-dismiss + Esc.
 - **Empty states**: centered icon + short Polish message + primary action.
 - **Loading state**: skeleton placeholder matching final cell geometry (never screenshots).
@@ -72,8 +73,8 @@
 
 ## Copy rules
 
-- Polish, lowercase temperatures: buttons describe the exact action ("Drukuj kartę
-  drogową", "Zapisz", "Kopiuj"), no "Get Started"-style CTAs.
+- Polish, calm tone: buttons describe the exact action ("Drukuj kartę drogową",
+  "Zapisz", "Kopiuj"); no "Get Started"-style CTAs.
 - No em dashes. No marketing buzzwords. Numbers shown only from real data.
 - Statuses use concrete words: "Oczekuje", "Wykonane", "Zaległe".
 
