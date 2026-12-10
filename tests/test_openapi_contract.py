@@ -199,3 +199,12 @@ class TestSuccessCodesMatchHandlers:
             if 201 in _success_codes(path, "post")
         ]
         assert not offenders, f"Handlers answer 200, not 201: {offenders}"
+
+
+class TestLoginResponseContract:
+    def test_login_documents_csrf_rejection_for_json_clients(self):
+        """Browser form: 302 to /login; JSON/AJAX: 403 with csrf_invalid."""
+        responses = build_openapi()["paths"]["/login"]["post"]["responses"]
+        assert {"302", "403"} <= set(responses)
+        assert "/login" in responses["302"]["description"]
+        assert "csrf_invalid" in responses["403"]["description"]

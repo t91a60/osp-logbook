@@ -445,10 +445,25 @@ def build_openapi() -> dict[str, Any]:
                         ],
                     ),
                     "responses": {
-                        "302": {"description": "Zalogowano — przekierowanie na pulpit"},
+                        "302": {
+                            "description": (
+                                "Zalogowano - przekierowanie na pulpit. Ten sam kod "
+                                "zwraca odrzucenie złego tokenu CSRF w formularzu "
+                                "przeglądarkowym, ale kieruje wtedy na `/login` "
+                                "(lub na pulpit, gdy sesja jest już zalogowana); "
+                                "adres w `Location` rozróżnia oba przypadki."
+                            )
+                        },
                         "200": {
                             "description": (
                                 "Formularz wyświetlony ponownie (błędne dane, blokada lub krok 2FA)"
+                            )
+                        },
+                        "403": {
+                            "description": (
+                                "Błędny lub brakujący token CSRF dla klienta JSON/AJAX "
+                                "(`Accept: application/json` albo `X-Requested-With`); "
+                                "odpowiedź ma kod `csrf_invalid`."
                             )
                         },
                         "429": {"description": "Przekroczono rate limit"},
