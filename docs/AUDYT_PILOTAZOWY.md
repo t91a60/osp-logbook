@@ -1,8 +1,8 @@
 # Audyt pilotażowy OSP Logbook
 
-**Rekomendacja: zacznij od stagingu, następnie od jednej jednostki z równoległą
-ewidencją.** To przegląd i poprawki w przekazanym kodzie. Nie obejmuje audytu
-docelowego hostingu, formalnej oceny ochrony danych ani odbioru przez jednostkę.
+> **Rekomendacja: zacznij od stagingu, następnie od jednej jednostki z równoległą
+> ewidencją.** To przegląd i poprawki w przekazanym kodzie. Nie obejmuje audytu
+> docelowego hostingu, formalnej oceny ochrony danych ani odbioru przez jednostkę.
 
 ## Najważniejsze ustalenia i poprawki
 
@@ -53,7 +53,7 @@ docelowego hostingu, formalnej oceny ochrony danych ani odbioru przez jednostkę
 ## Lista odbiorowa przed pierwszą jednostką
 
 - [ ] Na stagingu przejdź [instrukcję wdrożenia](DEPLOYMENT.md) od pustej bazy
-  i od odtworzonej kopii. Zweryfikuj HTTPS, ponowny start po zdjęciu hasła
+  i od odtworzonej kopii. Zweryfikuj HTTPS, ponowny start po usunięciu hasła
   bootstrap i osobne konta z uprawnieniami.
 - [ ] Na Androidzie z Chrome i iPhonie z Safari sprawdź formularz w PWA:
   utratę sieci, utratę odpowiedzi po zapisie, ponowne otwarcie aplikacji,
@@ -66,3 +66,9 @@ docelowego hostingu, formalnej oceny ochrony danych ani odbioru przez jednostkę
 - [ ] Nie rozszerzaj pilotażu i nie zastępuj starej ewidencji, jeśli zniknął
   wpis, pojawił się duplikat, dane pomieszały się między kontami, raport
   nie zgadza się z ewidencją albo odtworzenie nie mieści się w ustalonym czasie.
+
+## Powiązane dokumenty
+
+- [Status projektu](STATUS.md)
+- [Instrukcja wdrożenia](DEPLOYMENT.md)
+- [Bezpieczeństwo](../SECURITY.md)

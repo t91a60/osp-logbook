@@ -1,50 +1,114 @@
+<div align="center">
+
 # OSP Logbook
 
-OSP Logbook to mobile-first, offline-capable elektroniczna książka ewidencji pojazdów i sprzętu OSP.
+**Mobilna elektroniczna książka ewidencji pojazdów i sprzętu OSP, z obsługą pracy offline.**
 
-Projekt ma uprościć rejestrowanie wyjazdów, liczników, kierowców, użycia sprzętu,
-tankowań i serwisu oraz przygotowywanie raportów.
+[![CI](https://github.com/t91a60/osp-logbook/actions/workflows/ci.yml/badge.svg)](https://github.com/t91a60/osp-logbook/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-%3E%3D3.12-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![Licencja: MIT](https://img.shields.io/badge/licencja-MIT-blue)](LICENSE)
+
+</div>
+
+OSP Logbook to aplikacja mobile-first do prowadzenia ewidencji pojazdów i sprzętu
+Ochotniczej Straży Pożarnej (OSP). Upraszcza rejestrowanie wyjazdów, stanów licznika,
+kierowców, użycia sprzętu, tankowań i serwisu oraz przygotowywanie raportów.
+
+## Spis treści
+
+- [Status projektu](#status-projektu)
+- [Funkcje](#funkcje)
+- [Dokumentacja](#dokumentacja)
+- [Stack technologiczny](#stack-technologiczny)
+- [Wymagania](#wymagania)
+- [Uruchomienie lokalne](#uruchomienie-lokalne)
+- [Konfiguracja](#konfiguracja)
+- [Testy i kontrola jakości](#testy-i-kontrola-jakości)
+- [Inicjalizacja i aktualizacja bazy danych](#inicjalizacja-i-aktualizacja-bazy-danych)
+- [Architektura](#architektura)
+- [API](#api)
+- [Model wdrożeń dla kolejnych jednostek](#model-wdrożeń-dla-kolejnych-jednostek)
+- [Współtworzenie](#współtworzenie)
+- [Licencja](#licencja)
 
 ## Status projektu
 
-Projekt jest w fazie przygotowania do pilotażu produkcyjnego.
+> [!WARNING]
+> Projekt jest w fazie przygotowania do pilotażu produkcyjnego. Nie traktuj tej wersji
+> jako gotowej do zastąpienia dotychczasowej ewidencji.
 
-Cykl `ACTIVE → COMPLETED` aktualizuje jeden rekord. Jeżeli formularz wyjazdu został
-wcześniej otwarty, może zapisać operację lokalnie i wysłać ją po odzyskaniu połączenia.
-Paliwo i serwis wymagają połączenia. Nowe prywatne strony nie są otwierane z pamięci
-podręcznej bez sieci. Zobacz [audyt pilotażowy](docs/AUDYT_PILOTAZOWY.md) oraz
-[instrukcję wdrożenia](docs/DEPLOYMENT.md). Nie traktuj tej wersji jako gotowej do
-zastąpienia dotychczasowej ewidencji.
+Cykl `ACTIVE → COMPLETED` aktualizuje jeden rekord wyjazdu. Jeżeli formularz wyjazdu
+został wcześniej otwarty, aplikacja może zapisać operację lokalnie i wysłać ją po
+odzyskaniu połączenia. Tankowania i serwis wymagają połączenia. Prywatnych stron nie da
+się otworzyć od zera bez sieci. Szczegóły: [audyt pilotażowy](docs/AUDYT_PILOTAZOWY.md),
+[instrukcja wdrożenia](docs/DEPLOYMENT.md) i [status](docs/STATUS.md).
 
-## Dokumentacja dla agentów/developerów
+## Funkcje
 
-Czytaj w kolejności: [zakres produktu](PRODUCT_SCOPE.md),
-[audyt pilotażowy](docs/AUDYT_PILOTAZOWY.md),
-[bezpieczeństwo](SECURITY.md) i [współtworzenie](CONTRIBUTING.md).
+- **Wyjazdy**: rozpoczęcie i zakończenie wyjazdu jako jeden rekord (`ACTIVE → COMPLETED`),
+  z licznikiem startowym i końcowym oraz wyliczanym przebiegiem.
+- **Sprzęt**: sprzęt przypisany do pojazdu, ilość i czas pracy przy wyjeździe; wycofanie
+  sprzętu nie usuwa historii.
+- **Tankowania i serwis**: rejestr tankowań oraz wpisów serwisowych pojazdu.
+- **Raporty**: raport dla okresu i pojazdu oraz widok do wydruku
+  (`/report/print/<vehicle_id>/<period>`).
+- **Korekty**: poprawki danych z zapisem, kto, kiedy i co zmienił.
+- **Offline**: kolejka niewysłanych wyjazdów w przeglądarce, ponawiana po odzyskaniu
+  połączenia (dotyczy wyjazdów, nie tankowań i serwisu).
+- **Bezpieczeństwo**: logowanie z MFA (TOTP), ochrona CSRF, limit prób logowania,
+  dziennik audytu.
 
-## Stack
+Pełny zakres produktu opisuje [PRODUCT_SCOPE.md](PRODUCT_SCOPE.md).
+
+## Dokumentacja
+
+| Dokument | Zawartość |
+| --- | --- |
+| [PRODUCT_SCOPE.md](PRODUCT_SCOPE.md) | Zakres produktu i kryteria pilotażu |
+| [DESIGN.md](DESIGN.md) | Kierunek wizualny interfejsu (po angielsku) |
+| [docs/STATUS.md](docs/STATUS.md) | Aktualny status projektu |
+| [docs/AUDYT_PILOTAZOWY.md](docs/AUDYT_PILOTAZOWY.md) | Ustalenia audytu i lista odbiorowa pilotażu |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Wdrożenie, kopie zapasowe i odtwarzanie |
+| [SECURITY.md](SECURITY.md) | Zabezpieczenia i zgłaszanie usterek bezpieczeństwa |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Zasady pracy nad kodem |
+
+Dla osób rozwijających projekt zalecana kolejność czytania: [zakres produktu](PRODUCT_SCOPE.md),
+[audyt pilotażowy](docs/AUDYT_PILOTAZOWY.md), [bezpieczeństwo](SECURITY.md)
+i [współtworzenie](CONTRIBUTING.md).
+
+## Stack technologiczny
 
 - Python >= 3.12
-- Flask
-- Jinja2 + vanilla JavaScript
-- PWA / Service Worker
-- PostgreSQL 17
+- Flask, Jinja2 i vanilla JavaScript
+- PWA z service workerem
+- PostgreSQL 17 (psycopg2) i migracje Alembic
 - Redis 7
-- psycopg2
-- Alembic
 - Flask-Limiter
-- PyOTP / TOTP MFA
-- Docker / Gunicorn
+- PyOTP (TOTP MFA)
+- Docker i Gunicorn
 - GitHub Actions
-- pytest / Ruff / Pyright
+- pytest, Ruff i Pyright
 
-## Development
+## Wymagania
+
+- Python 3.12 lub nowszy
+- PostgreSQL 17 (lokalnie albo w kontenerze)
+- Redis 7 (wymagany w trybie produkcyjnym dla limitowania żądań)
+- Node.js, tylko do testów JavaScript (`node --test`)
+- Docker, opcjonalnie: do testów integracyjnych bez własnych usług oraz do budowy obrazu
+
+## Uruchomienie lokalne
+
+Linux / macOS:
 
 ```bash
+git clone https://github.com/t91a60/osp-logbook.git
+cd osp-logbook
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 cp .env.example .env
+# Uzupełnij w .env co najmniej SECRET_KEY i DATABASE_URL.
 set -a; . ./.env; set +a
 python run.py
 ```
@@ -52,10 +116,13 @@ python run.py
 Windows PowerShell:
 
 ```powershell
+git clone https://github.com/t91a60/osp-logbook.git
+cd osp-logbook
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-dev.txt
 Copy-Item .env.example .env
+# Uzupełnij w .env co najmniej SECRET_KEY i DATABASE_URL.
 Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object {
   $key, $value = $_ -split '=', 2
   Set-Item -Path "Env:$key" -Value $value
@@ -63,27 +130,38 @@ Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object {
 python run.py
 ```
 
-Open:
+Następnie otwórz w przeglądarce:
 
 ```text
 http://localhost:5000
 ```
 
-## Required environment variables
+Domyślnie `run.py` nasłuchuje na `127.0.0.1` i porcie `5000` (zmienne `OSP_DEV_HOST`
+i `PORT`). W trybie produkcyjnym `run.py` odmawia startu; użyj wtedy Gunicorna
+(`gunicorn --config gunicorn.conf.py app:app`).
 
-See .env.example.
+## Konfiguracja
 
-Minimum:
+Wszystkie zmienne są opisane w [`.env.example`](.env.example).
 
-- SECRET_KEY
-- DATABASE_URL
-- BOOTSTRAP_ADMIN_PASSWORD (tylko przy tworzeniu pierwszego administratora)
+| Zmienna | Wymagana | Opis |
+| --- | --- | --- |
+| `SECRET_KEY` | tak | Klucz sesji. W produkcji losowy, co najmniej 32 znaki. |
+| `DATABASE_URL` | tak | DSN PostgreSQL. Lokalnie `.env.example` używa `sslmode=disable`. |
+| `BOOTSTRAP_ADMIN_PASSWORD` | tylko przy pierwszym uruchomieniu | Hasło pierwszego administratora. W produkcji co najmniej 16 znaków. |
+| `BOOTSTRAP_ADMIN_USERNAME` | nie | Login pierwszego administratora (domyślnie `admin`). |
+| `RATELIMIT_STORAGE_URI` | w produkcji | Magazyn limitów żądań; w produkcji musi wskazywać Redis. |
+| `REDIS_URL` | nie | Adres Redis. |
+| `FLASK_ENV` / `APP_ENV` | nie | Wartość `production` włącza tryb produkcyjny. |
+| `OSP_TRUST_PROXY` | nie | `1` tylko wtedy, gdy aplikacja jest dostępna wyłącznie przez zaufane proxy. |
 
-Production additionally requires Redis-backed rate limiting, a random `SECRET_KEY`
-of at least 32 characters, and a bootstrap password of at least 16 characters
-when provided. Set up HTTPS at the trusted proxy before enabling access.
+W produkcji wymagane są dodatkowo: limitowanie żądań oparte na Redis, losowy
+`SECRET_KEY` o długości co najmniej 32 znaków oraz, jeśli podano,
+`BOOTSTRAP_ADMIN_PASSWORD` o długości co najmniej 16 znaków. Przed udostępnieniem
+aplikacji skonfiguruj HTTPS na zaufanym proxy. Szczegóły:
+[instrukcja wdrożenia](docs/DEPLOYMENT.md).
 
-## Tests
+## Testy i kontrola jakości
 
 ```bash
 ruff check backend tests app.py run.py
@@ -92,83 +170,96 @@ pytest tests/ -q
 node --test tests/js/*.test.cjs
 ```
 
-Integration tests use Docker by default or existing disposable services supplied
-as `OSP_TEST_POSTGRES_DSN` and `OSP_TEST_REDIS_URL`. **Never point these
-variables at a live or staging database:** integration fixtures create, modify
-and remove data. The restore test also requires `pg_dump` and `psql`.
+Testy integracyjne domyślnie korzystają z Dockera albo z istniejących, jednorazowych
+usług wskazanych przez `OSP_TEST_POSTGRES_DSN` i `OSP_TEST_REDIS_URL`. **Nigdy nie
+kieruj tych zmiennych na działającą bazę produkcyjną ani stagingową:** testy
+integracyjne tworzą, zmieniają i usuwają dane. Test odtwarzania kopii wymaga też
+`pg_dump` i `psql`.
 
-Without Docker, run `pytest tests/ --ignore=tests/integration -q`. The 85%
-coverage gate is enforced in CI over the full suite (including integration
-tests), so a unit-only run can show a lower percentage.
+Bez Dockera uruchom `pytest tests/ --ignore=tests/integration -q`. Próg pokrycia 85%
+jest egzekwowany w CI na pełnym zestawie testów (razem z integracyjnymi), więc przebieg
+bez testów integracyjnych może pokazać niższy wynik. CI dodatkowo uruchamia
+`pip-audit` i buduje obraz Docker.
 
-### Database initialization and upgrades
+## Inicjalizacja i aktualizacja bazy danych
 
-Application startup runs `alembic upgrade head` before initializing the admin
-account. An empty database is created from the frozen `backend/alembic/baseline.sql`
-by revision 0001 and then upgraded through every subsequent migration.
-`schema.sql` is a current schema snapshot, not the migration baseline. Existing
-databases created from the snapshot can run the same upgrade chain without
-stamping or skipping revisions. Repeat startup does not recreate records or
-reset an existing admin password.
+Przy starcie aplikacja wykonuje `alembic upgrade head`, a potem inicjalizuje konto
+administratora. Pusta baza powstaje z zamrożonego `backend/alembic/baseline.sql`
+(rewizja 0001), a następnie przechodzi przez wszystkie kolejne migracje.
+`schema.sql` to aktualny zrzut schematu, a nie baza migracji. Istniejące bazy utworzone
+z tego zrzutu mogą przejść ten sam łańcuch aktualizacji bez oznaczania ani pomijania
+rewizji. Ponowny start nie tworzy rekordów od nowa i nie resetuje hasła istniejącego
+administratora.
 
-`alembic_version` is the authoritative migration version. The older
-`schema_version` table is retained for compatibility and diagnostics.
-Production startup aborts on migration or required admin initialization failure.
+Źródłem prawdy o wersji migracji jest `alembic_version`. Starsza tabela
+`schema_version` zostaje dla zgodności i diagnostyki. W produkcji start zostaje
+przerwany, jeśli nie powiedzie się migracja albo wymagana inicjalizacja administratora.
 
-The connection pool requires TLS by default and honors an explicit `sslmode`
-in `DATABASE_URL`, including `verify-full`. Disposable local integration
-databases use `sslmode=disable`; use a TLS-enabled DSN for deployment.
+Pula połączeń domyślnie wymaga TLS i uwzględnia jawny `sslmode` w `DATABASE_URL`,
+w tym `verify-full`. Jednorazowe lokalne bazy integracyjne używają `sslmode=disable`;
+we wdrożeniu używaj DSN z TLS.
 
-## Current architecture
+## Architektura
 
 ```text
-Browser / PWA
+Przeglądarka / PWA
     |
-Flask routes
+Trasy Flask
     |
-Application use cases
+Use case'y aplikacji
     |
-Repositories / services
+Repozytoria / usługi
     |
 PostgreSQL + Redis
 ```
 
-Important folders:
-
-```text
-backend/application/              business use cases
-backend/infrastructure/           repositories + cache
-backend/routes/                   Flask HTTP layer
-backend/services/                 audit/cache services
-backend/web/                      session, CSRF, CSP, errors
-backend/templates/                Jinja UI
-backend/static/                   JS/CSS/PWA/service worker
-backend/alembic/                  DB migrations
-tests/                            unit + integration tests
-```
+| Katalog / plik | Zawartość |
+| --- | --- |
+| `app.py` | Fabryka aplikacji Flask, `/health`, rejestracja tras |
+| `run.py` | Serwer deweloperski |
+| `backend/domain/` | Wyjątki i reguły domenowe |
+| `backend/application/` | Use case'y biznesowe |
+| `backend/infrastructure/` | Repozytoria i cache |
+| `backend/routes/` | Warstwa HTTP Flask |
+| `backend/services/` | Usługi audytu i cache |
+| `backend/web/` | Sesja, CSRF, CSP, obsługa błędów |
+| `backend/templates/` | Widoki Jinja |
+| `backend/static/` | JS, CSS, PWA, service worker |
+| `backend/alembic/` | Migracje bazy danych |
+| `scripts/` | Kopia zapasowa, odtwarzanie, kontrola stanu |
+| `etc/` | Przykładowe konfiguracje nginx, systemd i cloudflared |
+| `tests/` | Testy jednostkowe, integracyjne i JavaScript |
 
 ## API
 
-OpenAPI:
+Opis OpenAPI jest dostępny pod adresem:
 
 ```text
 /api/openapi.json
 ```
 
-The UI uses cookie sessions and CSRF. API mutation behavior is still being evolved as part of the trip/offline production work; consult current code/OpenAPI instead of assuming old endpoint semantics will remain unchanged.
+Interfejs używa sesji w ciasteczku i ochrony CSRF. Zachowanie mutacji w API jest nadal
+rozwijane w ramach prac nad wyjazdami i trybem offline. Zamiast zakładać, że starsza
+semantyka endpointów się nie zmieni, sprawdź aktualny kod i opis OpenAPI.
 
-## Production model
+## Model wdrożeń dla kolejnych jednostek
 
-For future deployments to other OSP units, the preferred model is:
+Dla przyszłych wdrożeń w innych jednostkach OSP preferowany model to:
 
-- one codebase,
-- configurable unit profile,
-- separate app instance per OSP,
-- separate database per OSP,
-- separate secrets/backups per OSP.
+- jedna baza kodu,
+- konfigurowalny profil jednostki,
+- osobna instancja aplikacji dla każdej OSP,
+- osobna baza danych dla każdej OSP,
+- osobne sekrety i kopie zapasowe dla każdej OSP.
 
-A shared multi-tenant SaaS database is explicitly out of scope for now.
+Wspólna, wielodostępna baza SaaS jest na razie świadomie poza zakresem.
 
-## License
+## Współtworzenie
 
-MIT — see LICENSE.
+Zasady pracy nad kodem, commity i kryteria ukończenia zadania opisuje
+[CONTRIBUTING.md](CONTRIBUTING.md). Problemy bezpieczeństwa zgłaszaj zgodnie z
+[SECURITY.md](SECURITY.md).
+
+## Licencja
+
+MIT, zobacz [LICENSE](LICENSE).

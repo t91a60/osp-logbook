@@ -4,26 +4,33 @@ Najpierw przygotuj staging z fikcyjnymi danymi. Każda jednostka powinna mieć
 osobną instancję, bazę i konto PostgreSQL, Redis, domenę i sekrety. Aplikacja nie
 zapewnia izolacji wielu OSP w jednej instancji.
 
+## Spis treści
+
+- [Konfiguracja i uruchomienie](#konfiguracja-i-uruchomienie)
+- [Kopia, odtworzenie i powrót po awarii](#kopia-odtworzenie-i-powrót-po-awarii)
+- [Pierwsza jednostka](#pierwsza-jednostka)
+
 ## Konfiguracja i uruchomienie
 
 1. Przygotuj PostgreSQL 17, Redis 7 i rejestrację błędów. Nie udostępniaj portów
    bazy, Redis ani Gunicorna w internecie. Skonfiguruj chroniony plik zmiennych
-   środowiskowych na podstawie `.env.example`, poza repozytorium.
+   środowiskowych na podstawie [`.env.example`](../.env.example), poza repozytorium.
 2. Ustaw `FLASK_ENV=production`, `SECRET_KEY` (losowy, min. 32 znaki),
    `DATABASE_URL` z TLS (najlepiej `sslmode=verify-full` z zaufanym CA),
    `RATELIMIT_STORAGE_URI` oraz `REDIS_URL` prywatnej usługi Redis. Dla pustej
    bazy ustaw też losowe `BOOTSTRAP_ADMIN_PASSWORD` (min. 16 znaków) i opcjonalnie
    `BOOTSTRAP_ADMIN_USERNAME`.
-3. Skonfiguruj HTTPS. Przykład w `etc/nginx/` słucha na HTTP: nie publikuj
-   go bez TLS. Dodaj certyfikat i przekierowanie HTTP na HTTPS albo ustaw zaufany
-   terminator TLS i odpowiednio dopasuj przekazywane nagłówki. `OSP_TRUST_PROXY=1`
-   ustaw tylko gdy aplikacja jest osiągalna wyłącznie przez zaufany ostatni proxy,
-   nadpisujący `X-Forwarded-For` i `X-Forwarded-Proto` wiarygodnymi wartościami.
+3. Skonfiguruj HTTPS. Przykład w [`etc/nginx/`](../etc/nginx/sites-available/osp-logbook.conf)
+   nasłuchuje na HTTP: nie publikuj go bez TLS. Dodaj certyfikat i przekierowanie
+   HTTP na HTTPS albo ustaw zaufany terminator TLS i odpowiednio dopasuj
+   przekazywane nagłówki. `OSP_TRUST_PROXY=1` ustaw tylko wtedy, gdy aplikacja
+   jest osiągalna wyłącznie przez zaufane proxy (ostatnie w łańcuchu), które
+   nadpisuje `X-Forwarded-For` i `X-Forwarded-Proto` wiarygodnymi wartościami.
 4. Zbuduj obraz: `docker build -t osp-logbook:pilot .`. Uruchom go z ustawieniami
    z punktu 2 we właściwej prywatnej sieci. Alternatywa:
-   `gunicorn --config gunicorn.conf.py app:app`. `etc/systemd/` zawiera szablon
-   z gniazdem Unix do dopasowania do hosta. `render.yaml` nie jest zweryfikowaną
-   instrukcją hostingu produkcyjnego.
+   `gunicorn --config gunicorn.conf.py app:app`. [`etc/systemd/`](../etc/systemd/system/osp-logbook.service)
+   zawiera szablon z gniazdem Unix do dopasowania do hosta. [`render.yaml`](../render.yaml)
+   nie jest zweryfikowaną instrukcją hostingu produkcyjnego.
 5. Aplikacja wykonuje `alembic upgrade head` podczas startu. Przed aktualizacją
    zrób kopię, zweryfikuj odtwarzanie i przećwicz aktualizację na odtworzonej
    kopii testowej. Nie uruchamiaj różnych wersji aplikacji przy jednej bazie
@@ -44,6 +51,9 @@ bash scripts/osp-backup.sh
 # OSP_RESTORE_DATABASE_URL wskazuje osobną, pustą bazę testową:
 bash scripts/osp-restore.sh /sciezka/do/db-YYYYMMDD-HHMMSS-identyfikator.sql.gz
 ```
+
+Skrypty: [`scripts/osp-backup.sh`](../scripts/osp-backup.sh) i
+[`scripts/osp-restore.sh`](../scripts/osp-restore.sh).
 
 Zaplanuj automatyczne kopie, alerty i wysyłkę szyfrowanych kopii poza host.
 Przechowuj `.sha256` razem z archiwum. Suma wykrywa uszkodzenia, ale nie
