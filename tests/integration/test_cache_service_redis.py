@@ -1,7 +1,7 @@
-import importlib
-
 import pytest
 import redis
+
+from backend.infrastructure.cache.redis_cache import RedisCache
 
 pytestmark = pytest.mark.integration
 
@@ -15,10 +15,13 @@ def clear_redis(redis_url):
 
 
 def test_get_or_set_calls_loader_once_then_caches(redis_url, monkeypatch):
-    monkeypatch.setenv("REDIS_URL", redis_url)
     from backend.services import cache_service
 
-    importlib.reload(cache_service)
+    # Swap the singleton instead of reloading the module: importlib.reload leaves
+    # the new cache in sys.modules for the rest of the session, while modules that
+    # already imported ``cache`` keep the old one, splitting the store between
+    # the routes and the tests. monkeypatch restores the original instance.
+    monkeypatch.setattr(cache_service, "cache", RedisCache(redis_url))
 
     call_count = 0
 
@@ -35,10 +38,9 @@ def test_get_or_set_calls_loader_once_then_caches(redis_url, monkeypatch):
 
 
 def test_invalidate_prefix_clears_matching_cached_values(redis_url, monkeypatch):
-    monkeypatch.setenv("REDIS_URL", redis_url)
     from backend.services import cache_service
 
-    importlib.reload(cache_service)
+    monkeypatch.setattr(cache_service, "cache", RedisCache(redis_url))
 
     cache_service.get_or_set("dashboard:v1", ttl_seconds=60, loader=lambda: "dash")
     cache_service.get_or_set("vehicles:all", ttl_seconds=60, loader=lambda: "veh")
