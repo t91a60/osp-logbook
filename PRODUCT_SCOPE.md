@@ -1,10 +1,28 @@
-# PRODUCT_SCOPE.md — OSP Logbook
+# Zakres produktu: OSP Logbook
 
 ## Status
 
 Dokument nadrzędny dla zakresu produktu przed pilotażem w OSP Międzyrzecze.
 
 Jeżeli pomysł funkcji nie wspiera ewidencji pojazdów, sprzętu, tankowań, serwisu, raportowania, bezpieczeństwa albo niezawodności tego procesu, domyślnie nie należy go implementować.
+
+## Spis treści
+
+- [1. Użytkownik i środowisko](#1-użytkownik-i-środowisko)
+- [2. Problem, który rozwiązujemy](#2-problem-który-rozwiązujemy)
+- [3. Główny scenariusz: wyjazd](#3-główny-scenariusz-wyjazd)
+- [4. Korekta danych](#4-korekta-danych)
+- [5. Sprzęt](#5-sprzęt)
+- [6. Pojazdy](#6-pojazdy)
+- [7. Offline](#7-offline)
+- [8. Raporty](#8-raporty)
+- [9. Tankowania i serwis](#9-tankowania-i-serwis)
+- [10. Role](#10-role)
+- [11. Dostępność i prostota](#11-dostępność-i-prostota)
+- [12. Bezpieczeństwo i prywatność](#12-bezpieczeństwo-i-prywatność)
+- [13. Model przyszłej sprzedaży](#13-model-przyszłej-sprzedaży)
+- [14. Poza zakresem](#14-poza-zakresem)
+- [15. Kryterium pilotażu](#15-kryterium-pilotażu)
 
 ## 1. Użytkownik i środowisko
 
@@ -32,7 +50,7 @@ OSP Logbook ma zastąpić lub maksymalnie uprościć ręczne przepisywanie tych 
 
 ### Rozpoczęcie
 
-Strażak wybiera "Rozpocznij wyjazd".
+Strażak wybiera „Rozpocznij wyjazd”.
 
 Wymagane:
 - pojazd,
@@ -58,7 +76,7 @@ Na ekranie głównym widoczny jest aktywny wyjazd:
 
 ### Powrót
 
-Strażak wybiera "Zakończ wyjazd".
+Strażak wybiera „Zakończ wyjazd”.
 
 Wymagane:
 - licznik końcowy,
@@ -70,7 +88,7 @@ Opcjonalne, zależnie od zdarzenia:
 - czas pracy sprzętu,
 - uwagi.
 
-System aktualizuje TEN SAM wyjazd do COMPLETED i wylicza przebieg.
+System aktualizuje **ten sam** wyjazd do stanu COMPLETED i wylicza przebieg.
 
 ## 4. Korekta danych
 
@@ -79,10 +97,10 @@ Błąd człowieka jest normalnym przypadkiem.
 Korekta:
 - nie może niszczyć poprzedniej informacji bez śladu,
 - wymaga autoryzacji,
-- zapisuje kto, kiedy i co zmienił,
+- zapisuje, kto, kiedy i co zmienił,
 - dla istotnych pól może wymagać powodu korekty.
 
-Nie projektujemy historii tak, aby użytkownik mógł "wyczyścić" fakt istnienia wyjazdu.
+Nie projektujemy historii tak, aby użytkownik mógł „wyczyścić” fakt istnienia wyjazdu.
 
 ## 5. Sprzęt
 
@@ -288,3 +306,9 @@ Pilot w OSP Międzyrzecze może wystartować dopiero, gdy:
 - backup i restore są przetestowane,
 - główne scenariusze działają na iOS Safari i Android Chrome,
 - raport miesięczny nie wymaga ręcznego przepisywania danych z aplikacji.
+
+## Powiązane dokumenty
+
+- [README](README.md): przegląd projektu i uruchomienie lokalne
+- [Audyt pilotażowy](docs/AUDYT_PILOTAZOWY.md): ustalenia i lista odbiorowa
+- [Bezpieczeństwo](SECURITY.md): zabezpieczenia aplikacji
