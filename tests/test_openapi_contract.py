@@ -133,6 +133,29 @@ class TestRequestBodiesMatchHandlers:
         assert not problems, "CSRF contract is not header-or-form-token: " + "; ".join(problems)
 
 
+def _form_schema(path: str, method: str = "post") -> dict[str, Any]:
+    content = build_openapi()["paths"][path][method]["requestBody"]["content"]
+    return content["application/x-www-form-urlencoded"]["schema"]
+
+
+class TestRequiredFieldsMatchHandlers:
+    def test_trip_purpose_may_arrive_as_select_or_free_text(self):
+        """The handler resolves purpose from purpose_select or purpose (api.py)."""
+        schema = _form_schema("/api/trips")
+        assert {"vehicle_id", "date", "driver"} <= set(schema["required"])
+        assert "purpose" not in schema["required"]
+        alternatives = schema.get("anyOf", [])
+        assert {"required": ["purpose"]} in alternatives
+        assert {"required": ["purpose_select"]} in alternatives
+
+    def test_login_documents_password_and_mfa_steps(self):
+        """Step 2 posts only twofa_code; username/password belong to step 1."""
+        alternatives = _form_schema("/login").get("anyOf", [])
+        required_sets = [tuple(branch.get("required", [])) for branch in alternatives]
+        assert ("username", "password") in required_sets
+        assert ("twofa_code",) in required_sets
+
+
 _POST_CASES = [
     (
         "/api/trips",

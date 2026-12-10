@@ -28,15 +28,34 @@ def _form_body(
     *,
     required: bool = True,
     required_fields: list[str] | None = None,
+    required_any_of: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Describe a form request body accepted by ``request.form``."""
     schema: dict[str, Any] = {"type": "object", "properties": fields}
     if required_fields:
         schema["required"] = required_fields
+    if required_any_of:
+        # Alternative field combinations where at least one must be present,
+        # e.g. a value sent as ``purpose`` or as ``purpose_select``.
+        schema["anyOf"] = required_any_of
     return {
         "required": required,
         "description": description,
         "content": {content_type: {"schema": schema} for content_type in FORM_CONTENT_TYPES},
+    }
+
+
+def _form_body_alternatives(
+    description: str,
+    alternatives: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Describe a form body that is valid when any one alternative matches."""
+    return {
+        "required": True,
+        "description": description,
+        "content": {
+            content_type: {"schema": {"anyOf": alternatives}} for content_type in FORM_CONTENT_TYPES
+        },
     }
 
 
@@ -162,8 +181,15 @@ def build_openapi() -> dict[str, Any]:
                     "parameters": [_csrf_header()],
                     "requestBody": _form_body(
                         _TRIP_FIELDS,
-                        "Pola formularza wyjazdu (licznik początkowy jest wymagany).",
-                        required_fields=["vehicle_id", "date", "driver", "purpose"],
+                        "Pola formularza wyjazdu (licznik początkowy jest wymagany). "
+                        "Cel wyjazdu można podać jako `purpose` albo wybrać "
+                        "`purpose_select`; dla `purpose_select=__inne__` tekst "
+                        "pochodzi z `purpose_custom`.",
+                        required_fields=["vehicle_id", "date", "driver"],
+                        required_any_of=[
+                            {"required": ["purpose"]},
+                            {"required": ["purpose_select"]},
+                        ],
                     ),
                     "responses": {
                         "200": {"description": "Wyjazd zapisany lub rozpoczęty"},
@@ -397,10 +423,26 @@ def build_openapi() -> dict[str, Any]:
                     "tags": ["auth"],
                     "summary": "Zalogowanie (formularz)",
                     "parameters": [_csrf_header()],
-                    "requestBody": _form_body(
-                        _string_fields(["username", "password", "twofa_code", "_csrf_token"]),
-                        "Dane logowania; `twofa_code` w drugim kroku MFA.",
-                        required_fields=["username", "password"],
+                    "requestBody": _form_body_alternatives(
+                        "Krok hasła wysyła `username` i `password`; krok MFA, po "
+                        "poprawnym haśle, wysyła tylko `twofa_code`. Token CSRF "
+                        "idzie w nagłówku albo w `_csrf_token`.",
+                        [
+                            {
+                                "type": "object",
+                                "description": "Krok 1: nazwa użytkownika i hasło",
+                                "properties": _string_fields(
+                                    ["username", "password", "_csrf_token"]
+                                ),
+                                "required": ["username", "password"],
+                            },
+                            {
+                                "type": "object",
+                                "description": "Krok 2: kod TOTP po poprawnym haśle",
+                                "properties": _string_fields(["twofa_code", "_csrf_token"]),
+                                "required": ["twofa_code"],
+                            },
+                        ],
                     ),
                     "responses": {
                         "302": {"description": "Zalogowano — przekierowanie na pulpit"},
