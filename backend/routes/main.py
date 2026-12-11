@@ -131,6 +131,7 @@ def register_routes(app: Flask) -> None:
     @login_required
     def import_csv_page() -> ResponseReturnValue:
         # The CSV format needs numeric vehicle IDs; list them on the page.
+        from backend.application.fuel import IMPORT_KEY_WINDOW_DAYS
         from backend.helpers import format_size
         from backend.routes.api import csv_upload_limit_bytes
 
@@ -140,4 +141,5 @@ def register_routes(app: Flask) -> None:
             vehicles=get_vehicles_cached(),
             csv_limit_bytes=limit,
             csv_limit_label=format_size(limit),
+            replay_window_days=IMPORT_KEY_WINDOW_DAYS,
         )

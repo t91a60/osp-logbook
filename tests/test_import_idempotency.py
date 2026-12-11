@@ -1,11 +1,13 @@
 """CSV import: replay safety (import key), upload limit and 413 handling."""
 
 import io
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from backend.application import ImportFuelCommand, ImportFuelOutcome, ImportFuelUseCase
+from backend.application.fuel import IMPORT_KEY_WINDOW_DAYS
 from backend.domain.exceptions import ValidationError
 
 ROWS = [{"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "2026-05-12"}]
@@ -15,6 +17,7 @@ KEY = "3f2b9c1e-0a41-4c55-9d0e-aaaaaaaaaaaa"
 def _use_case(add_many):
     fuel_repo = MagicMock()
     fuel_repo.add_many.side_effect = add_many
+    fuel_repo.find_import_receipt.return_value = None
     vehicle_repo = MagicMock()
     vehicle_repo.get_active.return_value = {"id": 1}
     return ImportFuelUseCase(fuel_repo=fuel_repo, vehicle_repo=vehicle_repo), fuel_repo
@@ -36,9 +39,6 @@ class TestImportKeyUseCase:
 
     def test_guard_returns_stored_result_and_skips_insert(self):
         cursor = MagicMock()
-        cursor.fetchone.return_value = {
-            "details": f"[klucz:{KEY}] Import CSV: 3 wpisów, pominięto 1. Pojazd ID: 1"
-        }
         seen = {}
 
         def add_many(entries, *, audit=None, guard=None):
@@ -46,27 +46,33 @@ class TestImportKeyUseCase:
             seen["skip"] = guard(cursor)
             return 0  # the repository writes nothing when the guard says replay
 
-        use_case, _ = _use_case(add_many)
+        use_case, fuel_repo = _use_case(add_many)
+        # No receipt before the transaction, but one appears under the lock
+        # (a concurrent request committed first).
+        fuel_repo.find_import_receipt.return_value = None
+        fuel_repo.import_receipt.return_value = (
+            f"[klucz:{KEY}] Import CSV: 3 wpisów, pominięto 1. Pojazd ID: 1"
+        )
         outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY))
 
         assert seen["skip"] is True
         assert outcome == ImportFuelOutcome(3, 1, replayed=True)
-        sql = [c.args[0] for c in cursor.execute.call_args_list]
-        assert "pg_advisory_xact_lock" in sql[0]
-        assert "details LIKE" in sql[1]
-        params = cursor.execute.call_args_list[1].args[1]
-        assert params == ("jan", f"[klucz:{KEY}] %")
+        assert "pg_advisory_xact_lock" in cursor.execute.call_args_list[0].args[0]
+        fuel_repo.import_receipt.assert_called_once_with(
+            cursor, f"[klucz:{KEY}] ", "jan", IMPORT_KEY_WINDOW_DAYS
+        )
 
     def test_guard_lets_first_attempt_through(self):
         cursor = MagicMock()
-        cursor.fetchone.return_value = None
 
         def add_many(entries, *, audit=None, guard=None):
             assert guard is not None
             assert guard(cursor) is False
             return len(entries)
 
-        use_case, _ = _use_case(add_many)
+        use_case, fuel_repo = _use_case(add_many)
+        fuel_repo.find_import_receipt.return_value = None
+        fuel_repo.import_receipt.return_value = None
         outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY))
 
         assert outcome.replayed is False and outcome.imported == 1
@@ -82,6 +88,43 @@ class TestImportKeyUseCase:
         use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan"))
 
         assert captured["guard"] is None
+
+    def test_committed_receipt_wins_over_current_vehicle_eligibility(self):
+        """A retry after the vehicle became ineligible still reports the first outcome."""
+        use_case, fuel_repo = _use_case(lambda *a, **k: 0)
+        cast(
+            MagicMock, use_case._vehicle_repo
+        ).get_active.return_value = None  # vehicle deactivated since
+        fuel_repo.find_import_receipt.return_value = (
+            f"[klucz:{KEY}] Import CSV: 2 wpisów, pominięto 0. Pojazd ID: 1"
+        )
+
+        outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY))
+
+        assert outcome == ImportFuelOutcome(2, 0, replayed=True)
+        fuel_repo.find_import_receipt.assert_called_once_with(
+            f"[klucz:{KEY}] ", "jan", IMPORT_KEY_WINDOW_DAYS
+        )
+        fuel_repo.add_many.assert_not_called()
+
+    def test_keyed_batch_without_valid_rows_and_no_receipt_commits_nothing(self):
+        use_case, fuel_repo = _use_case(lambda *a, **k: 0)
+        cast(MagicMock, use_case._vehicle_repo).get_active.return_value = None
+        fuel_repo.find_import_receipt.return_value = None
+
+        outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY))
+
+        assert outcome == ImportFuelOutcome(0, 1, replayed=False)
+        fuel_repo.add_many.assert_not_called()
+
+    def test_unkeyed_batch_never_looks_up_a_receipt(self):
+        use_case, fuel_repo = _use_case(lambda *a, **k: 0)
+        cast(MagicMock, use_case._vehicle_repo).get_active.return_value = None
+
+        outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan"))
+
+        assert outcome == ImportFuelOutcome(0, 1, replayed=False)
+        fuel_repo.find_import_receipt.assert_not_called()
 
     @pytest.mark.parametrize("bad", ["short", "has space in key!", "x" * 65, "a%b_cdefgh"])
     def test_invalid_key_is_rejected(self, bad):
@@ -203,11 +246,19 @@ class TestUploadLimit:
 
 class TestImportPageScript:
     @patch("backend.routes.main.get_vehicles_cached", return_value=[])
-    def test_unknown_outcome_does_not_promise_a_blind_retry(self, _v, authenticated_client):
+    def test_page_loads_external_script_with_replay_window(self, _v, authenticated_client):
         html = authenticated_client.get("/import").get_data(as_text=True)
 
-        assert "Nie wiadomo, czy import się udał" in html
-        assert "Sprawdź listę tankowań albo logi systemowe" in html
-        assert "nie doda wpisów drugi raz" in html
-        assert "spróbuj ponownie" not in html.lower()
-        assert 'formData.append("import_key"' in html
+        assert "/static/js/osp-import.js" in html
+        assert "<script nonce" not in html.split('id="importForm"')[1].split("</main>")[0]
+        assert f'data-replay-days="{IMPORT_KEY_WINDOW_DAYS}"' in html
+        assert 'data-endpoint="/api/import/csv"' in html
+
+    def test_unknown_outcome_does_not_promise_a_blind_retry(self, authenticated_client):
+        script = authenticated_client.get("/static/js/osp-import.js").get_data(as_text=True)
+
+        assert "Nie wiadomo, czy import się udał" in script
+        assert "Sprawdź listę tankowań albo logi systemowe" in script
+        assert "tylko w ciągu" in script and "replayDays" in script
+        assert "spróbuj ponownie" not in script.lower()
+        assert 'formData.append("import_key"' in script

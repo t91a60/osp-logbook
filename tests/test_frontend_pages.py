@@ -109,8 +109,8 @@ class TestImportPage:
         assert 'id="importForm"' in html
         assert "vehicle_id = 1" in html and "vehicle_id = 2" in html
         assert "/api/import/csv" in html
-        # Inline script carries the CSP nonce.
-        assert re.search(r'<script nonce="[^"]+">\s*document\.addEventListener', html)
+        # The page script is an external file (script-src 'self'), no inline code.
+        assert '<script src="/static/js/osp-import.js' in html
         _assert_balanced_divs(html)
 
 
