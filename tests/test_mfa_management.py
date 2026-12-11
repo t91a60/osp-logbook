@@ -296,6 +296,22 @@ class TestReset2FaStaleForm:
             flashed = [m for _cat, m in sess.get("_flashes", [])]
         assert any("zmienił się" in m and "potwierdź reset jeszcze raz" in m for m in flashed)
 
+    @patch("backend.routes.admin.AuditService.log")
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_non_ascii_token_is_rejected_gracefully(
+        self, mock_get_db, mock_get_cursor, mock_audit, admin_client
+    ):
+        row = {"username": "konto", "totp_secret": "S", "totp_enabled": True}
+
+        resp, cur = self._post(admin_client, mock_get_cursor, row, "zażółć-token-ąęść")
+
+        assert resp.status_code == 302  # flash + redirect, not a 500
+        assert not [c for c in cur.execute.call_args_list if "totp_secret = NULL" in c.args[0]]
+        mock_get_db.return_value.commit.assert_not_called()
+        mock_get_db.return_value.rollback.assert_called()
+        mock_audit.assert_not_called()
+
     @patch("backend.routes.admin.get_cursor")
     @patch("backend.routes.admin.get_db")
     def test_missing_token_is_rejected(self, mock_get_db, mock_get_cursor, admin_client):

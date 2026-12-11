@@ -278,7 +278,8 @@ def register_routes(app: Flask) -> None:
                     expected = enrollment_token(
                         uid_int, target.get("totp_secret"), bool(target.get("totp_enabled"))
                     )
-                    if not hmac.compare_digest(submitted, expected):
+                    # Compare bytes: compare_digest raises TypeError on non-ASCII str.
+                    if not hmac.compare_digest(submitted.encode(), expected.encode()):
                         conn.rollback()
                         flash(
                             "Stan weryfikacji dwuetapowej tego konta zmienił się. "

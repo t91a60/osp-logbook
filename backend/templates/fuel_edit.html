@@ -46,7 +46,7 @@
         </div>
         <div class="form-field">
           <label class="form-label" for="fe-liters">Litry *</label>
-          <input id="fe-liters" type="number" name="liters" class="form-input" value="{{ entry.liters if entry.liters is not none else '' }}" step="0.01" min="0.01" inputmode="decimal" required />
+          <input id="fe-liters" type="number" name="liters" class="form-input" value="{{ entry.liters if entry.liters is not none else '' }}" step="any" min="0.01" inputmode="decimal" required />
         </div>
         <div class="form-field">
           <label class="form-label" for="fe-cost">Koszt (zł)</label>
