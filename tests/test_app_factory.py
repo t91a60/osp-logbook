@@ -25,6 +25,9 @@ def _run_in_clean_process(code: str, **env_overrides: str) -> subprocess.Complet
     env = os.environ.copy()
     for key in _STARTUP_ENV_VARS:
         env.pop(key, None)
+    # An inherited bootstrap password would make create_app() connect to the
+    # database to initialize the administrator, which these tests must not do.
+    env["BOOTSTRAP_ADMIN_PASSWORD"] = ""
     env.update(env_overrides)
     return subprocess.run(
         [sys.executable, "-c", code],

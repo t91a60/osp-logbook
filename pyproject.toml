@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [tool.setuptools]
-py-modules = ["app"]
+py-modules = ["app", "wsgi"]
 
 [tool.setuptools.packages.find]
 include = ["backend*"]
