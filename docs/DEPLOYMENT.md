@@ -26,6 +26,10 @@ zapewnia izolacji wielu OSP w jednej instancji.
    przekazywane nagłówki. `OSP_TRUST_PROXY=1` ustaw tylko wtedy, gdy aplikacja
    jest osiągalna wyłącznie przez zaufane proxy (ostatnie w łańcuchu), które
    nadpisuje `X-Forwarded-For` i `X-Forwarded-Proto` wiarygodnymi wartościami.
+   W produkcji całe żądanie jest ograniczone do 2 MiB (`MAX_CONTENT_LENGTH` oraz
+   `client_max_body_size 2M` w nginx). Limit pliku CSV przy imporcie to 2 MiB
+   minus 16 KiB rezerwy na narzut multipart (2 080 768 bajtów), a nie pełne
+   2 MiB; strona importu i API pokazują ten sam limit.
 4. Zbuduj obraz: `docker build -t osp-logbook:pilot .`. Uruchom go z ustawieniami
    z punktu 2 we właściwej prywatnej sieci. Alternatywa:
    `gunicorn --config gunicorn.conf.py wsgi:app` (starsze `app:app` nadal działa). [`etc/systemd/`](../etc/systemd/system/osp-logbook.service)

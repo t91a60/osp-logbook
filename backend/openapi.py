@@ -527,9 +527,24 @@ def build_openapi() -> dict[str, Any]:
                                                 "Plik .csv w UTF-8 (limit 5 MB na plik). "
                                                 "W produkcji całe żądanie jest dodatkowo "
                                                 "ograniczone do 2 MiB (`MAX_CONTENT_LENGTH`, "
-                                                "nginx `client_max_body_size 2M`)."
+                                                "nginx `client_max_body_size 2M`), a limit "
+                                                "samego pliku wynosi wtedy 2 MiB minus 16 KiB "
+                                                "rezerwy na narzut multipart, czyli 2 080 768 "
+                                                "bajtów. Większy plik dostaje 400 z "
+                                                "komunikatem o limicie."
                                             ),
-                                        }
+                                        },
+                                        "import_key": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9-]{8,64}$",
+                                            "description": (
+                                                "Opcjonalny klucz idempotencji (np. UUID) dla "
+                                                "jednego pliku. Ponowne wysłanie z tym samym "
+                                                "kluczem przez tego samego użytkownika w ciągu "
+                                                "7 dni zwraca pierwotny wynik (`replayed: true`) "
+                                                "i nie dodaje wpisów drugi raz."
+                                            ),
+                                        },
                                     },
                                     "required": ["file"],
                                 }
@@ -542,8 +557,8 @@ def build_openapi() -> dict[str, Any]:
                         "401": {"description": "Brak sesji"},
                         "413": {
                             "description": (
-                                "Żądanie za duże (produkcja: ponad 2 MiB; odpowiedź HTML "
-                                "z serwera, nie JSON)"
+                                "Żądanie za duże (produkcja: ponad 2 MiB); odpowiedź JSON "
+                                "z `code: payload_too_large`"
                             )
                         },
                         "403": {"description": "Błędny token CSRF"},

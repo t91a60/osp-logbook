@@ -29,7 +29,13 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   zdarzeń w tej samej transakcji co wpisy, okno 7 dni). Przy nieznanym wyniku
   strona nie obiecuje „spróbuj ponownie”, tylko każe sprawdzić listę tankowań.
   Limit pliku pochodzi z konfiguracji (`MAX_CONTENT_LENGTH` minus narzut
-  multipart), a odpowiedź 413 dla `/api/` jest w JSON.
+  multipart), a odpowiedź 413 dla `/api/` jest w JSON. Uwaga dla integracji: w
+  produkcji (żądanie max 2 MiB) limit samego pliku CSV to 2 080 768 bajtów
+  (2 MiB minus 16 KiB), więc plik tuż poniżej 2 MiB, który wcześniej przechodził,
+  dostanie teraz 400; opisane w OpenAPI i docs/DEPLOYMENT.md. Ponowienie z tym
+  samym kluczem chroni przed duplikatami tylko w oknie 7 dni, a prawidłowy
+  wynik wcześniej zatwierdzonego pliku ma pierwszeństwo przed bieżącą
+  walidacją pojazdów.
 - Użytkownicy: „Resetuj 2FA” jest powiązany z widzianą rejestracją 2FA (token
   HMAC, bez sekretu w HTML); nieaktualny formularz nie kasuje nowego faktora.
 - Sprzęt: nagłówki grupują po identyfikatorze pojazdu, nie po nazwie (wielkość
