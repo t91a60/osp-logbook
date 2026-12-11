@@ -64,6 +64,10 @@ class TestEditPages:
         assert 'value="2026-12-01"' in html
         assert 'id="fe-odometer"' in html and 'value="0"' in html
         assert 'for="fe-liters"' in html
+        # Imported quantities may have many decimals and be below 0.01 l.
+        liters = re.search(r'<input id="fe-liters"[^>]*>', html)
+        assert liters and 'step="any"' in liters.group(0) and 'min="0.001"' in liters.group(0)
+        assert "required" in liters.group(0)
         assert "Zapisz zmiany" in html
         assert 'name="_csrf_token"' in html
         _assert_balanced_divs(html)
