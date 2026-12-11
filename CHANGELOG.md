@@ -23,6 +23,17 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
 - Start: przyciski pojazdu nie wychodzą poza ekran telefonu; wskaźnik
   synchronizacji jest ukryty, gdy nic nie czeka w kolejce, i nie zasłania paska
   kart.
+- Import CSV: strona wysyła klucz importu (osobny dla każdego wybranego pliku),
+  więc ponowne wysłanie tego samego pliku po utracie odpowiedzi zwraca pierwszy
+  wynik zamiast dodawać wpisy drugi raz (klucz jest zapisany w dzienniku
+  zdarzeń w tej samej transakcji co wpisy, okno 7 dni). Przy nieznanym wyniku
+  strona nie obiecuje „spróbuj ponownie”, tylko każe sprawdzić listę tankowań.
+  Limit pliku pochodzi z konfiguracji (`MAX_CONTENT_LENGTH` minus narzut
+  multipart), a odpowiedź 413 dla `/api/` jest w JSON.
+- Użytkownicy: „Resetuj 2FA” jest powiązany z widzianą rejestracją 2FA (token
+  HMAC, bez sekretu w HTML); nieaktualny formularz nie kasuje nowego faktora.
+- Sprzęt: nagłówki grupują po identyfikatorze pojazdu, nie po nazwie (wielkość
+  liter i duplikaty nazw nie łączą pojazdów).
 - Polskie znaki w etykietach i komunikatach, etykiety `for`/`id` w formularzach,
   linki powrotu, puste stany z ikonami, poprawne grupowanie listy sprzętu.
 

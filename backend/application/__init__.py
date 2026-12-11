@@ -42,6 +42,7 @@ from .fuel import (
     GetFuelQuery,
     GetFuelUseCase,
     ImportFuelCommand,
+    ImportFuelOutcome,
     ImportFuelUseCase,
 )
 
@@ -284,6 +285,7 @@ __all__ = [
     "GetFuelByIdUseCase",
     "ImportFuelUseCase",
     "ImportFuelCommand",
+    "ImportFuelOutcome",
     # Maintenance
     "AddMaintenanceUseCase",
     "AddMaintenanceCommand",

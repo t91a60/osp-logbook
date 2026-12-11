@@ -9,6 +9,7 @@ from typing import Any
 
 from flask import (
     Flask,
+    current_app,
     flash,
     g,
     jsonify,
@@ -22,6 +23,7 @@ from flask import (
 from werkzeug.exceptions import HTTPException
 
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
+from backend.helpers import format_size
 
 
 def configure_session_security(app: Flask) -> None:
@@ -253,6 +255,21 @@ _HTTP_ERROR_COPY: dict[int, tuple[str, str]] = {
 
 def _render_http_error(error: HTTPException) -> Any:
     code = error.code or 500
+    if code == 413 and request.path.startswith("/api/"):
+        # A request over MAX_CONTENT_LENGTH never reaches the view; answer in the
+        # API's own JSON shape so the page can show the reason.
+        cap = current_app.config.get("MAX_CONTENT_LENGTH")
+        limit = f" (limit żądania: {format_size(int(cap))})" if cap else ""
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": f"Przesłane dane są za duże{limit}.",
+                    "code": "payload_too_large",
+                }
+            ),
+            413,
+        )
     if code < 400 or request.path.startswith("/api/"):
         return error
     title, default_message = _HTTP_ERROR_COPY.get(code, ("Błąd", "Wystąpił błąd."))

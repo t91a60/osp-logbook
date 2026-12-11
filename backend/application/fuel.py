@@ -13,6 +13,7 @@ No Flask imports anywhere in this module.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -157,6 +158,22 @@ class ImportFuelCommand:
 
     rows: list[dict[str, str]]
     added_by: str
+    # Client-chosen key for one selected file. A repeat with the same key and
+    # user within IMPORT_KEY_WINDOW_DAYS returns the original result instead of
+    # inserting the rows again (safe retry after a lost response).
+    import_key: str | None = None
+
+
+@dataclass(slots=True, frozen=True)
+class ImportFuelOutcome:
+    imported: int
+    skipped: int
+    replayed: bool = False
+
+
+IMPORT_KEY_WINDOW_DAYS = 7
+IMPORT_KEY_PATTERN = re.compile(r"[A-Za-z0-9-]{8,64}")
+_IMPORT_SUMMARY = re.compile(r"Import CSV: (\d+) wpisów, pominięto (\d+)\.")
 
 
 class ImportFuelUseCase:
@@ -171,7 +188,12 @@ class ImportFuelUseCase:
         self._vehicle_repo = vehicle_repo
 
     def execute_instance(self, cmd: ImportFuelCommand) -> tuple[int, int]:
-        """Return ``(imported, skipped)``."""
+        """Return (imported, skipped)."""
+        outcome = self.run(cmd)
+        return outcome.imported, outcome.skipped
+
+    def run(self, cmd: ImportFuelCommand) -> ImportFuelOutcome:
+        """Import the batch; a replayed import key returns the stored result."""
         prepared: list[dict] = []
         errors = 0
         vehicles: dict[int, dict | None] = {}
@@ -240,23 +262,61 @@ class ImportFuelUseCase:
             for row in prepared
         )
 
+        key = cmd.import_key
+        if key is not None and not IMPORT_KEY_PATTERN.fullmatch(key):
+            raise ValidationError("Nieprawidłowy klucz importu.")
+        tag = f"[klucz:{key}] " if key else ""
+
         def _audit_import(cur: Any) -> None:
             AuditService.log(
                 "Import",
                 "Tankowanie",
-                f"Import CSV: {len(prepared)} wpisów, pominięto {errors}. {recorded}",
+                f"{tag}Import CSV: {len(prepared)} wpisów, pominięto {errors}. {recorded}",
                 username=cmd.added_by,
                 cur=cur,
             )
 
-        inserted = self._fuel_repo.add_many(prepared, audit=_audit_import) if prepared else 0
-        return inserted, errors
+        replayed: list[tuple[int, int]] = []
+
+        def _guard(cur: Any) -> bool:
+            # Serialize concurrent requests with the same key, then look for an
+            # import that already committed under it (its audit entry is written
+            # in the same transaction as the rows, so it is the proof).
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"fuel-import:{key}",))
+            cur.execute(
+                "SELECT details FROM audit_log"
+                " WHERE action = 'Import' AND object = 'Tankowanie' AND username = %s"
+                f" AND created_at > now() - interval '{IMPORT_KEY_WINDOW_DAYS} days'"
+                " AND details LIKE %s ORDER BY id DESC LIMIT 1",
+                (cmd.added_by, f"{tag}%"),
+            )
+            row = cur.fetchone()
+            if not row:
+                return False
+            match = _IMPORT_SUMMARY.search(str(row["details"]))
+            replayed.append((int(match.group(1)), int(match.group(2))) if match else (0, errors))
+            return True
+
+        if not prepared:
+            return ImportFuelOutcome(0, errors)
+        inserted = self._fuel_repo.add_many(
+            prepared, audit=_audit_import, guard=_guard if key else None
+        )
+        if replayed:
+            return ImportFuelOutcome(replayed[0][0], replayed[0][1], replayed=True)
+        return ImportFuelOutcome(inserted, errors)
 
     @classmethod
     def execute(cls, cmd: ImportFuelCommand) -> tuple[int, int]:
         from backend.application import UseCaseFactory
 
         return UseCaseFactory.get_import_fuel_use_case().execute_instance(cmd)
+
+    @classmethod
+    def execute_outcome(cls, cmd: ImportFuelCommand) -> ImportFuelOutcome:
+        from backend.application import UseCaseFactory
+
+        return UseCaseFactory.get_import_fuel_use_case().run(cmd)
 
 
 # ---------------------------------------------------------------------------

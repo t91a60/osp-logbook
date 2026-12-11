@@ -23,8 +23,10 @@ from backend.application import (
     StartTripUseCase,
     UseCaseFactory,
 )
+from backend.application.fuel import IMPORT_KEY_PATTERN
 from backend.domain.exceptions import DomainError
 from backend.helpers import (
+    format_size,
     is_current_user_admin,
     login_required,
     normalize_iso_date,
@@ -36,6 +38,17 @@ from backend.services.cache_service import get_or_set
 # Limity importu CSV: chronią pamięć procesu i czas przetwarzania żądania.
 MAX_CSV_BYTES = 5 * 1024 * 1024
 MAX_CSV_ROWS = 5000
+# Reserve for multipart framing (boundaries, headers, the CSRF field) when the
+# whole request is capped by MAX_CONTENT_LENGTH.
+MULTIPART_OVERHEAD_BYTES = 16 * 1024
+
+
+def csv_upload_limit_bytes() -> int:
+    """Largest CSV the importer accepts, never above what Flask lets through."""
+    cap = current_app.config.get("MAX_CONTENT_LENGTH")
+    if cap:
+        return max(1, min(MAX_CSV_BYTES, int(cap) - MULTIPART_OVERHEAD_BYTES))
+    return MAX_CSV_BYTES
 
 
 def _json_error(message: str, status_code: int) -> tuple[Response, int]:
@@ -461,9 +474,10 @@ def register_routes(app: Flask) -> None:
             return _json_error("Plik musi mieć rozszerzenie .csv.", 400)
 
         try:
-            raw = file.read(MAX_CSV_BYTES + 1)
-            if len(raw) > MAX_CSV_BYTES:
-                return _json_error("Plik CSV jest zbyt duży (limit 5 MB).", 400)
+            limit = csv_upload_limit_bytes()
+            raw = file.read(limit + 1)
+            if len(raw) > limit:
+                return _json_error(f"Plik CSV jest zbyt duży (limit {format_size(limit)}).", 400)
             content = raw.decode("utf-8-sig")
             reader = csv.DictReader(io.StringIO(content))
             rows: list[dict[str, str]] = []
@@ -476,11 +490,24 @@ def register_routes(app: Flask) -> None:
 
             # One validated batch → one bulk insert, one cache invalidation,
             # one audit entry (see ImportFuelUseCase).
-            imported, errors = ImportFuelUseCase.execute(
-                ImportFuelCommand(rows=rows, added_by=session.get("username", ""))
+            import_key = (request.form.get("import_key") or "").strip() or None
+            if import_key is not None and not IMPORT_KEY_PATTERN.fullmatch(import_key):
+                return _json_error("Nieprawidłowy klucz importu.", 400)
+            outcome = ImportFuelUseCase.execute_outcome(
+                ImportFuelCommand(
+                    rows=rows,
+                    added_by=session.get("username", ""),
+                    import_key=import_key,
+                )
             )
+            imported, errors = outcome.imported, outcome.skipped
 
             message = f"Zaimportowano {imported} wpisów, {errors} błędów."
+            if outcome.replayed:
+                message = (
+                    "Ten plik został już zaimportowany: "
+                    f"{imported} wpisów, {errors} błędów. Nic nie dodano ponownie."
+                )
             if truncated:
                 message += f" Przetworzono tylko pierwsze {MAX_CSV_ROWS} wierszy."
             return jsonify(
@@ -489,6 +516,7 @@ def register_routes(app: Flask) -> None:
                     "imported": imported,
                     "errors": errors,
                     "message": message,
+                    "replayed": outcome.replayed,
                 }
             )
         except UnicodeDecodeError:

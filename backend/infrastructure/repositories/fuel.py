@@ -68,8 +68,13 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
         entries: list[dict[str, Any]],
         *,
         audit: Callable[[Any], None] | None = None,
+        guard: Callable[[Any], bool] | None = None,
     ) -> int:
         """Insert many fuel rows in one transaction; returns inserted count.
+
+        The guard callback runs first in that transaction; when it returns True
+        the batch is a replay of one that is already committed, nothing is
+        written and 0 is returned.
 
         ``audit`` runs inside the same transaction, so the rows and the audit
         entry commit or roll back together.
@@ -93,6 +98,9 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
         ]
         try:
             with get_cursor(conn) as cur:
+                if guard is not None and guard(cur):
+                    conn.rollback()  # releases the guard's transaction lock
+                    return 0
                 execute_values(
                     cur,
                     """
