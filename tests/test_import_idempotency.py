@@ -32,9 +32,12 @@ class TestImportKeyUseCase:
 
         use_case, _ = _use_case(add_many)
         with patch("backend.application.fuel.AuditService.log") as log:
-            outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY))
+            outcome = use_case.run(
+                ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY, user_id=7)
+            )
 
         assert outcome == ImportFuelOutcome(1, 0, replayed=False)
+        assert log.call_args.kwargs["user_id"] == 7
         assert log.call_args.args[2].startswith(f"[klucz:{KEY}] Import CSV: 1 wpisów, pominięto 0.")
 
     def test_guard_returns_stored_result_and_skips_insert(self):
@@ -53,13 +56,15 @@ class TestImportKeyUseCase:
         fuel_repo.import_receipt.return_value = (
             f"[klucz:{KEY}] Import CSV: 3 wpisów, pominięto 1. Pojazd ID: 1"
         )
-        outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY))
+        outcome = use_case.run(
+            ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY, user_id=7)
+        )
 
         assert seen["skip"] is True
         assert outcome == ImportFuelOutcome(3, 1, replayed=True)
         assert "pg_advisory_xact_lock" in cursor.execute.call_args_list[0].args[0]
         fuel_repo.import_receipt.assert_called_once_with(
-            cursor, f"[klucz:{KEY}] ", "jan", IMPORT_KEY_WINDOW_DAYS
+            cursor, f"[klucz:{KEY}] ", 7, IMPORT_KEY_WINDOW_DAYS
         )
 
     def test_guard_lets_first_attempt_through(self):
@@ -73,7 +78,9 @@ class TestImportKeyUseCase:
         use_case, fuel_repo = _use_case(add_many)
         fuel_repo.find_import_receipt.return_value = None
         fuel_repo.import_receipt.return_value = None
-        outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY))
+        outcome = use_case.run(
+            ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY, user_id=7)
+        )
 
         assert outcome.replayed is False and outcome.imported == 1
 
@@ -99,11 +106,13 @@ class TestImportKeyUseCase:
             f"[klucz:{KEY}] Import CSV: 2 wpisów, pominięto 0. Pojazd ID: 1"
         )
 
-        outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY))
+        outcome = use_case.run(
+            ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY, user_id=7)
+        )
 
         assert outcome == ImportFuelOutcome(2, 0, replayed=True)
         fuel_repo.find_import_receipt.assert_called_once_with(
-            f"[klucz:{KEY}] ", "jan", IMPORT_KEY_WINDOW_DAYS
+            f"[klucz:{KEY}] ", 7, IMPORT_KEY_WINDOW_DAYS
         )
         fuel_repo.add_many.assert_not_called()
 
@@ -112,7 +121,9 @@ class TestImportKeyUseCase:
         cast(MagicMock, use_case._vehicle_repo).get_active.return_value = None
         fuel_repo.find_import_receipt.return_value = None
 
-        outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY))
+        outcome = use_case.run(
+            ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY, user_id=7)
+        )
 
         assert outcome == ImportFuelOutcome(0, 1, replayed=False)
         fuel_repo.add_many.assert_not_called()
@@ -126,11 +137,18 @@ class TestImportKeyUseCase:
         assert outcome == ImportFuelOutcome(0, 1, replayed=False)
         fuel_repo.find_import_receipt.assert_not_called()
 
+    def test_key_without_an_account_id_is_rejected(self):
+        use_case, fuel_repo = _use_case(lambda *a, **k: 0)
+        with pytest.raises(ValidationError):
+            use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY))
+        fuel_repo.find_import_receipt.assert_not_called()
+        fuel_repo.add_many.assert_not_called()
+
     @pytest.mark.parametrize("bad", ["short", "has space in key!", "x" * 65, "a%b_cdefgh"])
     def test_invalid_key_is_rejected(self, bad):
         use_case, fuel_repo = _use_case(lambda *a, **k: 0)
         with pytest.raises(ValidationError):
-            use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=bad))
+            use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan", import_key=bad, user_id=7))
         fuel_repo.add_many.assert_not_called()
 
 
@@ -150,6 +168,7 @@ class TestImportApi:
         body = response.get_json()
         assert response.status_code == 200
         assert mock_run.call_args.args[0].import_key == KEY
+        assert mock_run.call_args.args[0].user_id == 1  # session account, not the name
         assert body["replayed"] is True and body["imported"] == 4
         assert "Nic nie dodano ponownie" in body["message"]
 
@@ -230,6 +249,39 @@ class TestUploadLimit:
         body = response.get_json()
         assert body["success"] is False and body["code"] == "payload_too_large"
         assert "za duże" in body["message"] and "2 MB" in body["message"]
+
+    def test_nginx_example_returns_the_same_json_413_for_the_api(self, app, authenticated_client):
+        """nginx rejects oversized bodies before Flask; its JSON must match Flask's."""
+        import json
+        import pathlib
+        import re
+
+        repo_root = pathlib.Path(__file__).resolve().parents[1]
+        conf = (repo_root / "etc/nginx/sites-available/osp-logbook.conf").read_text(
+            encoding="utf-8"
+        )
+        api_block = re.search(r"location /api/ \{(.*?)\n    \}", conf, re.S)
+        assert api_block and "error_page 413 = @json413;" in api_block.group(1)
+        named = re.search(r"location @json413 \{(.*?)\n    \}", conf, re.S)
+        assert named and "default_type application/json;" in named.group(1)
+        returned = re.search(r"return 413 '(.*)';", named.group(1))
+        assert returned
+        nginx_body = json.loads(returned.group(1))
+
+        app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
+        with authenticated_client.session_transaction() as sess:
+            csrf = sess["_csrf_token"]
+        flask_body = authenticated_client.post(
+            "/api/import/csv",
+            data={
+                "_csrf_token": csrf,
+                "file": (io.BytesIO(b"x" * (2 * 1024 * 1024 + 10)), "d.csv"),
+            },
+            content_type="multipart/form-data",
+        ).get_json()
+
+        assert nginx_body == flask_body
+        assert "client_max_body_size 2M;" in conf
 
     def test_413_outside_api_is_a_polish_page(self, app, authenticated_client):
         app.config["MAX_CONTENT_LENGTH"] = 1024

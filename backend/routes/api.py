@@ -498,6 +498,7 @@ def register_routes(app: Flask) -> None:
                     rows=rows,
                     added_by=session.get("username", ""),
                     import_key=import_key,
+                    user_id=session.get("user_id"),
                 )
             )
             imported, errors = outcome.imported, outcome.skipped

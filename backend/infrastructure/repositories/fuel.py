@@ -63,24 +63,30 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             conn.rollback()
             raise
 
-    def import_receipt(self, cur: Any, tag: str, username: str, days: int) -> str | None:
-        """Details of the newest committed import with this key tag, if any."""
+    def import_receipt(self, cur: Any, tag: str, user_id: int | None, days: int) -> str | None:
+        """Details of the newest committed import of this account with this key tag.
+
+        Matched on the account id (audit_log.user_id), never the reusable username;
+        entries without a user id (legacy or deleted accounts) do not match.
+        """
+        if user_id is None:
+            return None
         cur.execute(
             "SELECT details FROM audit_log"
-            " WHERE action = 'Import' AND object = 'Tankowanie' AND username = %s"
+            " WHERE action = 'Import' AND object = 'Tankowanie' AND user_id = %s"
             " AND created_at > now() - make_interval(days => %s)"
             " AND details LIKE %s ORDER BY id DESC LIMIT 1",
-            (username, days, f"{tag}%"),
+            (user_id, days, f"{tag}%"),
         )
         row = cur.fetchone()
         return str(row["details"]) if row else None
 
-    def find_import_receipt(self, tag: str, username: str, days: int) -> str | None:
+    def find_import_receipt(self, tag: str, user_id: int | None, days: int) -> str | None:
         """Read-only receipt lookup used before validating a keyed import."""
         conn = get_db()
         try:
             with get_cursor(conn) as cur:
-                return self.import_receipt(cur, tag, username, days)
+                return self.import_receipt(cur, tag, user_id, days)
         finally:
             # Release the read transaction; nothing was written.
             conn.rollback()

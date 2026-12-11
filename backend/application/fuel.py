@@ -159,9 +159,11 @@ class ImportFuelCommand:
     rows: list[dict[str, str]]
     added_by: str
     # Client-chosen key for one selected file. A repeat with the same key and
-    # user within IMPORT_KEY_WINDOW_DAYS returns the original result instead of
-    # inserting the rows again (safe retry after a lost response).
+    # account (user_id, not the reusable username) within IMPORT_KEY_WINDOW_DAYS
+    # returns the original result instead of inserting the rows again (safe
+    # retry after a lost response). A key requires user_id.
     import_key: str | None = None
+    user_id: int | None = None
 
 
 @dataclass(slots=True, frozen=True)
@@ -203,6 +205,8 @@ class ImportFuelUseCase:
         key = cmd.import_key
         if key is not None and not IMPORT_KEY_PATTERN.fullmatch(key):
             raise ValidationError("Nieprawidłowy klucz importu.")
+        if key and cmd.user_id is None:
+            raise ValidationError("Klucz importu wymaga zalogowanego konta.")
         tag = f"[klucz:{key}] " if key else ""
 
         # A committed receipt wins over today's validation: the vehicles may have
@@ -210,7 +214,7 @@ class ImportFuelUseCase:
         # outcome. (A batch with zero valid rows commits nothing, so it leaves no
         # receipt and a corrected retry under the same key is allowed.)
         if key:
-            details = self._fuel_repo.find_import_receipt(tag, cmd.added_by, IMPORT_KEY_WINDOW_DAYS)
+            details = self._fuel_repo.find_import_receipt(tag, cmd.user_id, IMPORT_KEY_WINDOW_DAYS)
             if details is not None:
                 imported, skipped = _receipt_counts(details)
                 return ImportFuelOutcome(imported, skipped, replayed=True)
@@ -289,6 +293,7 @@ class ImportFuelUseCase:
                 "Tankowanie",
                 f"{tag}Import CSV: {len(prepared)} wpisów, pominięto {errors}. {recorded}",
                 username=cmd.added_by,
+                user_id=cmd.user_id,
                 cur=cur,
             )
 
@@ -299,7 +304,7 @@ class ImportFuelUseCase:
             # import that already committed under it (its audit entry is written
             # in the same transaction as the rows, so it is the proof).
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"fuel-import:{key}",))
-            details = self._fuel_repo.import_receipt(cur, tag, cmd.added_by, IMPORT_KEY_WINDOW_DAYS)
+            details = self._fuel_repo.import_receipt(cur, tag, cmd.user_id, IMPORT_KEY_WINDOW_DAYS)
             if details is None:
                 return False
             replayed.append(_receipt_counts(details))
