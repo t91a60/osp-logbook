@@ -63,6 +63,28 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             conn.rollback()
             raise
 
+    def import_receipt(self, cur: Any, tag: str, username: str, days: int) -> str | None:
+        """Details of the newest committed import with this key tag, if any."""
+        cur.execute(
+            "SELECT details FROM audit_log"
+            " WHERE action = 'Import' AND object = 'Tankowanie' AND username = %s"
+            " AND created_at > now() - make_interval(days => %s)"
+            " AND details LIKE %s ORDER BY id DESC LIMIT 1",
+            (username, days, f"{tag}%"),
+        )
+        row = cur.fetchone()
+        return str(row["details"]) if row else None
+
+    def find_import_receipt(self, tag: str, username: str, days: int) -> str | None:
+        """Read-only receipt lookup used before validating a keyed import."""
+        conn = get_db()
+        try:
+            with get_cursor(conn) as cur:
+                return self.import_receipt(cur, tag, username, days)
+        finally:
+            # Release the read transaction; nothing was written.
+            conn.rollback()
+
     def add_many(
         self,
         entries: list[dict[str, Any]],

@@ -46,6 +46,21 @@ def test_same_key_inserts_once_and_returns_the_first_result(pg_dsn):
         assert (second.imported, second.skipped, second.replayed) == (2, 0, True)
         assert other_key.replayed is False
         assert total == 4  # first import + a genuinely new key, never the replay
+
+        # The vehicle is no longer eligible: the same key still gets the receipt,
+        # while a new key is judged on the current vehicles (nothing imported).
+        vehicle_repo.get_active.return_value = None
+        with (
+            patch("backend.infrastructure.repositories.fuel.get_db", return_value=conn),
+            patch("backend.infrastructure.repositories.fuel.invalidate_prefix"),
+            patch("backend.infrastructure.repositories.fuel.invalidate_tags"),
+        ):
+            retry = use_case.run(cmd)
+            fresh = use_case.run(
+                ImportFuelCommand(rows=rows, added_by="it-user", import_key="it-replay-key-0003")
+            )
+        assert (retry.imported, retry.skipped, retry.replayed) == (2, 0, True)
+        assert (fresh.imported, fresh.replayed) == (0, False)
     finally:
         conn.rollback()
         with conn.cursor() as cur:

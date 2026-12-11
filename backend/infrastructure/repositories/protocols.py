@@ -190,6 +190,10 @@ class FuelRepositoryProtocol(Protocol):
         added_by: str,
     ) -> None: ...
 
+    def import_receipt(self, cur: Any, tag: str, username: str, days: int) -> str | None: ...
+
+    def find_import_receipt(self, tag: str, username: str, days: int) -> str | None: ...
+
     def add_many(
         self,
         entries: list[dict[str, Any]],
