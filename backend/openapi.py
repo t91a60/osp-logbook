@@ -557,8 +557,12 @@ def build_openapi() -> dict[str, Any]:
                         "401": {"description": "Brak sesji"},
                         "413": {
                             "description": (
-                                "Żądanie za duże (produkcja: ponad 2 MiB); odpowiedź JSON "
-                                "z `code: payload_too_large`"
+                                "Żądanie za duże (produkcja: ponad 2 MiB). Odpowiedź JSON "
+                                "z `code: payload_too_large` zwraca Flask oraz nginx w "
+                                "dokumentowanej konfiguracji (`location /api/` z "
+                                "`error_page 413 = @json413`). W konfiguracji bez tego "
+                                "bloku nginx odrzuca zbyt duże żądanie przed Flaskiem i "
+                                "odpowiada stroną HTML 413; nic nie zostało zaimportowane."
                             )
                         },
                         "403": {"description": "Błędny token CSRF"},

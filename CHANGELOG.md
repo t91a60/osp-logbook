@@ -29,13 +29,24 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   zdarzeń w tej samej transakcji co wpisy, okno 7 dni). Przy nieznanym wyniku
   strona nie obiecuje „spróbuj ponownie”, tylko każe sprawdzić listę tankowań.
   Limit pliku pochodzi z konfiguracji (`MAX_CONTENT_LENGTH` minus narzut
-  multipart), a odpowiedź 413 dla `/api/` jest w JSON. Uwaga dla integracji: w
+  multipart), a odpowiedź 413 dla `/api/` jest w JSON, gdy zwraca ją Flask albo
+  nginx ze skonfigurowanym `error_page 413 = @json413` (przykład w
+  `etc/nginx/`); nginx bez tego bloku odrzuca zbyt duże żądanie przed Flaskiem
+  stroną HTML 413, a strona importu traktuje każde 413 jako odrzucenie rozmiaru
+  (nic nie zaimportowano), niezależnie od treści odpowiedzi. Uwaga dla integracji: w
   produkcji (żądanie max 2 MiB) limit samego pliku CSV to 2 080 768 bajtów
   (2 MiB minus 16 KiB), więc plik tuż poniżej 2 MiB, który wcześniej przechodził,
   dostanie teraz 400; opisane w OpenAPI i docs/DEPLOYMENT.md. Ponowienie z tym
   samym kluczem chroni przed duplikatami tylko w oknie 7 dni, a prawidłowy
   wynik wcześniej zatwierdzonego pliku ma pierwszeństwo przed bieżącą
-  walidacją pojazdów.
+  walidacją pojazdów. Klucz importu jest wiązany z kontem (identyfikator
+  użytkownika w dzienniku zdarzeń), nie z nazwą użytkownika: następca konta o tej
+  samej nazwie ani wpisy sprzed tej zmiany nie dostają cudzego wyniku. Strona
+  importu wylicza klucz z SHA-256 zawartości pliku (plik o tej samej nazwie,
+  rozmiarze i dacie, ale innej treści dostaje nowy klucz) i zapamiętuje próbę o
+  nieznanym wyniku w `localStorage` na czas okna powtórzeń, więc ponowienie po
+  zamknięciu i otwarciu strony użyje pierwotnego klucza; jednoznaczna odpowiedź
+  usuwa wpis. Bez `crypto.subtle` (HTTP) klucz jest tylko w pamięci strony.
 - Użytkownicy: „Resetuj 2FA” jest powiązany z widzianą rejestracją 2FA (token
   HMAC, bez sekretu w HTML); nieaktualny formularz nie kasuje nowego faktora.
 - Sprzęt: nagłówki grupują po identyfikatorze pojazdu, nie po nazwie (wielkość
