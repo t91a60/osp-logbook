@@ -89,6 +89,7 @@
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
           <input type="hidden" name="action" value="reset_2fa" />
           <input type="hidden" name="uid" value="{{ u.id }}" />
+          <input type="hidden" name="enrollment_token" value="{{ u.enrollment_token }}" />
           <button type="submit" class="btn btn-secondary btn-sm" aria-label="Resetuj 2FA użytkownika {{ u.username }}">Resetuj 2FA</button>
         </form>
         {% endif %}
