@@ -30,6 +30,7 @@ from backend.helpers import (
     normalize_iso_date,
     parse_trip_equipment_form,
 )
+from backend.infrastructure.repositories.search import public_row, search_all
 from backend.services.cache_service import get_or_set
 
 # Limity importu CSV: chronią pamięć procesu i czas przetwarzania żądania.
@@ -410,75 +411,7 @@ def register_routes(app: Flask) -> None:
     def api_search() -> ResponseReturnValue:
         """Full-text search across trips, fuel, maintenance by notes/driver/purpose."""
         query = request.args.get("q", "").strip()
-        if len(query) < 2 or len(query) > 100:
-            return jsonify([])
-
-        from backend.db import get_cursor, get_db
-
-        conn = get_db()
-        cur = get_cursor(conn)
-        try:
-            pattern = f"%{query}%"
-            cur.execute(
-                """
-                SELECT 'trip' AS type, t.id, t.date, t.driver, t.purpose, t.notes,
-                       v.name AS vehicle_name
-                FROM trips t
-                JOIN vehicles v ON t.vehicle_id = v.id
-                WHERE t.deleted_at IS NULL
-                  AND (t.driver ILIKE %s OR t.purpose ILIKE %s OR t.notes ILIKE %s)
-                ORDER BY t.date DESC LIMIT 20
-                """,
-                (pattern, pattern, pattern),
-            )
-            trips = cur.fetchall()
-
-            cur.execute(
-                """
-                SELECT 'fuel' AS type, f.id, f.date, f.driver, f.notes,
-                       v.name AS vehicle_name
-                FROM fuel f
-                JOIN vehicles v ON f.vehicle_id = v.id
-                WHERE f.deleted_at IS NULL
-                  AND (f.driver ILIKE %s OR f.notes ILIKE %s)
-                ORDER BY f.date DESC LIMIT 20
-                """,
-                (pattern, pattern),
-            )
-            fuels = cur.fetchall()
-
-            cur.execute(
-                """
-                SELECT 'maintenance' AS type, m.id, m.date, m.description, m.notes,
-                       v.name AS vehicle_name
-                FROM maintenance m
-                JOIN vehicles v ON m.vehicle_id = v.id
-                WHERE m.deleted_at IS NULL
-                  AND (m.description ILIKE %s OR m.notes ILIKE %s)
-                ORDER BY m.date DESC LIMIT 20
-                """,
-                (pattern, pattern),
-            )
-            maints = cur.fetchall()
-        finally:
-            cur.close()
-
-        results = []
-        for row in trips + fuels + maints:
-            results.append(
-                {
-                    "type": row["type"],
-                    "id": row["id"],
-                    "date": str(row["date"]),
-                    "vehicle": row.get("vehicle_name", ""),
-                    "driver": row.get("driver", ""),
-                    "description": row.get("purpose")
-                    or row.get("description")
-                    or row.get("notes", ""),
-                }
-            )
-
-        return jsonify(results)
+        return jsonify([public_row(row) for row in search_all(query)])
 
     # ── Audit History API ──────────────────────────────────────────────────
 

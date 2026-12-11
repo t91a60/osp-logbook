@@ -6,13 +6,14 @@ from psycopg2 import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from backend.application import UseCaseFactory
+from backend.config import Config
 from backend.db import get_cursor, get_db
 from backend.domain.exceptions import ForbiddenError, NotFoundError
 from backend.helpers import admin_required
 from backend.services.audit_service import AuditService
 from backend.services.cache_service import invalidate_prefix
 
-MIN_PASSWORD_LEN = 8
+MIN_PASSWORD_LEN = Config.PASSWORD_MIN_LENGTH
 
 
 def register_routes(app: Flask) -> None:

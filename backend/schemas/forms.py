@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from backend.config import Config
+
 
 @dataclass(slots=True, frozen=True)
 class LoginForm:
@@ -103,8 +105,8 @@ class UserAddForm:
             errors.append("Login musi miec co najmniej 3 znaki.")
         if not self.password:
             errors.append("Haslo jest wymagane.")
-        elif len(self.password) < 8:
-            errors.append("Haslo musi miec co najmniej 8 znakow.")
+        elif len(self.password) < Config.PASSWORD_MIN_LENGTH:
+            errors.append(f"Haslo musi miec co najmniej {Config.PASSWORD_MIN_LENGTH} znakow.")
         if not self.display_name:
             errors.append("Imie i nazwisko jest wymagane.")
         return errors
@@ -128,6 +130,6 @@ class UserChangePasswordForm:
             errors.append("Brak ID uzytkownika.")
         if not self.new_password:
             errors.append("Nowe haslo jest wymagane.")
-        elif len(self.new_password) < 8:
-            errors.append("Haslo musi miec co najmniej 8 znakow.")
+        elif len(self.new_password) < Config.PASSWORD_MIN_LENGTH:
+            errors.append(f"Haslo musi miec co najmniej {Config.PASSWORD_MIN_LENGTH} znakow.")
         return errors

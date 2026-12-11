@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 
 from flask import Flask
@@ -123,12 +124,37 @@ def create_app(config_class: object = None) -> Flask:
     return app
 
 
-app = create_app()
+_app_lock = threading.Lock()
+
+
+def __getattr__(name: str) -> Flask:
+    """Build the module-level app on first access, never at import time.
+
+    Importing ``app`` must stay free of startup work, so the WSGI application
+    lives in ``wsgi.py``. Legacy importers (``from app import app``, Gunicorn's
+    ``app:app``) are still served here, lazily, until their entrypoints move to
+    ``wsgi:app``. The instance is cached so every access returns the same app.
+    """
+    if name != "app":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    global app
+    with _app_lock:
+        # Re-check under the lock: another thread may have built it meanwhile.
+        if "app" not in globals():
+            app = create_app()
+    return app
+
 
 if __name__ == "__main__":
     if production_mode():
         raise SystemExit("Use Gunicorn to run OSP Logbook in production.")
 
+    # Use the canonical "app" module, not this "__main__" copy: route modules do
+    # "from app import get_limiter", so the factory must initialize that
+    # module's limiter or the login rate limit is silently skipped.
+    import app as canonical_app
+
+    app = canonical_app.app
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("OSP_DEV_HOST", "127.0.0.1")
     use_https = app.config.get("USE_HTTPS", False)

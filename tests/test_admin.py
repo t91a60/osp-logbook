@@ -1,7 +1,6 @@
 """Tests for backend/routes/admin.py — admin operations."""
 
 
-
 class TestVehicleRoutes:
     def test_vehicles_requires_admin(self, authenticated_client):
         """Non-admin accessing /pojazdy gets 403."""

@@ -47,7 +47,8 @@ Opis zmiennych środowiskowych: [Konfiguracja w README](README.md#konfiguracja).
 Minimalny zestaw przed commitem:
 
 ```bash
-ruff check backend tests app.py run.py
+ruff check backend tests app.py run.py wsgi.py
+ruff format --check backend tests app.py run.py wsgi.py
 pyright
 pytest tests/ -q
 node --test tests/js/*.test.cjs

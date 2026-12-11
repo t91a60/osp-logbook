@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from urllib.parse import urlsplit
 
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from flask.typing import ResponseReturnValue
@@ -23,6 +24,23 @@ from backend.helpers import (
 )
 from backend.services.audit_service import AuditService
 from backend.services.cache_service import get_vehicles_cached
+
+
+def _safe_redirect_target() -> str:
+    """Return the referrer only when it stays on this origin, else the trips page."""
+    referrer = request.referrer
+    if referrer:
+        try:
+            target = urlsplit(referrer)
+        except ValueError:
+            # Malformed URL (e.g. an unbalanced "[" in the host): fall back safely.
+            return url_for("trips")
+        if target.netloc:
+            if target.scheme in {"http", "https"} and target.netloc.lower() == request.host.lower():
+                return referrer
+        elif referrer.startswith("/") and not referrer.startswith("//") and "\\" not in referrer:
+            return referrer
+    return url_for("trips")
 
 
 def register_routes(app: Flask) -> None:
@@ -141,4 +159,4 @@ def register_routes(app: Flask) -> None:
             flash("Nie znaleziono wyjazdu.", "error")
         except ForbiddenError:
             flash("Brak uprawnień do usunięcia wyjazdu.", "error")
-        return redirect(request.referrer or url_for("trips"))
+        return redirect(_safe_redirect_target())

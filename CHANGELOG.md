@@ -1,0 +1,86 @@
+# Changelog
+
+Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
+[Keep a Changelog](https://keepachangelog.com/pl/1.1.0/), wersjonowanie zgodne z
+[Semantic Versioning](https://semver.org/lang/pl/).
+
+## [Unreleased]
+
+### Zmiany
+
+- Minimalna długość hasła ustawianego w panelu administratora to 12 znaków
+  (wcześniej 8); istniejące hasła pozostają ważne.
+- Wyszukiwanie w widoku HTML i w `/api/search` używa wspólnego zapytania.
+  JSON zwraca nadal tylko pola `type`, `id`, `date`, `vehicle`,
+  `driver` i `description`; znaki `%` i `_` w zapytaniu są dopasowywane dosłownie.
+- Migracja `20261208_0013` dodaje pięć indeksów trigramowych (GIN) dla
+  wyszukiwania. Indeksy są budowane w jednej transakcji bez `CONCURRENTLY`, więc
+  na czas budowy blokują zapisy do tabel `trips`, `fuel` i `maintenance`
+  (dla bazy jednej jednostki OSP to sekundy). Cofnięcie usuwa te indeksy; samo
+  przywrócenie starszego obrazu aplikacji ich nie usuwa, ale nie przeszkadzają
+  one starszej wersji. Polecenie `alembic downgrade` uruchomione z katalogu
+  głównego repozytorium nie działa (nie znajduje `backend/alembic.ini`, a plik
+  ini zawiera tylko zastępczy URL bazy), dlatego użyj z katalogu głównego, przy
+  ustawionym `DATABASE_URL` wdrożonej bazy (ta sama konfiguracja z `command.upgrade(cfg, 'head')`
+  pozwala wykonać migrację ręcznie przed restartem usługi; na większej bazie warto
+  tak zrobić, żeby budowa indeksów nie wydłużała startu workera Gunicorna
+  ponad `--timeout`):
+
+  ```bash
+  python -c "import os; from alembic import command; from alembic.config import Config; cfg = Config('backend/alembic.ini'); cfg.set_main_option('sqlalchemy.url', os.environ['DATABASE_URL'].replace('%', '%%')); command.downgrade(cfg, '20261207_0012')"
+  ```
+
+### Poprawki
+
+- Usunięcie wyjazdu przekierowuje tylko w obrębie tego samego originu
+  (nagłówek `Referer` z obcego hosta jest ignorowany) i nie kończy się już
+  błędem 500, gdy `Referer` jest nieprawidłowym adresem URL.
+- Zapisy wyjazdów, tankowań i wpisów serwisowych unieważniają teraz także cache
+  oznaczony tagiem `dashboard` (wcześniej czyszczony był tylko prefiks
+  `dashboard:`, więc karty pojazdów mogły być nieaktualne). Tag jest czyszczony po
+  usunięciu z cache ostatniego przebiegu pojazdu, więc awaria Redis przy tagach
+  nie zostawia nieaktualnego przebiegu.
+- Dodano blokadę wątków w fallbacku in-memory cache, aby równoległe żądania nie
+  uszkodziły jego stanu.
+- Uruchomienie `python app.py` używa tego samego limitera co trasy, więc limit
+  prób logowania działa także przy bezpośrednim uruchomieniu.
+- Usunięto przestarzały nagłówek `X-XSS-Protection`.
+- `scripts/osp-health.sh` nie przerywa się, gdy któraś z usług jest nieaktywna.
+- Specyfikacja OpenAPI jest zgodna z rzeczywistymi trasami i odpowiedziami:
+  pola wymagane w schematach formularzy, odpowiedź 401 (wygasła sesja) przy
+  operacjach GET, opis skąd wziąć token CSRF przed logowaniem, limit 2 MiB całego
+  żądania importu CSV (odpowiedź 413), dokładniejszy opis przekierowania po
+  logowaniu oraz brakujące wpisy `/api/session`, `/api/trips/active`
+  i `/api/trips/{trip_id}/finish`. Test pilnuje, żeby żadna trasa `/api/` nie
+  została pominięta.
+- Zależności: `flask==3.1.3`, `werkzeug>=3.1.9`, `gunicorn>=27.0.1`,
+  `redis>=8.2.0` i `qrcode>=8.2` w `pyproject.toml` i `requirements.txt`;
+  CI sprawdza, że oba pliki są zgodne.
+- Naprawiono import w `tests/conftest.py`, który przerywał zbieranie testów
+  jednostkowych przed inicjalizacją `backend.db`.
+- Testy integracyjne są pomijane, gdy środowisko testowe (Docker/testcontainers)
+  jest niedostępne, zamiast przerywać cały przebieg testów.
+- CI sprawdza także formatowanie (`ruff format --check`) i obejmuje `wsgi.py`.
+
+### Wdrożenie
+
+- Obraz Dockera bazuje na `python:3.12-slim-bookworm` (zgodnie z CI).
+- Punktem wejścia Gunicorna jest teraz `wsgi:app` (`Dockerfile`, jednostka
+  systemd, `docs/DEPLOYMENT.md`, `README.md`). Starsze `app:app` nadal działa
+  dzięki leniwemu `__getattr__` w `app.py`.
+- Moduł `wsgi` jest teraz częścią pakietu (`py-modules` w `pyproject.toml`), więc
+  `gunicorn wsgi:app` działa także po instalacji z samego wheel.
+- Utwardzono `etc/systemd/system/osp-logbook.service` dyrektywami sandboxingu
+  (`ProtectSystem=strict`, `NoNewPrivileges=yes`, `PrivateTmp=yes`,
+  `ProtectHome=yes`, `RestrictAddressFamilies`, puste
+  `CapabilityBoundingSet=`/`AmbientCapabilities=`) z zapisem wyłącznie do
+  `/run/osp-logbook` i `/var/log/osp-logbook`.
+- `MemoryDenyWriteExecute=yes` w jednostce systemd jest zakomentowane. Dyrektywa
+  blokuje pamięć jednocześnie zapisywalną i wykonywalną, której potrzebują
+  closure libffi (Python `ctypes`/`cffi`). Obecne zależności nie zawierają
+  `cffi`, `cryptography`, `argon2-cffi` ani `bcrypt`, ale nie sprawdzono tego na
+  działającym hoście z systemd, więc dyrektywę można włączyć dopiero po
+  potwierdzeniu, że usługa startuje i obsługuje żądania.
+- Udokumentowano w `etc/nginx/sites-available/osp-logbook.conf`, że przykład
+  wymaga terminacji TLS (certbot lub Cloudflare Tunnel) i gdzie ustawić
+  `OSP_TRUST_PROXY=1`.

@@ -143,7 +143,8 @@ class TestStartTripFactory:
     @patch("backend.application.trips.AuditService.log")
     def test_returns_existing_trip_for_same_mutation_id(self, mock_audit, use_case, trip_repo):
         trip_repo.get_by_client_mutation_id.return_value = {
-            "id": 77, "added_by": make_command().added_by,
+            "id": 77,
+            "added_by": make_command().added_by,
         }
 
         mutation_id = "123e4567-e89b-12d3-a456-426614174000"

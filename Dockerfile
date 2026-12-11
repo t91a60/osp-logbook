@@ -1,5 +1,5 @@
 # Etap budowy
-FROM python:3.15-slim-bookworm AS builder
+FROM python:3.12-slim-bookworm AS builder
 WORKDIR /app
 RUN apt-get update && apt-get install -y libpq-dev gcc \
     && rm -rf /var/lib/apt/lists/*
@@ -7,7 +7,7 @@ COPY requirements.txt .
 RUN pip wheel --no-cache-dir --wheel-dir /app/wheels -r requirements.txt
 
 # Środowisko docelowe
-FROM python:3.15-slim-bookworm
+FROM python:3.12-slim-bookworm
 WORKDIR /app
 COPY --from=builder /app/wheels /wheels
 COPY --from=builder /app/requirements.txt .
@@ -27,4 +27,4 @@ RUN addgroup --system --gid 1000 appuser \
 USER appuser
 
 EXPOSE 5000
-CMD ["gunicorn", "--config", "gunicorn.conf.py", "app:app"]
+CMD ["gunicorn", "--config", "gunicorn.conf.py", "wsgi:app"]

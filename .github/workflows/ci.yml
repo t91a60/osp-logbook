@@ -42,6 +42,30 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
+      # pyproject.toml is the single source of truth; requirements.txt must mirror it.
+      - name: Verify dependency manifests are in sync
+        run: |
+          python - <<'PY'
+          import pathlib
+          import tomllib
+
+          project = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          expected = sorted(dep.strip() for dep in project["project"]["dependencies"])
+          actual = sorted(
+              line.strip()
+              for line in pathlib.Path("requirements.txt").read_text(encoding="utf-8").splitlines()
+              if line.strip() and not line.strip().startswith("#")
+          )
+          if expected != actual:
+              missing = sorted(set(expected) - set(actual))
+              extra = sorted(set(actual) - set(expected))
+              raise SystemExit(
+                  f"requirements.txt is out of sync with pyproject.toml; "
+                  f"missing={missing} extra={extra}"
+              )
+          print(f"requirements.txt matches pyproject.toml ({len(actual)} dependencies)")
+          PY
+
       - name: Create virtualenv
         run: python -m venv .venv
 
@@ -51,7 +75,10 @@ jobs:
           .venv/bin/pip install -r requirements-dev.lock
 
       - name: Lint with ruff
-        run: .venv/bin/ruff check backend tests app.py run.py
+        run: .venv/bin/ruff check backend tests app.py run.py wsgi.py
+
+      - name: Check formatting with ruff
+        run: .venv/bin/ruff format --check backend tests app.py run.py wsgi.py
 
       - name: Type check with pyright
         run: .venv/bin/pyright

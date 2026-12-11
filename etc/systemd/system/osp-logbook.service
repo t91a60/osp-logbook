@@ -16,12 +16,29 @@ ExecStart=/opt/osp-logbook/venv/bin/gunicorn \
 	--timeout 30 \
 	--access-logfile /var/log/osp-logbook/access.log \
 	--error-logfile /var/log/osp-logbook/error.log \
-	app:app
+	wsgi:app
 ExecReload=/bin/kill -s HUP $MAINPID
 RuntimeDirectory=osp-logbook
 RuntimeDirectoryMode=0755
 Restart=on-failure
 RestartSec=5s
+
+# Sandboxing (systemd.exec). The service writes only to its runtime socket
+# directory and its log directory; everything else stays read-only.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/run/osp-logbook /var/log/osp-logbook
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+# MemoryDenyWriteExecute=yes is intentionally disabled. It blocks memory that is
+# writable and executable at once, which libffi closures (Python ctypes/cffi) and
+# other JIT-style code need. The current dependency set has no cffi, cryptography,
+# argon2-cffi or bcrypt, but that was not verified on a running systemd host, so
+# re-enable it only after confirming the service starts and serves requests.
+# MemoryDenyWriteExecute=yes
 
 [Install]
 WantedBy=multi-user.target

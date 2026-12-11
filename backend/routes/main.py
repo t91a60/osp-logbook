@@ -20,6 +20,7 @@ from flask.typing import ResponseReturnValue
 # still pass because get_or_set is mocked to call the loader directly).
 from backend.application.dashboard import GetDashboardUseCase
 from backend.helpers import login_required
+from backend.infrastructure.repositories.search import search_all
 from backend.services.cache_service import get_or_set
 
 
@@ -123,46 +124,7 @@ def register_routes(app: Flask) -> None:
     @login_required
     def search() -> ResponseReturnValue:
         query = request.args.get("q", "").strip()
-        results: list[dict] = []
-        if len(query) >= 2:
-            from backend.db import get_cursor, get_db
-
-            conn = get_db()
-            cur = get_cursor(conn)
-            try:
-                pattern = f"%{query}%"
-                cur.execute(
-                    "SELECT 'trip' AS type, t.id, t.date, t.driver, t.purpose, v.name AS vname "
-                    "FROM trips t JOIN vehicles v ON t.vehicle_id = v.id "
-                    "WHERE t.deleted_at IS NULL "
-                    "AND (t.driver ILIKE %s OR t.purpose ILIKE %s OR t.notes ILIKE %s) "
-                    "ORDER BY t.date DESC LIMIT 20",
-                    (pattern, pattern, pattern),
-                )
-                results.extend([dict(r) for r in cur.fetchall()])
-
-                cur.execute(
-                    "SELECT 'fuel' AS type, f.id, f.date, f.driver, f.notes, v.name AS vname "
-                    "FROM fuel f JOIN vehicles v ON f.vehicle_id = v.id "
-                    "WHERE f.deleted_at IS NULL "
-                    "AND (f.driver ILIKE %s OR f.notes ILIKE %s) "
-                    "ORDER BY f.date DESC LIMIT 20",
-                    (pattern, pattern),
-                )
-                results.extend([dict(r) for r in cur.fetchall()])
-
-                cur.execute(
-                    "SELECT 'maintenance' AS type, m.id, m.date, m.description, v.name AS vname "
-                    "FROM maintenance m JOIN vehicles v ON m.vehicle_id = v.id "
-                    "WHERE m.deleted_at IS NULL "
-                    "AND (m.description ILIKE %s OR m.notes ILIKE %s) "
-                    "ORDER BY m.date DESC LIMIT 20",
-                    (pattern, pattern),
-                )
-                results.extend([dict(r) for r in cur.fetchall()])
-            finally:
-                cur.close()
-
+        results = search_all(query)
         return render_template("search.html", query=query, results=results)
 
     @app.route("/import", endpoint="import_csv")

@@ -7,8 +7,30 @@ from testcontainers.postgres import PostgresContainer
 from testcontainers.redis import RedisContainer
 
 
+def _docker_is_reachable():
+    """Return True when a Docker daemon answers, so testcontainers can start."""
+    try:
+        import docker
+    except ImportError:
+        return False
+    try:
+        client = docker.from_env()
+        client.ping()
+    except Exception:  # Docker errors are diverse: missing socket, permission, down.
+        return False
+    return True
+
+
+def _postgres_available():
+    """PostgreSQL is runnable with an explicit DSN or a reachable Docker daemon."""
+    return bool(os.environ.get("OSP_TEST_POSTGRES_DSN")) or _docker_is_reachable()
+
+
 @pytest.fixture(scope="session")
 def redis_container():
+    # Gate Redis on its own prerequisites: postgres-only runs must not need it.
+    if not _docker_is_reachable():
+        pytest.skip("Redis integration tests require Docker or OSP_TEST_REDIS_URL")
     with RedisContainer("redis:7-alpine") as container:
         yield container
 
@@ -25,6 +47,9 @@ def redis_url(request):
 
 @pytest.fixture(scope="session")
 def pg_container():
+    # Gate PostgreSQL on its own prerequisites, independent of Redis.
+    if not _docker_is_reachable():
+        pytest.skip("PostgreSQL integration tests require Docker or OSP_TEST_POSTGRES_DSN")
     with PostgresContainer(
         "postgres:17-alpine",
         dbname="test_osp",
@@ -43,7 +68,12 @@ def pg_dsn(request):
 
 
 @pytest.fixture(scope="session", autouse=True)
-def apply_schema(pg_dsn):
+def apply_schema(request):
+    # Only prepare the schema when PostgreSQL itself is available; tests that
+    # need it request pg_dsn and skip there. Redis-only tests still run.
+    if not _postgres_available():
+        return
+    pg_dsn = request.getfixturevalue("pg_dsn")
     schema_path = pathlib.Path(__file__).resolve().parents[2] / "schema.sql"
     schema_sql = schema_path.read_text(encoding="utf-8")
     conn = psycopg2.connect(pg_dsn)

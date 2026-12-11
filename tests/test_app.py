@@ -56,7 +56,7 @@ class TestSecurityHeaders:
 
     def test_x_xss_protection(self, client):
         response = client.get("/login")
-        assert response.headers.get("X-XSS-Protection") == "1; mode=block"
+        assert "X-XSS-Protection" not in response.headers
 
     def test_content_security_policy_present(self, client):
         response = client.get("/login")

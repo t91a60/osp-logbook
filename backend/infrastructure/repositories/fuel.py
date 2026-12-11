@@ -10,7 +10,7 @@ from backend.domain.exceptions import ForbiddenError, NotFoundError
 from backend.helpers import build_date_where, paginate, parse_positive_int
 from backend.infrastructure.repositories.base import BaseRepository, _to_float, _to_int
 from backend.infrastructure.repositories.protocols import FuelRepositoryProtocol
-from backend.services.cache_service import invalidate_prefix
+from backend.services.cache_service import invalidate_prefix, invalidate_tags
 
 
 class FuelRepository(BaseRepository, FuelRepositoryProtocol):
@@ -51,10 +51,12 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
                     ),
                 )
             conn.commit()
-            # Invalidate dashboard snapshot and last-km cache so UIs refresh immediately
+            # Invalidate dashboard snapshot, tagged dashboard reads and last-km cache
+            # so UIs refresh immediately.
             try:
                 invalidate_prefix("dashboard:")
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
         except Exception:
@@ -111,6 +113,7 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
                 invalidate_prefix("dashboard:")
                 for vid in vehicle_ids:
                     invalidate_prefix(f"api:last_km:{vid}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
             return inserted
@@ -179,6 +182,7 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             try:
                 invalidate_prefix("dashboard:")
                 invalidate_prefix(f"api:last_km:{vehicle_id}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
         except Exception:
@@ -223,6 +227,7 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             try:
                 invalidate_prefix("dashboard:")
                 invalidate_prefix(f"api:last_km:{vid}")
+                invalidate_tags(["dashboard"])
             except Exception:
                 pass
         except Exception:

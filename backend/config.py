@@ -28,6 +28,10 @@ class Config:
     # ── MFA / TOTP (B.8) ──────────────────────────────────────────────────
     TOTP_ISSUER: str = os.environ.get("TOTP_ISSUER", "OSP Logbook")
 
+    # ── Password policy (T8) ──────────────────────────────────────────────
+    # Minimalna długość hasła dla kont tworzonych/zmienianych w panelu admina.
+    PASSWORD_MIN_LENGTH: int = 12
+
     if USE_HTTPS:
         PREFERRED_URL_SCHEME: str = "https"
 
@@ -52,8 +56,9 @@ class ProductionConfig(Config):
 
 def production_mode() -> bool:
     # Either supported launch flag makes startup fail closed.
-    return any(os.environ.get(key, "").strip().lower() == "production"
-               for key in ("APP_ENV", "FLASK_ENV"))
+    return any(
+        os.environ.get(key, "").strip().lower() == "production" for key in ("APP_ENV", "FLASK_ENV")
+    )
 
 
 def get_config() -> type[Config]:

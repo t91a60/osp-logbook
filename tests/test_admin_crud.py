@@ -34,7 +34,7 @@ class TestAdminUserManagement:
     @patch("backend.routes.admin.get_cursor")
     @patch("backend.routes.admin.get_db")
     def test_add_user_short_password(self, mock_get_db, mock_get_cursor, admin_client):
-        """Short password flashes error and does not insert."""
+        """Password below the 12-character minimum is rejected and not inserted."""
         mock_conn = MagicMock()
         mock_get_db.return_value = mock_conn
         mock_cur = MagicMock()
@@ -50,12 +50,39 @@ class TestAdminUserManagement:
                 "_csrf_token": csrf,
                 "action": "add",
                 "username": "newuser",
-                "password": "short",
+                "password": "strongpass1",  # 11 characters, one below the minimum
                 "display_name": "New User",
             },
         )
         assert response.status_code == 302
         mock_cur.execute.assert_not_called()
+
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_add_user_password_at_minimum_length(self, mock_get_db, mock_get_cursor, admin_client):
+        """A 12-character password meets the policy and is inserted."""
+        mock_conn = MagicMock()
+        mock_get_db.return_value = mock_conn
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.fetchall.return_value = []
+
+        with admin_client.session_transaction() as sess:
+            csrf = sess["_csrf_token"]
+
+        response = admin_client.post(
+            "/uzytkownicy",
+            data={
+                "_csrf_token": csrf,
+                "action": "add",
+                "username": "newuser",
+                "password": "strongpass12",  # exactly 12 characters
+                "display_name": "New User",
+            },
+        )
+        assert response.status_code == 302
+        mock_cur.execute.assert_called()
+        mock_conn.commit.assert_called()
 
     @patch("backend.routes.admin.get_cursor")
     @patch("backend.routes.admin.get_db")
@@ -113,7 +140,7 @@ class TestAdminUserManagement:
     @patch("backend.routes.admin.get_cursor")
     @patch("backend.routes.admin.get_db")
     def test_change_password_too_short(self, mock_get_db, mock_get_cursor, admin_client):
-        """Short new password flashes error."""
+        """New password below the 12-character minimum is rejected."""
         mock_conn = MagicMock()
         mock_get_db.return_value = mock_conn
         mock_cur = MagicMock()
@@ -129,7 +156,7 @@ class TestAdminUserManagement:
                 "_csrf_token": csrf,
                 "action": "change_pw",
                 "uid": "2",
-                "new_password": "short",
+                "new_password": "newpass1234",  # 11 characters, one below the minimum
             },
         )
         assert response.status_code == 302

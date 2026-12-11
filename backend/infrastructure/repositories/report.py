@@ -20,7 +20,9 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
     ) -> list[dict[str, Any]]:
         def _execute(cursor: Any) -> list[dict[str, Any]]:
             trip_where_parts = [
-                "t.deleted_at IS NULL", "t.status = 'COMPLETED'", "t.date BETWEEN %s AND %s",
+                "t.deleted_at IS NULL",
+                "t.status = 'COMPLETED'",
+                "t.date BETWEEN %s AND %s",
             ]
             trip_params = [first_day, last_day]
             if vid:
@@ -57,7 +59,9 @@ class ReportRepository(BaseRepository, ReportRepositoryProtocol):
     ) -> int:
         def _execute(cursor: Any) -> int:
             total_km_where_parts = [
-                "deleted_at IS NULL", "status = 'COMPLETED'", "date BETWEEN %s AND %s",
+                "deleted_at IS NULL",
+                "status = 'COMPLETED'",
+                "date BETWEEN %s AND %s",
             ]
             total_km_params = [first_day, last_day]
             if vid:

@@ -17,6 +17,11 @@ os.environ.setdefault("FLASK_ENV", "development")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-testing")
 os.environ.setdefault("DATABASE_URL", "postgresql://localhost/osp_test")
 
+# Import backend.db explicitly so a real import failure (for example a missing
+# runtime dependency) surfaces as ImportError here instead of being masked by
+# patch() as "AttributeError: module 'backend' has no attribute 'db'".
+from backend import db  # noqa: E402, F401
+
 with (
     patch.dict(os.environ, {"APP_ENV": "testing", "BOOTSTRAP_ADMIN_PASSWORD": ""}),
     patch("backend.db.apply_pending_migrations"),

@@ -92,7 +92,7 @@ def test_backup_restore_scripts(restore_databases, pg_dsn, tmp_path, monkeypatch
     assert archive.stat().st_mode & 0o777 == 0o600
     restore = script("osp-restore.sh", archive, dst_dsn, env=env)
     assert restore.returncode == 0, restore.stderr
-    assert "20261207_0012" in restore.stdout
+    assert "20261208_0013" in restore.stdout
     assert dst_dsn not in restore.stdout
     assert script("osp-restore.sh", archive, env=env).returncode != 0
     assert script("osp-restore.sh", archive, src_dsn, env=env).returncode != 0
