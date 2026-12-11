@@ -385,6 +385,10 @@ class EditFuelUseCase:
             raise ValidationError(str(exc)) from exc
         if liters is None:
             raise ValidationError("Podaj ilość paliwa.")
+        # Same rule as new entries and the DB check (liters > 0); any positive
+        # value is allowed, however small.
+        if not liters > 0:
+            raise ValidationError("Litry muszą być większe od zera.")
 
         try:
             cost = _to_float_field(cmd.cost, "Koszt")

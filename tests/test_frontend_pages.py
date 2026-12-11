@@ -66,7 +66,9 @@ class TestEditPages:
         assert 'for="fe-liters"' in html
         # Imported quantities may have many decimals and be below 0.01 l.
         liters = re.search(r'<input id="fe-liters"[^>]*>', html)
-        assert liters and 'step="any"' in liters.group(0) and 'min="0.001"' in liters.group(0)
+        assert liters and 'step="any"' in liters.group(0) and 'type="number"' in liters.group(0)
+        # No browser minimum: any positive quantity, however small, can be saved.
+        assert "min=" not in liters.group(0)
         assert "required" in liters.group(0)
         assert "Zapisz zmiany" in html
         assert 'name="_csrf_token"' in html
