@@ -14,14 +14,15 @@
     var limitLabel = form.dataset.limitLabel || "";
     var replayDays = parseInt(form.dataset.replayDays, 10) || 7;
     var endpoint = form.dataset.endpoint;
+    var accountId = form.dataset.accountId || "";
     var windowMs = replayDays * 24 * 60 * 60 * 1000;
 
-    // Attempts whose outcome is unknown, keyed by the SHA-256 of the file
-    // content: { signature: { key, ts } }. They live in localStorage so a retry
-    // after closing and reopening the page still sends the original key, and
-    // they expire with the server's replay window. A definite answer (success,
-    // rejection, 413) removes the entry. Without crypto.subtle (plain HTTP) the
-    // signature falls back to name+size+mtime and is only kept in memory.
+    // Attempts whose outcome is unknown: { "<account>:<signature>": { key, ts } }.
+    // The registry is always kept in memory, so a retry on this page reuses the
+    // key even when localStorage fails. localStorage is only an extra copy that
+    // lets a retry after closing and reopening the page send the original key;
+    // entries expire with the server's replay window. The account is part of the
+    // registry key, so one account never reuses or clears another's entry.
     var memory = {};
 
     function storage() {
@@ -32,7 +33,11 @@
       }
     }
 
-    function loadPending() {
+    function fresh(entry) {
+      return !!entry && typeof entry.key === "string" && Date.now() - entry.ts < windowMs;
+    }
+
+    function loadStored() {
       var store = storage();
       var pending = {};
       try {
@@ -40,17 +45,13 @@
       } catch (e) {
         pending = {};
       }
-      var now = Date.now();
-      Object.keys(pending).forEach(function (sig) {
-        var entry = pending[sig];
-        if (!entry || typeof entry.key !== "string" || !(now - entry.ts < windowMs)) {
-          delete pending[sig];
-        }
+      Object.keys(pending).forEach(function (id) {
+        if (!fresh(pending[id])) delete pending[id];
       });
       return pending;
     }
 
-    function savePending(pending) {
+    function saveStored(pending) {
       var store = storage();
       if (!store) return;
       try {
@@ -60,7 +61,7 @@
           store.removeItem(STORAGE_KEY);
         }
       } catch (e) {
-        /* storage full or blocked: the key still works within this page */
+        /* storage full or blocked: memory still holds the key for this page */
       }
     }
 
@@ -100,24 +101,32 @@
       };
     }
 
+    function registryId(sig) {
+      return accountId + ":" + sig.signature;
+    }
+
     function keyFor(sig) {
-      var pending = sig.persistent ? loadPending() : memory;
-      var entry = pending[sig.signature];
-      if (!entry) {
-        entry = { key: newKey(), ts: Date.now() };
-        pending[sig.signature] = entry;
+      var id = registryId(sig);
+      var entry = memory[id];
+      if (!fresh(entry) && sig.persistent) entry = loadStored()[id];
+      if (!fresh(entry)) entry = { key: newKey(), ts: Date.now() };
+      memory[id] = entry;
+      if (sig.persistent) {
+        var stored = loadStored();
+        stored[id] = entry;
+        saveStored(stored);
       }
-      if (sig.persistent) savePending(pending);
       return entry.key;
     }
 
+    // Only call when the import route established this key's outcome.
     function forget(sig) {
+      var id = registryId(sig);
+      delete memory[id];
       if (sig.persistent) {
-        var pending = loadPending();
-        delete pending[sig.signature];
-        savePending(pending);
-      } else {
-        delete memory[sig.signature];
+        var stored = loadStored();
+        delete stored[id];
+        saveStored(stored);
       }
     }
 
@@ -171,13 +180,14 @@
         body: formData,
         credentials: "same-origin",
       }).then(function (r) {
-        // 413 comes from nginx (HTML) or Flask (JSON) and means the request was
-        // refused before any import ran: a definite answer either way.
+        // 413 comes from nginx (HTML) or Flask (JSON) and means this request was
+        // refused before any import ran. It says nothing about an earlier
+        // attempt with the same key, so the key is kept.
         if (r.status === 413) {
-          forget(sig);
           showResult(
             false,
-            "Plik jest za duży dla serwera (limit " + limitLabel + "). Nic nie zaimportowano.",
+            "Plik jest za duży dla serwera (limit " + limitLabel + "). " +
+              "W tej próbie nic nie zaimportowano.",
           );
           return;
         }
@@ -190,16 +200,25 @@
           },
         ).then(function (res) {
           var data = res.data;
-          if (!data || res.status >= 500) {
-            // Unknown outcome: the batch may have been committed. Keep the key.
-            showUnknown();
+          // Only the import route's own success answer carries the marker.
+          var established =
+            !!data &&
+            res.status === 200 &&
+            data.success === true &&
+            (data.outcome === "imported" || data.outcome === "replayed");
+          if (!established) {
+            if (data && data.message && res.status < 500) {
+              showResult(false, data.message);
+            } else {
+              // Unknown outcome: the batch may have been committed. Keep the key.
+              showUnknown();
+            }
             return;
           }
           forget(sig);
-          var ok = !!data.success;
-          var message = data.message || (ok ? "Import zakończony." : "Błąd importu.");
-          showResult(ok && !data.errors, message);
-          if (ok) form.reset();
+          var message = data.message || "Import zakończony.";
+          showResult(!data.errors, message);
+          form.reset();
         });
       });
     }

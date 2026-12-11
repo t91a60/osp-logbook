@@ -33,7 +33,8 @@
 
     <form id="importForm" enctype="multipart/form-data" class="stack" novalidate
           data-limit-bytes="{{ csv_limit_bytes }}" data-limit-label="{{ csv_limit_label }}"
-          data-replay-days="{{ replay_window_days }}" data-endpoint="{{ url_for('api_import_csv') }}">
+          data-replay-days="{{ replay_window_days }}"
+          data-account-id="{{ session.get('user_id', '') }}" data-endpoint="{{ url_for('api_import_csv') }}">
       <div class="form-field">
         <label class="form-label" for="csvFile">Plik CSV *</label>
         <input type="file" id="csvFile" name="file" accept=".csv,text/csv" class="form-input" required aria-describedby="importResult" />

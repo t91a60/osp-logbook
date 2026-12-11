@@ -466,6 +466,9 @@ def register_routes(app: Flask) -> None:
     @limiter.limit("10 per minute")
     def api_import_csv() -> ResponseReturnValue:
         """Import fuel entries from CSV file."""
+        # Answers produced before the import ran say nothing about an earlier
+        # attempt with the same key, so they carry no outcome marker and the
+        # browser keeps its pending key.
         if "file" not in request.files:
             return _json_error("Brak pliku CSV.", 400)
 
@@ -518,12 +521,20 @@ def register_routes(app: Flask) -> None:
                     "errors": errors,
                     "message": message,
                     "replayed": outcome.replayed,
+                    # The import ran and its outcome is known: the browser may
+                    # drop the pending key.
+                    "outcome": "replayed" if outcome.replayed else "imported",
                 }
             )
         except UnicodeDecodeError:
             current_app.logger.warning("CSV import: plik nie jest zakodowany w UTF-8")
             return _json_error("Plik CSV musi być zakodowany w UTF-8.", 400)
+        except DomainError:
+            # Raised by the use case before it writes: nothing was committed.
+            raise
         except Exception:
             # Szczegóły wyjątku tylko do logów — klient dostaje komunikat ogólny.
+            # The commit outcome is unknown here (e.g. the connection dropped
+            # while committing), so no outcome marker: the browser keeps the key.
             current_app.logger.exception("CSV import error")
             return _json_error("Błąd odczytu pliku CSV.", 400)

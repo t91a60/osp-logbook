@@ -170,6 +170,7 @@ class TestImportApi:
         assert mock_run.call_args.args[0].import_key == KEY
         assert mock_run.call_args.args[0].user_id == 1  # session account, not the name
         assert body["replayed"] is True and body["imported"] == 4
+        assert body["outcome"] == "replayed"
         assert "Nic nie dodano ponownie" in body["message"]
 
     @patch("backend.routes.api.ImportFuelUseCase.execute_outcome")
@@ -178,6 +179,7 @@ class TestImportApi:
 
         assert response.status_code == 400
         assert response.get_json()["message"] == "Nieprawidłowy klucz importu."
+        assert "outcome" not in response.get_json()  # rejected before the import ran
         mock_run.assert_not_called()
 
     @patch("backend.routes.api.ImportFuelUseCase.execute_outcome")
@@ -189,6 +191,7 @@ class TestImportApi:
         assert response.status_code == 200
         assert mock_run.call_args.args[0].import_key is None
         assert response.get_json()["replayed"] is False
+        assert response.get_json()["outcome"] == "imported"
 
 
 class TestUploadLimit:
@@ -314,3 +317,10 @@ class TestImportPageScript:
         assert "tylko w ciągu" in script and "replayDays" in script
         assert "spróbuj ponownie" not in script.lower()
         assert 'formData.append("import_key"' in script
+
+
+class TestImportPageAccount:
+    @patch("backend.routes.main.get_vehicles_cached", return_value=[])
+    def test_page_exposes_the_account_id_for_the_pending_registry(self, _v, authenticated_client):
+        html = authenticated_client.get("/import").get_data(as_text=True)
+        assert 'data-account-id="1"' in html

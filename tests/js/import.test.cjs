@@ -38,8 +38,18 @@ function memoryStorage() {
   };
 }
 
+function throwingStorage() {
+  const boom = () => {
+    throw new Error("storage blocked");
+  };
+  return { getItem: boom, setItem: boom, removeItem: boom };
+}
+
 // A page load. Pass the same storage to simulate closing and reopening the page.
-function page(respond, { storage = memoryStorage(), subtle = webcrypto.subtle } = {}) {
+function page(
+  respond,
+  { storage = memoryStorage(), subtle = webcrypto.subtle, account = "1" } = {},
+) {
   const handlers = {};
   const posts = [];
   const form = node({
@@ -48,6 +58,7 @@ function page(respond, { storage = memoryStorage(), subtle = webcrypto.subtle } 
       limitLabel: "1 KB",
       replayDays: "7",
       endpoint: "/api/import/csv",
+      accountId: account,
     },
     addEventListener: (type, fn) => (handlers[type] = fn),
     reset() {
@@ -110,16 +121,17 @@ function page(respond, { storage = memoryStorage(), subtle = webcrypto.subtle } 
 
 const json = (status, body) => () =>
   Promise.resolve({ status, json: () => Promise.resolve(body) });
-const ok = json(200, { success: true, message: "OK" });
+const ok = json(200, { success: true, message: "OK", outcome: "imported" });
 const lost = () => Promise.reject(new Error("network"));
 const html413 = () =>
   Promise.resolve({ status: 413, json: () => Promise.reject(new SyntaxError("not json")) });
-const text = (p) => p.result.children[0].textContent;
+const text = (p) => p.result.children[p.result.children.length - 1].textContent;
+const sequence = (...responses) => (n) => responses[Math.min(n, responses.length) - 1]();
 
 test("file input and button are disabled until the request settles", async () => {
   let release;
   const p = page(
-    () => new Promise((resolve) => (release = () => resolve({ status: 200, json: () => Promise.resolve({ success: true }) }))),
+    () => new Promise((resolve) => (release = () => resolve({ status: 200, json: () => Promise.resolve({ success: true, outcome: "imported" }) }))),
   );
   p.pick("a.csv");
   const done = p.submit();
@@ -133,11 +145,11 @@ test("file input and button are disabled until the request settles", async () =>
 });
 
 test("retrying the same content after an unknown outcome reuses its key", async () => {
-  const p = page((n) => (n === 1 ? lost() : ok()));
+  const p = page(sequence(lost, ok));
   p.pick("a.csv");
   await p.submit();
   assert.match(text(p), /7 dni/);
-  p.pick("a.csv"); // re-selected: a new File object with the same content
+  p.pick("a.csv");
   await p.submit();
   assert.equal(p.posts.length, 2);
   assert.equal(p.posts[0].key, p.posts[1].key);
@@ -163,7 +175,7 @@ test("the pending key survives closing and reopening the page", async () => {
   await reopened.submit();
   assert.equal(reopened.posts[0].key, first.posts[0].key);
 
-  // A definite answer removed it: importing the same file again is a new import.
+  // The established outcome removed it: importing the same file again is a new import.
   const later = page(ok, { storage });
   later.pick("a.csv");
   await later.submit();
@@ -176,8 +188,8 @@ test("pending keys expire with the replay window", async () => {
   first.pick("a.csv");
   await first.submit();
   const stored = JSON.parse(storage.getItem("osp-import-pending"));
-  const sig = Object.keys(stored)[0];
-  stored[sig].ts = Date.now() - 8 * 24 * 60 * 60 * 1000;
+  const id = Object.keys(stored)[0];
+  stored[id].ts = Date.now() - 8 * 24 * 60 * 60 * 1000;
   storage.setItem("osp-import-pending", JSON.stringify(stored));
 
   const reopened = page(ok, { storage });
@@ -186,34 +198,114 @@ test("pending keys expire with the replay window", async () => {
   assert.notEqual(reopened.posts[0].key, first.posts[0].key);
 });
 
-test("a rejection with a body (4xx) is definite and discards the key", async () => {
-  const p = page(json(400, { success: false, message: "Zły plik" }));
+test("an established success clears the key, so the next import of the file is new", async () => {
+  const p = page(ok);
   p.pick("a.csv");
   await p.submit();
   p.pick("a.csv");
   await p.submit();
   assert.notEqual(p.posts[0].key, p.posts[1].key);
-  assert.equal(text(p), "Zły plik");
+  assert.equal(text(p), "OK");
 });
 
-test("HTTP 413 is a definite size rejection, JSON or not", async () => {
-  for (const respond of [html413, json(413, { success: false, code: "payload_too_large" })]) {
-    const p = page(respond);
+test("a JSON rejection from the route keeps an earlier unresolved key", async () => {
+  const refusals = [
+    json(400, { success: false, message: "Plik musi mieć rozszerzenie .csv." }),
+    json(403, { success: false, message: "CSRF", code: "csrf_invalid" }),
+    json(400, { success: false, message: "CSRF", code: "csrf_invalid" }),
+    json(429, { success: false, message: "Za dużo" }),
+    json(401, { success: false, message: "Zaloguj się" }),
+  ];
+  for (const refusal of refusals) {
+    const p = page(sequence(lost, refusal, lost));
     p.pick("a.csv");
     await p.submit();
-    assert.match(text(p), /za duży dla serwera.*Nic nie zaimportowano/);
+    p.pick("a.csv");
+    await p.submit();
+    p.pick("a.csv");
+    await p.submit();
+    assert.equal(p.posts[1].key, p.posts[0].key);
+    assert.equal(p.posts[2].key, p.posts[0].key);
+  }
+});
+
+test("unknown outcome, then 401, keeps the key across reopening and re-login", async () => {
+  const storage = memoryStorage();
+  const first = page(sequence(lost, json(401, { success: false, message: "Zaloguj się" })), {
+    storage,
+  });
+  first.pick("a.csv");
+  await first.submit();
+  first.pick("a.csv");
+  await first.submit();
+
+  const relogged = page(ok, { storage });
+  relogged.pick("a.csv");
+  await relogged.submit();
+  assert.equal(relogged.posts[0].key, first.posts[0].key);
+});
+
+test("HTTP 413 is a definite size rejection of this attempt but keeps the key", async () => {
+  for (const respond of [html413, json(413, { success: false, code: "payload_too_large" })]) {
+    const storage = memoryStorage();
+    const p = page(sequence(lost, respond, lost), { storage });
+    p.pick("a.csv");
+    await p.submit();
+    p.pick("a.csv");
+    await p.submit();
+    assert.match(text(p), /za duży dla serwera.*W tej próbie nic nie zaimportowano/);
     assert.doesNotMatch(text(p), /Nie wiadomo/);
     assert.equal(p.btn.disabled, false);
     p.pick("a.csv");
     await p.submit();
-    assert.notEqual(p.posts[0].key, p.posts[1].key);
-    assert.equal(p.storage.getItem("osp-import-pending"), null);
+    p.pick("a.csv");
+    assert.equal(p.posts[1].key, p.posts[0].key);
+    assert.equal(p.posts[2].key, p.posts[0].key);
+    assert.notEqual(storage.getItem("osp-import-pending"), null);
   }
+});
+
+test("a 200 without the outcome marker does not clear the key", async () => {
+  const p = page(sequence(lost, json(200, { success: true, message: "OK" }), lost));
+  p.pick("a.csv");
+  await p.submit();
+  p.pick("a.csv");
+  await p.submit();
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(p.posts[2].key, p.posts[0].key);
+});
+
+test("accounts sharing a browser do not reuse or clear each other's key", async () => {
+  const storage = memoryStorage();
+  const a = page(() => lost(), { storage, account: "1" });
+  a.pick("a.csv");
+  await a.submit();
+
+  const b = page(ok, { storage, account: "2" });
+  b.pick("a.csv");
+  await b.submit();
+  assert.notEqual(b.posts[0].key, a.posts[0].key);
+
+  const aBack = page(ok, { storage, account: "1" });
+  aBack.pick("a.csv");
+  await aBack.submit();
+  assert.equal(aBack.posts[0].key, a.posts[0].key);
+});
+
+test("a throwing localStorage keeps the key in memory for an in-page retry", async () => {
+  const p = page(sequence(lost, ok), { storage: throwingStorage() });
+  p.pick("a.csv");
+  await p.submit();
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(p.posts.length, 2);
+  assert.equal(p.posts[0].key, p.posts[1].key);
 });
 
 test("without crypto.subtle the key is only kept in memory by name, size and mtime", async () => {
   const storage = memoryStorage();
-  const p = page((n) => (n === 1 ? lost() : ok()), { storage, subtle: null });
+  const p = page(sequence(lost, ok), { storage, subtle: null });
   p.pick("a.csv");
   await p.submit();
   p.pick("a.csv");

@@ -42,11 +42,17 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   walidacją pojazdów. Klucz importu jest wiązany z kontem (identyfikator
   użytkownika w dzienniku zdarzeń), nie z nazwą użytkownika: następca konta o tej
   samej nazwie ani wpisy sprzed tej zmiany nie dostają cudzego wyniku. Strona
-  importu wylicza klucz z SHA-256 zawartości pliku (plik o tej samej nazwie,
-  rozmiarze i dacie, ale innej treści dostaje nowy klucz) i zapamiętuje próbę o
-  nieznanym wyniku w `localStorage` na czas okna powtórzeń, więc ponowienie po
-  zamknięciu i otwarciu strony użyje pierwotnego klucza; jednoznaczna odpowiedź
-  usuwa wpis. Bez `crypto.subtle` (HTTP) klucz jest tylko w pamięci strony.
+  importu rozpoznaje plik po SHA-256 jego zawartości (plik o tej samej nazwie,
+  rozmiarze i dacie, ale innej treści dostaje nowy klucz); bez `crypto.subtle`
+  (HTTP) rozpoznaje go po nazwie, rozmiarze i dacie modyfikacji, więc różne pliki
+  o tych samych metadanych mogą po nieznanym wyniku użyć tego samego klucza.
+  Próbę o nieznanym wyniku trzyma w pamięci strony, a dodatkowo w `localStorage`
+  (osobno dla każdego konta) na czas okna powtórzeń. Ponowienie po zamknięciu i
+  otwarciu strony użyje pierwotnego klucza tylko wtedy, gdy `localStorage`
+  działa; gdy jest zablokowany lub pełny, ponowienie na tej samej stronie nadal
+  używa klucza, ale po jej ponownym otwarciu powstanie nowy. Klucz usuwa tylko
+  odpowiedź trasy importu z wynikiem (`outcome`); odmowy logowania, CSRF, limitu
+  rozmiaru i limitu prób go nie usuwają.
 - Użytkownicy: „Resetuj 2FA” jest powiązany z widzianą rejestracją 2FA (token
   HMAC, bez sekretu w HTML); nieaktualny formularz nie kasuje nowego faktora.
 - Sprzęt: nagłówki grupują po identyfikatorze pojazdu, nie po nazwie (wielkość
