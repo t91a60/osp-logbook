@@ -88,6 +88,8 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
 - Punktem wejścia Gunicorna jest teraz `wsgi:app` (`Dockerfile`, jednostka
   systemd, `docs/DEPLOYMENT.md`, `README.md`). Starsze `app:app` nadal działa
   dzięki leniwemu `__getattr__` w `app.py`.
+- Moduł `wsgi` jest teraz częścią pakietu (`py-modules` w `pyproject.toml`), więc
+  `gunicorn wsgi:app` działa także po instalacji z samego wheel.
 - Utwardzono `etc/systemd/system/osp-logbook.service` dyrektywami sandboxingu
   (`ProtectSystem=strict`, `NoNewPrivileges=yes`, `PrivateTmp=yes`,
   `ProtectHome=yes`, `RestrictAddressFamilies`, puste
