@@ -260,6 +260,28 @@ class TestListPages:
         assert "wybierz pojazd z listy powyżej" in html
         _assert_balanced_divs(html)
 
+    @patch("backend.routes.equipment.get_vehicles_cached", return_value=VEHICLES)
+    @patch("backend.routes.equipment.get_cursor")
+    @patch("backend.routes.equipment.get_db")
+    def test_equipment_headings_are_per_vehicle_not_per_name(
+        self, _db, mock_cursor, _vehicles, admin_client
+    ):
+        # "gba" vs "GBA" (case only) and two vehicles with the exact same name.
+        mock_cursor.return_value = _cursor(
+            fetchall=[
+                _item(1, "Pilarka", "GBA", "Pilarstwo", 1),
+                _item(2, "Wąż", "GBA", "Pilarstwo", 2),
+                _item(3, "Nosze", "gba", "Pilarstwo", 3),
+            ]
+        )
+
+        html = _html(admin_client.get("/sprzet"))
+
+        assert html.count('<h2 class="section-title') == 3
+        assert html.count(">GBA</h2>") == 2
+        assert html.count(">gba</h2>") == 1
+        assert html.count('class="list-section"') == 3
+
     @patch("backend.routes.logs.get_cursor")
     @patch("backend.routes.logs.get_db")
     def test_logs_empty_state(self, _db, mock_cursor, admin_client):

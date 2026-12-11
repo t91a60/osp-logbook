@@ -63,11 +63,12 @@
   {% endif %}
 
   {% if items %}
-  {% for vname, vitems in items|groupby('vname') %}
-  <h2 class="section-title{{ ' mt-20' if not loop.first }}">{{ vname }}</h2>
-  {% for category, citems in vitems|groupby('category') %}
+  {# Group by vehicle id: two vehicles may share a name (or differ only by case). #}
+  {% for vid, vitems in items|groupby('vehicle_id')|sort(attribute='list.0.vname') %}
+  <h2 class="section-title{{ ' mt-20' if not loop.first }}">{{ vitems[0].vname }}</h2>
+  {% for category, citems in vitems|groupby('category', case_sensitive=True) %}
   <p class="category-label">{{ category }}</p>
-  <div class="list-section" role="list" aria-label="{{ vname }}: {{ category }}">
+  <div class="list-section" role="list" aria-label="{{ vitems[0].vname }}: {{ category }}">
     {% for item in citems %}
     <div class="list-row" role="listitem">
       <div class="list-row-body">
