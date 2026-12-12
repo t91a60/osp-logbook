@@ -6,6 +6,66 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
 
 ## [Unreleased]
 
+### Interfejs
+
+- Naprawione szablony edycji tankowania, edycji wpisu serwisowego i importu CSV:
+  zepsute znaczniki Jinja powodowały błąd 500 przy każdym otwarciu tych stron.
+  Lista tankowań i lista serwisu mają teraz przycisk „Edytuj” (dla autora wpisu
+  i administratora).
+- Błędy HTTP (404, 403, 405, 400 i inne) w przeglądarce pokazują polską stronę
+  błędu zamiast domyślnej angielskiej strony Werkzeuga; API bez zmian.
+- Panel użytkowników: pole „Administrator” przy dodawaniu konta, oznaczenie roli
+  i stanu 2FA, przycisk „Resetuj 2FA” (akcja istniała tylko w backendzie), brak
+  przycisku usuwania własnego konta.
+- Pojazdy: poprawiony układ listy (niedomknięte znaczniki), typ pojazdu przy
+  edycji jest polem tekstowym z podpowiedziami, więc zapis nie kasuje typu spoza
+  listy.
+- Start: przyciski pojazdu nie wychodzą poza ekran telefonu; wskaźnik
+  synchronizacji jest ukryty, gdy nic nie czeka w kolejce, i nie zasłania paska
+  kart.
+- Import CSV: strona wysyła klucz importu (osobny dla każdego wybranego pliku),
+  więc ponowne wysłanie tego samego pliku po utracie odpowiedzi zwraca pierwszy
+  wynik zamiast dodawać wpisy drugi raz (klucz jest zapisany w dzienniku
+  zdarzeń w tej samej transakcji co wpisy, okno 7 dni). Przy nieznanym wyniku
+  strona nie obiecuje „spróbuj ponownie”, tylko każe sprawdzić listę tankowań.
+  Limit pliku pochodzi z konfiguracji (`MAX_CONTENT_LENGTH` minus narzut
+  multipart), a odpowiedź 413 dla `/api/` jest w JSON, gdy zwraca ją Flask albo
+  nginx ze skonfigurowanym `error_page 413 = @json413` (przykład w
+  `etc/nginx/`); nginx bez tego bloku odrzuca zbyt duże żądanie przed Flaskiem
+  stroną HTML 413, a strona importu traktuje każde 413 jako odrzucenie rozmiaru
+  (nic nie zaimportowano), niezależnie od treści odpowiedzi. Uwaga dla integracji: w
+  produkcji (żądanie max 2 MiB) limit samego pliku CSV to 2 080 768 bajtów
+  (2 MiB minus 16 KiB), więc plik tuż poniżej 2 MiB, który wcześniej przechodził,
+  dostanie teraz 400; opisane w OpenAPI i docs/DEPLOYMENT.md. Ponowienie z tym
+  samym kluczem chroni przed duplikatami tylko w oknie 7 dni, a prawidłowy
+  wynik wcześniej zatwierdzonego pliku ma pierwszeństwo przed bieżącą
+  walidacją pojazdów. Klucz importu jest wiązany z kontem (identyfikator
+  użytkownika w dzienniku zdarzeń), nie z nazwą użytkownika: następca konta o tej
+  samej nazwie ani wpisy sprzed tej zmiany nie dostają cudzego wyniku. Strona
+  importu rozpoznaje plik po SHA-256 jego zawartości (plik o tej samej nazwie,
+  rozmiarze i dacie, ale innej treści dostaje nowy klucz). Gdy skrót nie jest
+  dostępny (brak `crypto.subtle`, np. strona po HTTP, brak `File.arrayBuffer` albo
+  błąd odczytu lub liczenia skrótu), plik jest rozpoznawany po nazwie, rozmiarze i
+  dacie modyfikacji, więc różne pliki o tych samych metadanych mogą po nieznanym
+  wyniku użyć tego samego klucza. Klucz oparty na metadanych jest trzymany tylko
+  w pamięci strony, nigdy w `localStorage`, także gdy `localStorage` działa: po
+  zamknięciu i ponownym otwarciu strony powstanie nowy klucz. Klucz oparty na
+  skrócie zawartości trzyma pamięć strony, a dodatkowo `localStorage` (osobno dla
+  każdego konta) na czas okna powtórzeń; ponowienie po ponownym otwarciu strony
+  użyje go tylko wtedy, gdy `localStorage` działa (zablokowany lub pełny: ponowienie
+  na tej samej stronie nadal używa klucza, po ponownym otwarciu powstanie nowy).
+  Wpis zapisany w `localStorage` (wspólny dla kart) ma pierwszeństwo przed pamięcią
+  strony. Klucz usuwa tylko odpowiedź trasy importu z wynikiem (`outcome`) i tylko
+  dla dokładnie tego klucza, na który odpowiedziano (nowszy klucz tego samego pliku
+  z innej karty zostaje); odmowy logowania, CSRF, limitu rozmiaru i limitu prób go
+  nie usuwają.
+- Użytkownicy: „Resetuj 2FA” jest powiązany z widzianą rejestracją 2FA (token
+  HMAC, bez sekretu w HTML); nieaktualny formularz nie kasuje nowego faktora.
+- Sprzęt: nagłówki grupują po identyfikatorze pojazdu, nie po nazwie (wielkość
+  liter i duplikaty nazw nie łączą pojazdów).
+- Polskie znaki w etykietach i komunikatach, etykiety `for`/`id` w formularzach,
+  linki powrotu, puste stany z ikonami, poprawne grupowanie listy sprzętu.
+
 ### Zmiany
 
 - Minimalna długość hasła ustawianego w panelu administratora to 12 znaków

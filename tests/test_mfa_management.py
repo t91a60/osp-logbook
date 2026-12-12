@@ -186,6 +186,13 @@ class TestTwoFaDisable:
         mock_audit.assert_not_called()
 
 
+def _token(client, uid, secret, enabled):
+    from backend.routes.admin import enrollment_token
+
+    with client.application.app_context():
+        return enrollment_token(uid, secret, enabled)
+
+
 class TestAdminReset2Fa:
     @patch("backend.routes.admin.AuditService.log")
     @patch("backend.routes.admin.get_cursor")
@@ -196,11 +203,20 @@ class TestAdminReset2Fa:
         mock_get_db.return_value = mock_conn
         mock_cur = MagicMock()
         mock_get_cursor.return_value = mock_cur
-        mock_cur.fetchone.return_value = {"username": "konto"}
+        mock_cur.fetchone.return_value = {
+            "username": "konto",
+            "totp_secret": "SECRET",
+            "totp_enabled": True,
+        }
 
         resp = admin_client.post(
             "/uzytkownicy",
-            data={"_csrf_token": CSRF, "action": "reset_2fa", "uid": "7"},
+            data={
+                "_csrf_token": CSRF,
+                "action": "reset_2fa",
+                "uid": "7",
+                "enrollment_token": _token(admin_client, 7, "SECRET", True),
+            },
         )
 
         assert resp.status_code == 302
@@ -245,3 +261,97 @@ class TestAdminReset2Fa:
                 data={"_csrf_token": CSRF, "action": "reset_2fa", "uid": "7"},
             )
         assert resp.status_code == 403
+
+
+class TestReset2FaStaleForm:
+    """The reset form is bound to the enrollment the administrator saw."""
+
+    def _post(self, client, mock_get_cursor, row, token):
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.fetchone.return_value = row
+        data = {"_csrf_token": CSRF, "action": "reset_2fa", "uid": "7"}
+        if token is not None:
+            data["enrollment_token"] = token
+        resp = client.post("/uzytkownicy", data=data, follow_redirects=False)
+        return resp, mock_cur
+
+    @patch("backend.routes.admin.AuditService.log")
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_reenrolled_account_is_not_reset_by_stale_form(
+        self, mock_get_db, mock_get_cursor, mock_audit, admin_client
+    ):
+        stale = _token(admin_client, 7, "OLD-SECRET", True)
+        current = {"username": "konto", "totp_secret": "NEW-SECRET", "totp_enabled": True}
+
+        resp, cur = self._post(admin_client, mock_get_cursor, current, stale)
+
+        assert resp.status_code == 302
+        assert not [c for c in cur.execute.call_args_list if "totp_secret = NULL" in c.args[0]]
+        mock_get_db.return_value.commit.assert_not_called()
+        mock_get_db.return_value.rollback.assert_called()
+        mock_audit.assert_not_called()
+        with admin_client.session_transaction() as sess:
+            flashed = [m for _cat, m in sess.get("_flashes", [])]
+        assert any("zmienił się" in m and "potwierdź reset jeszcze raz" in m for m in flashed)
+
+    @patch("backend.routes.admin.AuditService.log")
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_non_ascii_token_is_rejected_gracefully(
+        self, mock_get_db, mock_get_cursor, mock_audit, admin_client
+    ):
+        row = {"username": "konto", "totp_secret": "S", "totp_enabled": True}
+
+        resp, cur = self._post(admin_client, mock_get_cursor, row, "zażółć-token-ąęść")
+
+        assert resp.status_code == 302  # flash + redirect, not a 500
+        assert not [c for c in cur.execute.call_args_list if "totp_secret = NULL" in c.args[0]]
+        mock_get_db.return_value.commit.assert_not_called()
+        mock_get_db.return_value.rollback.assert_called()
+        mock_audit.assert_not_called()
+
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_missing_token_is_rejected(self, mock_get_db, mock_get_cursor, admin_client):
+        row = {"username": "konto", "totp_secret": "S", "totp_enabled": True}
+
+        _resp, cur = self._post(admin_client, mock_get_cursor, row, None)
+
+        assert not [c for c in cur.execute.call_args_list if "totp_secret = NULL" in c.args[0]]
+        mock_get_db.return_value.commit.assert_not_called()
+
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_token_does_not_expose_secret_and_tracks_state(
+        self, mock_get_db, mock_get_cursor, admin_client
+    ):
+        enabled = _token(admin_client, 7, "JBSWY3DPEHPK3PXP", True)
+        assert "JBSWY3DPEHPK3PXP" not in enabled
+        assert enabled != _token(admin_client, 7, "JBSWY3DPEHPK3PXQ", True)
+        assert enabled != _token(admin_client, 7, None, False)
+        assert enabled != _token(admin_client, 8, "JBSWY3DPEHPK3PXP", True)
+
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_users_page_embeds_token_but_not_secret(
+        self, mock_get_db, mock_get_cursor, admin_client
+    ):
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.fetchall.return_value = [
+            {
+                "id": 7,
+                "username": "konto",
+                "display_name": "Konto",
+                "is_admin": False,
+                "totp_enabled": True,
+                "totp_secret": "JBSWY3DPEHPK3PXP",
+            }
+        ]
+
+        html = admin_client.get("/uzytkownicy").get_data(as_text=True)
+
+        assert _token(admin_client, 7, "JBSWY3DPEHPK3PXP", True) in html
+        assert "JBSWY3DPEHPK3PXP" not in html

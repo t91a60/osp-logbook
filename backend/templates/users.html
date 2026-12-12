@@ -1,156 +1,141 @@
-{% extends "base.html" %} {% block title %}Uzytkownicy – OSP Logbook{% endblock
-%} {% block content %}
+{% extends "base.html" %}
+{% block title %}Użytkownicy – OSP Logbook{% endblock %}
+{% block content %}
 <div class="page">
+  <a href="{{ url_for('more.more') }}" class="back-link">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+    Więcej
+  </a>
+
   <div class="form-section">
-    <div class="form-section-title">Dodaj nowego uzytkownika</div>
+    <div class="form-section-title">Dodaj nowego użytkownika</div>
     <form method="POST" action="{{ url_for('users') }}" autocomplete="off">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
       <input type="hidden" name="action" value="add" />
       <div class="form-grid full">
         <div class="form-field">
-          <label class="form-label">Imie i nazwisko *</label>
-          <input
-            type="text"
-            name="display_name"
-            class="form-input"
-            placeholder="np. Jan Kowalski"
-            required
-            autocomplete="off"
-          />
+          <label class="form-label" for="u-display">Imię i nazwisko *</label>
+          <input id="u-display" type="text" name="display_name" class="form-input" placeholder="np. Jan Kowalski" required autocomplete="off" />
         </div>
         <div class="form-field">
-          <label class="form-label">Login *</label>
-          <input
-            type="text"
-            name="username"
-            class="form-input"
-            placeholder="np. jkowalski"
-            autocomplete="off"
-            autocapitalize="none"
-            required
-          />
+          <label class="form-label" for="u-login">Login *</label>
+          <input id="u-login" type="text" name="username" class="form-input" placeholder="np. jkowalski" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="3" />
         </div>
         <div class="form-field">
-          <label class="form-label">Haslo *</label>
-          <input
-            type="password"
-            name="password"
-            class="form-input"
-            placeholder="Minimum 12 znakow"
-            autocomplete="new-password"
-            required
-            minlength="12"
-          />
+          <label class="form-label" for="u-password">Hasło *</label>
+          <input id="u-password" type="password" name="password" class="form-input" placeholder="Minimum {{ password_min_length }} znaków" autocomplete="new-password" required minlength="{{ password_min_length }}" />
+        </div>
+        <div class="form-field">
+          <label class="checkbox-row" for="u-admin">
+            <input id="u-admin" type="checkbox" name="is_admin" value="1" />
+            <span>Administrator (dostęp do pojazdów, użytkowników i logów)</span>
+          </label>
         </div>
       </div>
-      <button type="submit" class="btn btn-primary">Dodaj uzytkownika</button>
+      <button type="submit" class="btn btn-primary">Dodaj użytkownika</button>
     </form>
   </div>
 
-  <h2 class="section-title">Uzytkownicy ({{ users|length }})</h2>
+  <h2 class="section-title">Użytkownicy ({{ users|length }})</h2>
   {% if users %}
   <div role="list" aria-label="Lista użytkowników">
     {% for u in users %}
+    {% set is_me = u.id == session.get('user_id') %}
     <div class="entry" role="listitem">
       <div class="entry-header">
-        <div class="entry-vehicle">{{ u.display_name }}</div>
+        <span class="entry-vehicle">{{ u.display_name }}{% if is_me %} (Ty){% endif %}</span>
+        {% if u.is_admin %}<span class="badge">Administrator</span>{% endif %}
       </div>
-      <div class="entry-main">
-        <div class="entry-meta">
-          <div class="entry-username">@{{ u.username }}</div>
-        </div>
-        <div class="entry-actions">
-          <details class="user-details">
-            <summary class="user-summary">
-              <button type="button" class="btn btn-secondary mt-0">
-                Zmień haslo
-              </button>
-            </summary>
-            <div class="user-pw-wrap">
-              <form
-                method="POST"
-                action="{{ url_for('users') }}"
-                autocomplete="off"
-              >
-                <input
-                  type="hidden"
-                  name="_csrf_token"
-                  value="{{ csrf_token() }}"
-                />
-                <input type="hidden" name="action" value="change_pw" />
-                <input type="hidden" name="uid" value="{{ u.id }}" />
-                <div class="form-grid full">
-                  <div class="form-field">
-                    <label class="form-label">Nowe haslo *</label>
-                    <input
-                      type="password"
-                      name="new_password"
-                      class="form-input"
-                      placeholder="Minimum 12 znakow"
-                      autocomplete="new-password"
-                      required
-                      minlength="12"
-                    />
-                  </div>
+      <div class="entry-meta">
+        <span class="entry-username">@{{ u.username }}</span>
+        {% if u.totp_enabled %}
+        <span class="badge success">2FA włączone</span>
+        {% else %}
+        <span class="badge-muted">Bez 2FA</span>
+        {% endif %}
+      </div>
+      <div class="entry-actions">
+        <details class="user-details">
+          <summary class="user-summary btn btn-secondary btn-sm">Zmień hasło</summary>
+          <div class="user-pw-wrap">
+            <form method="POST" action="{{ url_for('users') }}" autocomplete="off">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="action" value="change_pw" />
+              <input type="hidden" name="uid" value="{{ u.id }}" />
+              <div class="form-grid full">
+                <div class="form-field">
+                  <label class="form-label" for="u-newpw-{{ u.id }}">Nowe hasło dla {{ u.username }} *</label>
+                  <input id="u-newpw-{{ u.id }}" type="password" name="new_password" class="form-input" placeholder="Minimum {{ password_min_length }} znaków" autocomplete="new-password" required minlength="{{ password_min_length }}" />
                 </div>
-                <button type="submit" class="btn btn-primary">
-                  Zmień haslo
-                </button>
-              </form>
-            </div>
-          </details>
-          <form
-            method="POST"
-            action="{{ url_for('users') }}"
-            class="user-delete-form"
-          >
-            <input
-              type="hidden"
-              name="_csrf_token"
-              value="{{ csrf_token() }}"
-            />
-            <input type="hidden" name="action" value="delete" />
-            <input type="hidden" name="uid" value="{{ u.id }}" />
-            <button type="submit" class="btn btn-secondary error-border mt-0">
-              Usun
-            </button>
-          </form>
-        </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Zapisz nowe hasło</button>
+            </form>
+          </div>
+        </details>
+        {% if u.totp_enabled %}
+        <form method="POST" action="{{ url_for('users') }}" class="user-reset2fa-form">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="reset_2fa" />
+          <input type="hidden" name="uid" value="{{ u.id }}" />
+          <input type="hidden" name="enrollment_token" value="{{ u.enrollment_token }}" />
+          <button type="submit" class="btn btn-secondary btn-sm" aria-label="Resetuj 2FA użytkownika {{ u.username }}">Resetuj 2FA</button>
+        </form>
+        {% endif %}
+        {% if not is_me %}
+        <form method="POST" action="{{ url_for('users') }}" class="delete-form user-delete-form">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="delete" />
+          <input type="hidden" name="uid" value="{{ u.id }}" />
+          <button type="submit" class="btn btn-danger btn-sm" aria-label="Usuń użytkownika {{ u.username }}">Usuń</button>
+        </form>
+        {% endif %}
       </div>
     </div>
-    </div>
-    {% endfor %} {% else %}
-    <div class="empty-state">
-      <div class="empty-state-emoji">USER</div>
-      <p>Brak uzytkownikow.</p>
-      <p class="empty-state-text">
-        Dodaj pierwszego uzytkownika w formularzu powyzej.
-      </p>
-    </div>
-    {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" /></svg></div>
+    <p>Brak użytkowników.</p>
+    <p class="empty-state-text">Dodaj pierwszego użytkownika w formularzu powyżej.</p>
+  </div>
+  {% endif %}
 
-    <div class="info-card">
-      <div class="info-card-title">Informacja</div>
-      <div class="info-card-body">
-        Hasla nie moga byc odzyskane — tylko zmienione. Zapamietaj hasla lub
-        zapisz je w bezpiecznym miejscu.
-      </div>
+  <div class="info-card">
+    <div class="info-card-title">Informacja</div>
+    <div class="info-card-body">
+      Haseł nie da się odczytać ani odzyskać, można je tylko zmienić. Po zmianie
+      hasła użytkownik zostaje wylogowany ze wszystkich urządzeń. Reset 2FA
+      pozwala zalogować się samym hasłem i ponownie skonfigurować aplikację.
     </div>
   </div>
-  {% endblock %} {% block extra_js %}
-  <script nonce="{{ csp_nonce() }}">
-    document.addEventListener("DOMContentLoaded", function () {
-      document.querySelectorAll(".user-delete-form").forEach(function (f) {
-        f.addEventListener("submit", function (e) {
-          if (
-            !confirm(
-              "Czy na pewno chcesz usunac tego uzytkownika? Tej operacji nie mozna cofnac.",
-            )
-          )
-            e.preventDefault();
-        });
+</div>
+{% endblock %}
+{% block extra_js %}
+<script nonce="{{ csp_nonce() }}">
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".user-delete-form").forEach(function (f) {
+      f.addEventListener("submit", function (e) {
+        if (!confirm("Czy na pewno usunąć tego użytkownika? Tej operacji nie można cofnąć.")) e.preventDefault();
       });
     });
-  </script>
-  {% endblock %}
-</div>
+    document.querySelectorAll(".user-reset2fa-form").forEach(function (f) {
+      f.addEventListener("submit", function (e) {
+        if (!confirm("Zresetować weryfikację dwuetapową tego użytkownika?")) e.preventDefault();
+      });
+    });
+  });
+</script>
+{% endblock %}

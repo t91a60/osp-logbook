@@ -39,7 +39,7 @@ def _valid_add_cmd(**overrides: Any):
     return AddFuelCommand(**defaults)
 
 
-def _insert_with_audit(entries, *, audit=None):
+def _insert_with_audit(entries, *, audit=None, guard=None):
     """Stand-in for FuelRepository.add_many, which runs the callback in-txn."""
     if audit is not None:
         audit(MagicMock())

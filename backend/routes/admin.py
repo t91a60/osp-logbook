@@ -1,6 +1,19 @@
 from __future__ import annotations
 
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+import hashlib
+import hmac
+from typing import Any
+
+from flask import (
+    Flask,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from flask.typing import ResponseReturnValue
 from psycopg2 import IntegrityError
 from werkzeug.security import generate_password_hash
@@ -14,6 +27,17 @@ from backend.services.audit_service import AuditService
 from backend.services.cache_service import invalidate_prefix
 
 MIN_PASSWORD_LEN = Config.PASSWORD_MIN_LENGTH
+
+
+def enrollment_token(uid: int, totp_secret: str | None, totp_enabled: bool) -> str:
+    """Opaque token bound to the 2FA enrollment an administrator is looking at.
+
+    It is an HMAC of the current enrollment state, so the form never carries the
+    secret itself, and it changes as soon as the factor is reset or re-enrolled.
+    """
+    key = str(current_app.secret_key or "").encode()
+    message = f"2fa-reset:{uid}:{int(bool(totp_enabled))}:{totp_secret or ''}".encode()
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
 
 
 def register_routes(app: Flask) -> None:
@@ -187,10 +211,10 @@ def register_routes(app: Flask) -> None:
                                 cur=cur,
                             )
                             conn.commit()
-                            flash("Uzytkownik dodany.", "success")
+                            flash("Użytkownik dodany.", "success")
                         except IntegrityError:
                             conn.rollback()
-                            flash("Login juz istnieje.", "error")
+                            flash("Login już istnieje.", "error")
                 elif action == "change_pw":
                     from backend.schemas import UserChangePasswordForm
 
@@ -227,7 +251,7 @@ def register_routes(app: Flask) -> None:
                                 cur=cur,
                             )
                             conn.commit()
-                            flash("Haslo zmienione.", "success")
+                            flash("Hasło zmienione.", "success")
                 elif action == "reset_2fa":
                     uid = request.form.get("uid")
                     try:
@@ -238,10 +262,30 @@ def register_routes(app: Flask) -> None:
                         flash("Nieprawidłowe ID użytkownika.", "error")
                         return redirect(url_for("users"))
 
-                    cur.execute("SELECT username FROM users WHERE id = %s", (uid_int,))
+                    # FOR UPDATE: the check and the reset see the same enrollment.
+                    cur.execute(
+                        "SELECT username, totp_secret, totp_enabled FROM users"
+                        " WHERE id = %s FOR UPDATE",
+                        (uid_int,),
+                    )
                     target = cur.fetchone()
                     if not target:
+                        conn.rollback()
                         flash("Użytkownik nie istnieje.", "error")
+                        return redirect(url_for("users"))
+
+                    submitted = request.form.get("enrollment_token", "")
+                    expected = enrollment_token(
+                        uid_int, target.get("totp_secret"), bool(target.get("totp_enabled"))
+                    )
+                    # Compare bytes: compare_digest raises TypeError on non-ASCII str.
+                    if not hmac.compare_digest(submitted.encode(), expected.encode()):
+                        conn.rollback()
+                        flash(
+                            "Stan weryfikacji dwuetapowej tego konta zmienił się. "
+                            "Odśwież stronę i potwierdź reset jeszcze raz.",
+                            "error",
+                        )
                         return redirect(url_for("users"))
 
                     cur.execute(
@@ -319,10 +363,18 @@ def register_routes(app: Flask) -> None:
                 return redirect(url_for("users"))
 
             cur.execute(
-                "SELECT id, username, display_name, is_admin, totp_enabled"
+                "SELECT id, username, display_name, is_admin, totp_enabled, totp_secret"
                 " FROM users ORDER BY display_name"
             )
-            all_users = cur.fetchall()
+            all_users: list[dict[str, Any]] = []
+            for row in cur.fetchall():
+                user = dict(row)
+                # The secret stays server-side; the page only gets a bound token.
+                secret = user.pop("totp_secret", None)
+                user["enrollment_token"] = enrollment_token(
+                    int(user["id"]), secret, bool(user.get("totp_enabled"))
+                )
+                all_users.append(user)
         finally:
             cur.close()
-        return render_template("users.html", users=all_users)
+        return render_template("users.html", users=all_users, password_min_length=MIN_PASSWORD_LEN)

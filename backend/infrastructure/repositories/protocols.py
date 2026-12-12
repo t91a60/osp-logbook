@@ -190,11 +190,16 @@ class FuelRepositoryProtocol(Protocol):
         added_by: str,
     ) -> None: ...
 
+    def import_receipt(self, cur: Any, tag: str, user_id: int | None, days: int) -> str | None: ...
+
+    def find_import_receipt(self, tag: str, user_id: int | None, days: int) -> str | None: ...
+
     def add_many(
         self,
         entries: list[dict[str, Any]],
         *,
         audit: Callable[[Any], None] | None = None,
+        guard: Callable[[Any], bool] | None = None,
     ) -> int: ...
 
     def get_by_id(self, entry_id: int | str) -> dict[str, Any] | None: ...

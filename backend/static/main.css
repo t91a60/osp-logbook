@@ -736,6 +736,22 @@ div[role="list"]:has(> .entry) {
   flex-wrap: wrap;
 }
 
+.list-row-actions .btn-secondary,
+.entry-actions .btn-secondary {
+  width: auto;
+  margin-top: 0;
+  background: var(--fill-2);
+}
+
+/* Secondary action ("Anuluj") stacked under the primary submit. */
+.btn-primary + .btn-secondary {
+  margin-top: 10px;
+}
+
+.form-section code {
+  overflow-wrap: anywhere;
+}
+
 .entry-plate {
   font-size: var(--font-footnote);
   font-family: var(--mono);
@@ -899,22 +915,23 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 /* ═══════════════════════════════════════════════════════════════════════════
    Vehicle cells (dashboard)
    ═══════════════════════════════════════════════════════════════════════════ */
+/* The cell stacks a tappable summary row over a row of action buttons. */
+.vehicle-cell {
+  display: block;
+  background: var(--fill);
+}
+
 .vehicle-cell-link {
   text-decoration: none;
   color: inherit;
-  display: block;
-}
-
-.vehicle-cell {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 13px 16px;
-  background: var(--fill);
   transition: background-color 120ms var(--ease-out);
 }
 
-.vehicle-cell:active {
+.vehicle-cell-link:active {
   background: var(--fill-2);
 }
 
@@ -962,8 +979,15 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   line-height: 1.4;
 }
 
+.vehicle-cell-chevron {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .vehicle-cell-chevron::after {
   content: "";
+  display: block;
   width: 9px;
   height: 9px;
   border-right: 2px solid var(--label-4);
@@ -974,8 +998,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 }
 
 .vehicle-cell-actions {
-  margin-top: -1px;
-  padding: 0 0 16px;
+  padding: 0 16px 16px;
   background: var(--fill);
 }
 
@@ -995,6 +1018,8 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .vehicle-cell-btn {
   flex: 1;
+  text-align: center;
+  line-height: 1.2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1141,7 +1166,9 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, 1fr): date/number inputs have an intrinsic min width that
+     otherwise pushes the second column past the card edge on phones. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -1154,6 +1181,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .form-field.full {
@@ -2191,7 +2219,41 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 .user-summary {
   list-style: none;
   cursor: pointer;
-  display: inline-block;
+  display: inline-flex;
+}
+
+.user-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Checkbox row inside grouped forms (label wraps the input). */
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: var(--font-subheadline);
+  color: var(--label);
+  cursor: pointer;
+}
+
+.checkbox-row input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.badge-muted {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: var(--font-caption);
+  font-weight: 600;
+  background: var(--fill-2);
+  color: var(--label-2);
+  white-space: nowrap;
 }
 
 .user-pw-wrap {
@@ -2529,7 +2591,7 @@ body[data-endpoint="maintenance"] .page {
 /* Sync status indicator (P1.6) */
 .sync-status {
   position: fixed;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--tab-total) + 10px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
@@ -2543,8 +2605,9 @@ body[data-endpoint="maintenance"] .page {
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
+/* Nothing queued: stay out of the way instead of covering the tab bar. */
 .sync-status.sync-ok {
-  background: #1f7a3d;
+  display: none;
 }
 .sync-status.sync-pending {
   background: #b26a00;
