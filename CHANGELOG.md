@@ -43,16 +43,22 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   użytkownika w dzienniku zdarzeń), nie z nazwą użytkownika: następca konta o tej
   samej nazwie ani wpisy sprzed tej zmiany nie dostają cudzego wyniku. Strona
   importu rozpoznaje plik po SHA-256 jego zawartości (plik o tej samej nazwie,
-  rozmiarze i dacie, ale innej treści dostaje nowy klucz); bez `crypto.subtle`
-  (HTTP) rozpoznaje go po nazwie, rozmiarze i dacie modyfikacji, więc różne pliki
-  o tych samych metadanych mogą po nieznanym wyniku użyć tego samego klucza.
-  Próbę o nieznanym wyniku trzyma w pamięci strony, a dodatkowo w `localStorage`
-  (osobno dla każdego konta) na czas okna powtórzeń. Ponowienie po zamknięciu i
-  otwarciu strony użyje pierwotnego klucza tylko wtedy, gdy `localStorage`
-  działa; gdy jest zablokowany lub pełny, ponowienie na tej samej stronie nadal
-  używa klucza, ale po jej ponownym otwarciu powstanie nowy. Klucz usuwa tylko
-  odpowiedź trasy importu z wynikiem (`outcome`); odmowy logowania, CSRF, limitu
-  rozmiaru i limitu prób go nie usuwają.
+  rozmiarze i dacie, ale innej treści dostaje nowy klucz). Gdy skrót nie jest
+  dostępny (brak `crypto.subtle`, np. strona po HTTP, brak `File.arrayBuffer` albo
+  błąd odczytu lub liczenia skrótu), plik jest rozpoznawany po nazwie, rozmiarze i
+  dacie modyfikacji, więc różne pliki o tych samych metadanych mogą po nieznanym
+  wyniku użyć tego samego klucza. Klucz oparty na metadanych jest trzymany tylko
+  w pamięci strony, nigdy w `localStorage`, także gdy `localStorage` działa: po
+  zamknięciu i ponownym otwarciu strony powstanie nowy klucz. Klucz oparty na
+  skrócie zawartości trzyma pamięć strony, a dodatkowo `localStorage` (osobno dla
+  każdego konta) na czas okna powtórzeń; ponowienie po ponownym otwarciu strony
+  użyje go tylko wtedy, gdy `localStorage` działa (zablokowany lub pełny: ponowienie
+  na tej samej stronie nadal używa klucza, po ponownym otwarciu powstanie nowy).
+  Wpis zapisany w `localStorage` (wspólny dla kart) ma pierwszeństwo przed pamięcią
+  strony. Klucz usuwa tylko odpowiedź trasy importu z wynikiem (`outcome`) i tylko
+  dla dokładnie tego klucza, na który odpowiedziano (nowszy klucz tego samego pliku
+  z innej karty zostaje); odmowy logowania, CSRF, limitu rozmiaru i limitu prób go
+  nie usuwają.
 - Użytkownicy: „Resetuj 2FA” jest powiązany z widzianą rejestracją 2FA (token
   HMAC, bez sekretu w HTML); nieaktualny formularz nie kasuje nowego faktora.
 - Sprzęt: nagłówki grupują po identyfikatorze pojazdu, nie po nazwie (wielkość
