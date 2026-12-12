@@ -23,6 +23,9 @@
     // lets a retry after closing and reopening the page send the original key;
     // entries expire with the server's replay window. The account is part of the
     // registry key, so one account never reuses or clears another's entry.
+    // Other tabs share the stored copy, so the stored entry wins over this page's
+    // memory when both exist (it is never older), and a cleanup removes an entry
+    // only if it still holds the exact key that was answered.
     var memory = {};
 
     function storage() {
@@ -37,13 +40,15 @@
       return !!entry && typeof entry.key === "string" && Date.now() - entry.ts < windowMs;
     }
 
+    // The stored registry, or null when localStorage cannot be read at all.
     function loadStored() {
       var store = storage();
+      if (!store) return null;
       var pending = {};
       try {
-        pending = JSON.parse((store && store.getItem(STORAGE_KEY)) || "{}") || {};
+        pending = JSON.parse(store.getItem(STORAGE_KEY) || "{}") || {};
       } catch (e) {
-        pending = {};
+        return null;
       }
       Object.keys(pending).forEach(function (id) {
         if (!fresh(pending[id])) delete pending[id];
@@ -107,26 +112,30 @@
 
     function keyFor(sig) {
       var id = registryId(sig);
-      var entry = memory[id];
-      if (!fresh(entry) && sig.persistent) entry = loadStored()[id];
+      var stored = sig.persistent ? loadStored() : null;
+      // A stored entry is the shared, current one (another tab may have replaced
+      // it); page memory is the fallback when there is none or storage is down.
+      var entry = stored && fresh(stored[id]) ? stored[id] : memory[id];
       if (!fresh(entry)) entry = { key: newKey(), ts: Date.now() };
       memory[id] = entry;
-      if (sig.persistent) {
-        var stored = loadStored();
+      if (stored && (!stored[id] || stored[id].key !== entry.key)) {
         stored[id] = entry;
         saveStored(stored);
       }
       return entry.key;
     }
 
-    // Only call when the import route established this key's outcome.
-    function forget(sig) {
+    // Only call when the import route established the outcome of this exact key.
+    // A newer key stored for the same file (by this or another tab) is left alone.
+    function forget(sig, key) {
       var id = registryId(sig);
-      delete memory[id];
+      if (memory[id] && memory[id].key === key) delete memory[id];
       if (sig.persistent) {
         var stored = loadStored();
-        delete stored[id];
-        saveStored(stored);
+        if (stored && stored[id] && stored[id].key === key) {
+          delete stored[id];
+          saveStored(stored);
+        }
       }
     }
 
@@ -170,7 +179,8 @@
     function upload(file, sig) {
       var formData = new FormData();
       formData.append("file", file);
-      formData.append("import_key", keyFor(sig));
+      var key = keyFor(sig);
+      formData.append("import_key", key);
       var csrfMeta = document.querySelector('meta[name="csrf-token"]');
       var csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
 
@@ -215,7 +225,7 @@
             }
             return;
           }
-          forget(sig);
+          forget(sig, key);
           var message = data.message || "Import zakończony.";
           showResult(!data.errors, message);
           form.reset();

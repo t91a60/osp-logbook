@@ -293,6 +293,67 @@ test("accounts sharing a browser do not reuse or clear each other's key", async 
   assert.equal(aBack.posts[0].key, a.posts[0].key);
 });
 
+const delayed = () => {
+  const control = {};
+  control.respond = () =>
+    new Promise((resolve) => {
+      control.release = (body) => resolve({ status: 200, json: () => Promise.resolve(body) });
+    });
+  return control;
+};
+const confirmed = { success: true, message: "OK", outcome: "imported" };
+const until = async (cond) => {
+  while (!cond()) await new Promise((r) => setTimeout(r, 0));
+};
+
+test("a delayed success for an old key does not delete a newer key from another tab", async () => {
+  const storage = memoryStorage();
+  const tabA = page(sequence(lost, ok, lost), { storage });
+  const slow = delayed();
+  const tabB = page(slow.respond, { storage });
+
+  tabA.pick("a.csv");
+  await tabA.submit(); // K1, outcome unknown
+  tabB.pick("a.csv");
+  const bDone = tabB.submit(); // same pending K1, response still in flight
+  await until(() => slow.release);
+  assert.equal(tabB.posts[0].key, tabA.posts[0].key);
+
+  tabA.pick("a.csv");
+  await tabA.submit(); // K1 confirmed in tab A
+  tabA.pick("a.csv");
+  await tabA.submit(); // intentional re-import: fresh K2, response lost
+  const k2 = tabA.posts[2].key;
+  assert.notEqual(k2, tabA.posts[0].key);
+
+  slow.release(confirmed); // tab B's delayed success for K1
+  await bDone;
+
+  const reopened = page(ok, { storage });
+  reopened.pick("a.csv");
+  await reopened.submit();
+  assert.equal(reopened.posts[0].key, k2);
+});
+
+test("stale page memory does not replace a newer stored key", async () => {
+  const storage = memoryStorage();
+  const tabB = page(() => lost(), { storage });
+  tabB.pick("a.csv");
+  await tabB.submit(); // tab B remembers K1
+
+  const tabA = page(sequence(ok, lost), { storage });
+  tabA.pick("a.csv");
+  await tabA.submit(); // K1 confirmed and removed
+  tabA.pick("a.csv");
+  await tabA.submit(); // fresh K2 stored
+  const k2 = tabA.posts[1].key;
+
+  tabB.pick("a.csv");
+  await tabB.submit();
+  assert.equal(tabB.posts[1].key, k2);
+  assert.notEqual(tabB.posts[1].key, tabB.posts[0].key);
+});
+
 test("a throwing localStorage keeps the key in memory for an in-page retry", async () => {
   const p = page(sequence(lost, ok), { storage: throwingStorage() });
   p.pick("a.csv");
