@@ -231,10 +231,45 @@ test("pending keys expire with the replay window", async () => {
   stored.ts = Date.now() - 8 * 24 * 60 * 60 * 1000;
   storage.setItem(name, JSON.stringify(stored));
 
-  const reopened = page(ok, { storage });
+  const other = page(() => lost(), { storage });
+  other.pick("b.csv", "b,b\n");
+  await other.submit();
+  const [otherName] = pendingNames(storage).filter((n) => n !== name);
+  const otherStored = JSON.parse(storage.getItem(otherName));
+  otherStored.ts = Date.now() - 8 * 24 * 60 * 60 * 1000;
+  storage.setItem(otherName, JSON.stringify(otherStored));
+
+  // Loading a page does not clean up; an expired entry is only replaced when the
+  // same file is imported again.
+  const reopened = page(() => lost(), { storage });
+  assert.equal(pendingNames(storage).length, 2);
   reopened.pick("a.csv");
   await reopened.submit();
   assert.notEqual(reopened.posts[0].key, first.posts[0].key);
+  assert.equal(JSON.parse(storage.getItem(name)).key, reopened.posts[0].key);
+  assert.equal(JSON.parse(storage.getItem(otherName)).key, other.posts[0].key); // untouched
+});
+
+test("a tab retrying its own remembered key does not republish it to storage", async () => {
+  const storage = memoryStorage();
+  const tabA = page(sequence(lost, lost), { storage });
+  tabA.pick("a.csv");
+  await tabA.submit(); // K1 stored, unresolved
+
+  const tabB = page(ok, { storage });
+  tabB.pick("a.csv");
+  await tabB.submit(); // tab B adopts K1 and confirms it; the slot is empty
+  assert.equal(pendingNames(storage).length, 0);
+
+  tabA.pick("a.csv");
+  await tabA.submit(); // A retries K1 (replay), response interrupted
+  assert.equal(tabA.posts[1].key, tabA.posts[0].key);
+  assert.equal(pendingNames(storage).length, 0); // K1 was not written back
+
+  const reopened = page(() => lost(), { storage });
+  reopened.pick("a.csv");
+  await reopened.submit(); // an intended new import
+  assert.notEqual(reopened.posts[0].key, tabA.posts[0].key);
 });
 
 test("an established success clears the key, so the next import of the file is new", async () => {
@@ -458,22 +493,6 @@ test("cleanup in one tab does not remove another tab's entry for a different fil
   assert.notEqual(reopened.posts[1].key, tabA.posts[0].key);
 });
 
-test("expired entries of other files are pruned when the page loads", async () => {
-  const storage = memoryStorage();
-  const first = page(() => lost(), { storage });
-  first.pick("a.csv");
-  await first.submit();
-  const [name] = pendingNames(storage);
-  const stored = JSON.parse(storage.getItem(name));
-  stored.ts = Date.now() - 8 * 24 * 60 * 60 * 1000;
-  storage.setItem(name, JSON.stringify(stored));
-  storage.setItem("unrelated", "keep");
-
-  page(ok, { storage });
-  assert.equal(pendingNames(storage).length, 0);
-  assert.equal(storage.getItem("unrelated"), "keep");
-});
-
 test("a throwing localStorage keeps the key in memory for an in-page retry", async () => {
   const p = page(sequence(lost, ok), { storage: throwingStorage() });
   p.pick("a.csv");
@@ -484,15 +503,35 @@ test("a throwing localStorage keeps the key in memory for an in-page retry", asy
   assert.equal(p.posts[0].key, p.posts[1].key);
 });
 
-test("without crypto.subtle the key is only kept in memory by name, size and mtime", async () => {
+test("without crypto.subtle the same selection keeps its key, in memory only", async () => {
   const storage = memoryStorage();
   const p = page(sequence(lost, ok), { storage, subtle: null });
   p.pick("a.csv");
   await p.submit();
-  p.pick("a.csv");
-  await p.submit();
+  await p.submit(); // retry of the same selected file
   assert.equal(p.posts[0].key, p.posts[1].key);
   assert.equal(pendingNames(storage).length, 0);
+});
+
+test("metadata fallback: a newly selected file with equal metadata gets a new key", async () => {
+  const p = page(() => lost(), { subtle: null });
+  p.pick("a.csv", "1,1\n", 5);
+  await p.submit();
+  p.pick("a.csv", "2,2\n", 5); // different file, same name, size and mtime
+  await p.submit();
+  assert.notEqual(p.posts[0].key, p.posts[1].key);
+});
+
+test("when hashing fails the fallback does not reuse a key across selections", async () => {
+  const failing = { digest: () => Promise.reject(new Error("no hash")) };
+  const p = page(() => lost(), { subtle: failing });
+  p.pick("a.csv", "1,1\n", 5);
+  await p.submit();
+  await p.submit(); // same selection: same key
+  p.pick("a.csv", "2,2\n", 5);
+  await p.submit();
+  assert.equal(p.posts[0].key, p.posts[1].key);
+  assert.notEqual(p.posts[1].key, p.posts[2].key);
 });
 
 test("oversized and non-csv files are rejected before any request", async () => {

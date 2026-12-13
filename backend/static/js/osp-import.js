@@ -30,11 +30,17 @@
     // the file (memory) always retries THAT key, even if another tab has since
     // stored a different one; it never switches to another operation. Only a page
     // with no key of its own for the file (e.g. after reopening) adopts the stored
-    // pending key. Memory never overwrites a stored entry: it is written only when
-    // absent, and a cleanup removes an entry only if it still holds the exact key
-    // that was answered.
+    // pending key. Memory never overwrites a stored entry. A key is published to
+    // storage only when this page creates a NEW operation (and the slot is empty),
+    // never when it merely retries its remembered key: an empty slot may mean
+    // another tab already confirmed that batch. A cleanup removes an entry only if
+    // it still holds the exact key that was answered. Expired entries are ignored
+    // when read and overwritten when the same file is imported again; entries of
+    // files that are never imported again are simply left in storage.
     var memory = {};
-    pruneExpired();
+    // File objects seen so far, so the metadata fallback can tell selections apart.
+    var selections = typeof WeakMap === "function" ? new WeakMap() : null;
+    var selectionCount = 0;
 
     function storage() {
       try {
@@ -90,28 +96,6 @@
       }
     }
 
-    // Best effort: drop entries of this app that are past the replay window.
-    function pruneExpired() {
-      var store = storage();
-      if (!store || typeof store.length !== "number" || typeof store.key !== "function") return;
-      try {
-        var names = [];
-        for (var i = 0; i < store.length; i++) names.push(store.key(i));
-        names.forEach(function (name) {
-          if (!name || name.indexOf(STORAGE_PREFIX) !== 0) return;
-          var entry = null;
-          try {
-            entry = JSON.parse(store.getItem(name));
-          } catch (e) {
-            entry = null;
-          }
-          if (!fresh(entry)) store.removeItem(name);
-        });
-      } catch (e) {
-        /* blocked */
-      }
-    }
-
     function newKey() {
       if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
       return "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
@@ -141,9 +125,23 @@
       return Promise.resolve(metaSignature(file));
     }
 
+    // Fallback without a content hash. Matching metadata does not prove two files
+    // are the same, so the signature includes the identity of the selected File
+    // object: the same selection (retry without choosing again) keeps its key, a
+    // newly selected file gets a new one. Never persisted.
     function metaSignature(file) {
+      var id;
+      if (selections) {
+        id = selections.get(file);
+        if (!id) {
+          id = ++selectionCount;
+          selections.set(file, id);
+        }
+      } else {
+        id = "u" + ++selectionCount; // no WeakMap: never reuse a key by metadata
+      }
       return {
-        signature: "meta:" + [file.name, file.size, file.lastModified].join("|"),
+        signature: "meta:" + id + "|" + [file.name, file.size, file.lastModified].join("|"),
         persistent: false,
       };
     }
@@ -160,13 +158,20 @@
         entry = null;
       }
       var stored = sig.persistent ? readStored(id) : undefined;
+      var created = false;
       if (!entry) {
-        // No operation of our own for this file: adopt the shared pending one.
-        entry = stored || { key: newKey(), ts: Date.now() };
+        // No operation of our own for this file: adopt the shared pending one,
+        // or start a new operation when there is none.
+        if (stored) {
+          entry = stored;
+        } else {
+          entry = { key: newKey(), ts: Date.now() };
+          created = true;
+        }
       }
       memory[id] = entry;
-      // Never replace what another tab stored; fill the slot only when empty.
-      if (stored === null) writeStored(id, entry);
+      // Publish only a new operation, and only into an empty slot.
+      if (created && stored === null) writeStored(id, entry);
       return entry.key;
     }
 
