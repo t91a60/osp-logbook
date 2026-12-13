@@ -2,7 +2,9 @@
 (function () {
   "use strict";
 
-  var STORAGE_KEY = "osp-import-pending";
+  // One localStorage item per account+file ("<prefix><account>:<signature>"), so a
+  // write or a cleanup in one tab can never touch another file's entry.
+  var STORAGE_PREFIX = "osp-import-pending:";
 
   function init() {
     var form = document.getElementById("importForm");
@@ -23,10 +25,16 @@
     // lets a retry after closing and reopening the page send the original key;
     // entries expire with the server's replay window. The account is part of the
     // registry key, so one account never reuses or clears another's entry.
-    // Other tabs share the stored copy, so the stored entry wins over this page's
-    // memory when both exist (it is never older), and a cleanup removes an entry
-    // only if it still holds the exact key that was answered.
+    //
+    // Retrying versus adopting: a page that already holds an unresolved key for
+    // the file (memory) always retries THAT key, even if another tab has since
+    // stored a different one; it never switches to another operation. Only a page
+    // with no key of its own for the file (e.g. after reopening) adopts the stored
+    // pending key. Memory never overwrites a stored entry: it is written only when
+    // absent, and a cleanup removes an entry only if it still holds the exact key
+    // that was answered.
     var memory = {};
+    pruneExpired();
 
     function storage() {
       try {
@@ -40,33 +48,67 @@
       return !!entry && typeof entry.key === "string" && Date.now() - entry.ts < windowMs;
     }
 
-    // The stored registry, or null when localStorage cannot be read at all.
-    function loadStored() {
+    // The stored entry for one registry id: an entry, null when there is none (or
+    // it expired), or undefined when localStorage cannot be read.
+    function readStored(id) {
       var store = storage();
-      if (!store) return null;
-      var pending = {};
+      if (!store) return undefined;
+      var raw;
       try {
-        pending = JSON.parse(store.getItem(STORAGE_KEY) || "{}") || {};
+        raw = store.getItem(STORAGE_PREFIX + id);
       } catch (e) {
-        return null;
+        return undefined;
       }
-      Object.keys(pending).forEach(function (id) {
-        if (!fresh(pending[id])) delete pending[id];
-      });
-      return pending;
+      if (!raw) return null;
+      var entry = null;
+      try {
+        entry = JSON.parse(raw);
+      } catch (e) {
+        entry = null;
+      }
+      return fresh(entry) ? entry : null;
     }
 
-    function saveStored(pending) {
+    function writeStored(id, entry) {
       var store = storage();
       if (!store) return;
       try {
-        if (Object.keys(pending).length) {
-          store.setItem(STORAGE_KEY, JSON.stringify(pending));
-        } else {
-          store.removeItem(STORAGE_KEY);
-        }
+        store.setItem(STORAGE_PREFIX + id, JSON.stringify(entry));
       } catch (e) {
         /* storage full or blocked: memory still holds the key for this page */
+      }
+    }
+
+    // Compare-and-delete on the exact key; other entries are never touched.
+    function removeStored(id, key) {
+      var current = readStored(id);
+      if (!current || current.key !== key) return;
+      try {
+        storage().removeItem(STORAGE_PREFIX + id);
+      } catch (e) {
+        /* blocked */
+      }
+    }
+
+    // Best effort: drop entries of this app that are past the replay window.
+    function pruneExpired() {
+      var store = storage();
+      if (!store || typeof store.length !== "number" || typeof store.key !== "function") return;
+      try {
+        var names = [];
+        for (var i = 0; i < store.length; i++) names.push(store.key(i));
+        names.forEach(function (name) {
+          if (!name || name.indexOf(STORAGE_PREFIX) !== 0) return;
+          var entry = null;
+          try {
+            entry = JSON.parse(store.getItem(name));
+          } catch (e) {
+            entry = null;
+          }
+          if (!fresh(entry)) store.removeItem(name);
+        });
+      } catch (e) {
+        /* blocked */
       }
     }
 
@@ -112,31 +154,28 @@
 
     function keyFor(sig) {
       var id = registryId(sig);
-      var stored = sig.persistent ? loadStored() : null;
-      // A stored entry is the shared, current one (another tab may have replaced
-      // it); page memory is the fallback when there is none or storage is down.
-      var entry = stored && fresh(stored[id]) ? stored[id] : memory[id];
-      if (!fresh(entry)) entry = { key: newKey(), ts: Date.now() };
-      memory[id] = entry;
-      if (stored && (!stored[id] || stored[id].key !== entry.key)) {
-        stored[id] = entry;
-        saveStored(stored);
+      var entry = memory[id];
+      if (!fresh(entry)) {
+        delete memory[id];
+        entry = null;
       }
+      var stored = sig.persistent ? readStored(id) : undefined;
+      if (!entry) {
+        // No operation of our own for this file: adopt the shared pending one.
+        entry = stored || { key: newKey(), ts: Date.now() };
+      }
+      memory[id] = entry;
+      // Never replace what another tab stored; fill the slot only when empty.
+      if (stored === null) writeStored(id, entry);
       return entry.key;
     }
 
     // Only call when the import route established the outcome of this exact key.
-    // A newer key stored for the same file (by this or another tab) is left alone.
+    // A different key stored for the same file (by another tab) is left alone.
     function forget(sig, key) {
       var id = registryId(sig);
       if (memory[id] && memory[id].key === key) delete memory[id];
-      if (sig.persistent) {
-        var stored = loadStored();
-        if (stored && stored[id] && stored[id].key === key) {
-          delete stored[id];
-          saveStored(stored);
-        }
-      }
+      if (sig.persistent) removeStored(id, key);
     }
 
     function showResult(ok, message) {

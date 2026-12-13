@@ -29,14 +29,53 @@ function node(extra = {}) {
   };
 }
 
+const PREFIX = "osp-import-pending:";
+
 function memoryStorage() {
   const data = new Map();
   return {
+    data,
+    get length() {
+      return data.size;
+    },
+    key: (i) => [...data.keys()][i] ?? null,
     getItem: (k) => (data.has(k) ? data.get(k) : null),
     setItem: (k, v) => data.set(k, String(v)),
     removeItem: (k) => data.delete(k),
   };
 }
+
+const pendingNames = (storage) => [...storage.data.keys()].filter((k) => k.startsWith(PREFIX));
+
+// Storage that runs "another tab's" writes right after the next read, which is the
+// window between a read-modify-write's read and its write.
+function racingStorage() {
+  const inner = memoryStorage();
+  let hook = null;
+  return {
+    inner,
+    onNextRead(fn) {
+      hook = fn;
+    },
+    get length() {
+      return inner.length;
+    },
+    key: (i) => inner.key(i),
+    getItem(k) {
+      const value = inner.getItem(k);
+      if (hook) {
+        const run = hook;
+        hook = null;
+        run();
+      }
+      return value;
+    },
+    setItem: (k, v) => inner.setItem(k, v),
+    removeItem: (k) => inner.removeItem(k),
+  };
+}
+
+const copyInto = (from, to) => from.data.forEach((v, k) => to.setItem(k, v));
 
 function throwingStorage() {
   const boom = () => {
@@ -187,10 +226,10 @@ test("pending keys expire with the replay window", async () => {
   const first = page(() => lost(), { storage });
   first.pick("a.csv");
   await first.submit();
-  const stored = JSON.parse(storage.getItem("osp-import-pending"));
-  const id = Object.keys(stored)[0];
-  stored[id].ts = Date.now() - 8 * 24 * 60 * 60 * 1000;
-  storage.setItem("osp-import-pending", JSON.stringify(stored));
+  const [name] = pendingNames(storage);
+  const stored = JSON.parse(storage.getItem(name));
+  stored.ts = Date.now() - 8 * 24 * 60 * 60 * 1000;
+  storage.setItem(name, JSON.stringify(stored));
 
   const reopened = page(ok, { storage });
   reopened.pick("a.csv");
@@ -261,7 +300,7 @@ test("HTTP 413 is a definite size rejection of this attempt but keeps the key", 
     p.pick("a.csv");
     assert.equal(p.posts[1].key, p.posts[0].key);
     assert.equal(p.posts[2].key, p.posts[0].key);
-    assert.notEqual(storage.getItem("osp-import-pending"), null);
+    assert.equal(pendingNames(storage).length, 1);
   }
 });
 
@@ -335,23 +374,104 @@ test("a delayed success for an old key does not delete a newer key from another 
   assert.equal(reopened.posts[0].key, k2);
 });
 
-test("stale page memory does not replace a newer stored key", async () => {
+test("a tab retries its own unresolved key and never adopts a successor's key", async () => {
   const storage = memoryStorage();
-  const tabB = page(() => lost(), { storage });
-  tabB.pick("a.csv");
-  await tabB.submit(); // tab B remembers K1
-
-  const tabA = page(sequence(ok, lost), { storage });
+  const tabA = page(sequence(lost, json(200, { success: true, message: "stary wynik", outcome: "replayed" })), { storage });
   tabA.pick("a.csv");
-  await tabA.submit(); // K1 confirmed and removed
-  tabA.pick("a.csv");
-  await tabA.submit(); // fresh K2 stored
-  const k2 = tabA.posts[1].key;
+  await tabA.submit(); // tab A: K1 unresolved
 
+  const tabB = page(sequence(ok, lost), { storage });
   tabB.pick("a.csv");
+  await tabB.submit(); // tab B adopts K1 and confirms it
+  tabB.pick("a.csv");
+  await tabB.submit(); // intentional re-import: K2 stored, response lost
+  const k1 = tabA.posts[0].key;
+  const k2 = tabB.posts[1].key;
+  assert.equal(tabB.posts[0].key, k1);
+  assert.notEqual(k2, k1);
+
+  tabA.pick("a.csv");
+  await tabA.submit(); // A retries ITS operation
+  assert.equal(tabA.posts[1].key, k1);
+  assert.equal(text(tabA), "stary wynik");
+
+  // A's answer for K1 neither replaced nor removed K2: a reopened page adopts it.
+  const reopened = page(ok, { storage });
+  reopened.pick("a.csv");
+  await reopened.submit();
+  assert.equal(reopened.posts[0].key, k2);
+});
+
+test("a reopened page adopts the stored pending key", async () => {
+  const storage = memoryStorage();
+  const first = page(() => lost(), { storage });
+  first.pick("a.csv");
+  await first.submit();
+  const reopened = page(() => lost(), { storage });
+  reopened.pick("a.csv");
+  await reopened.submit();
+  assert.equal(reopened.posts[0].key, first.posts[0].key);
+});
+
+test("tabs importing different files do not overwrite each other's entries", async () => {
+  // Tab B's unresolved file b.csv is written between tab A's read and write.
+  const tabBStorage = memoryStorage();
+  const tabB = page(() => lost(), { storage: tabBStorage });
+  tabB.pick("b.csv", "b,b\n");
   await tabB.submit();
-  assert.equal(tabB.posts[1].key, k2);
-  assert.notEqual(tabB.posts[1].key, tabB.posts[0].key);
+
+  const shared = racingStorage();
+  const tabA = page(() => lost(), { storage: shared });
+  shared.onNextRead(() => copyInto(tabBStorage, shared));
+  tabA.pick("a.csv", "a,a\n");
+  await tabA.submit();
+
+  const reopened = page(() => lost(), { storage: shared });
+  reopened.pick("b.csv", "b,b\n");
+  await reopened.submit();
+  reopened.pick("a.csv", "a,a\n");
+  await reopened.submit();
+  assert.equal(reopened.posts[0].key, tabB.posts[0].key);
+  assert.equal(reopened.posts[1].key, tabA.posts[0].key);
+});
+
+test("cleanup in one tab does not remove another tab's entry for a different file", async () => {
+  const tabBStorage = memoryStorage();
+  const tabB = page(() => lost(), { storage: tabBStorage });
+  tabB.pick("b.csv", "b,b\n");
+  await tabB.submit();
+
+  const shared = racingStorage();
+  const tabA = page(sequence(lost, ok), { storage: shared });
+  tabA.pick("a.csv", "a,a\n");
+  await tabA.submit(); // a.csv unresolved
+  shared.onNextRead(() => copyInto(tabBStorage, shared)); // B stores b.csv mid-cleanup
+  tabA.pick("a.csv", "a,a\n");
+  await tabA.submit(); // a.csv confirmed, its entry is removed
+
+  const reopened = page(() => lost(), { storage: shared });
+  reopened.pick("b.csv", "b,b\n");
+  await reopened.submit();
+  assert.equal(reopened.posts[0].key, tabB.posts[0].key);
+  reopened.pick("a.csv", "a,a\n");
+  await reopened.submit();
+  assert.notEqual(reopened.posts[1].key, tabA.posts[0].key);
+});
+
+test("expired entries of other files are pruned when the page loads", async () => {
+  const storage = memoryStorage();
+  const first = page(() => lost(), { storage });
+  first.pick("a.csv");
+  await first.submit();
+  const [name] = pendingNames(storage);
+  const stored = JSON.parse(storage.getItem(name));
+  stored.ts = Date.now() - 8 * 24 * 60 * 60 * 1000;
+  storage.setItem(name, JSON.stringify(stored));
+  storage.setItem("unrelated", "keep");
+
+  page(ok, { storage });
+  assert.equal(pendingNames(storage).length, 0);
+  assert.equal(storage.getItem("unrelated"), "keep");
 });
 
 test("a throwing localStorage keeps the key in memory for an in-page retry", async () => {
@@ -372,7 +492,7 @@ test("without crypto.subtle the key is only kept in memory by name, size and mti
   p.pick("a.csv");
   await p.submit();
   assert.equal(p.posts[0].key, p.posts[1].key);
-  assert.equal(storage.getItem("osp-import-pending"), null);
+  assert.equal(pendingNames(storage).length, 0);
 });
 
 test("oversized and non-csv files are rejected before any request", async () => {
