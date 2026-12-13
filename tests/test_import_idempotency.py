@@ -4,6 +4,7 @@ import io
 from typing import cast
 from unittest.mock import MagicMock, patch
 
+import psycopg2
 import pytest
 
 from backend.application import ImportFuelCommand, ImportFuelOutcome, ImportFuelUseCase
@@ -181,6 +182,45 @@ class TestImportApi:
         assert response.get_json()["message"] == "Nieprawidłowy klucz importu."
         assert "outcome" not in response.get_json()  # rejected before the import ran
         mock_run.assert_not_called()
+
+    @patch("backend.routes.api.ImportFuelUseCase.execute_outcome")
+    def test_database_error_is_an_indeterminate_write_not_a_file_error(
+        self, mock_run, authenticated_client
+    ):
+        mock_run.side_effect = psycopg2.OperationalError("server closed the connection")
+
+        response = self._post(authenticated_client, import_key=KEY)
+
+        body = response.get_json()
+        assert response.status_code == 500
+        assert body["success"] is False
+        assert body["outcome"] == "unknown"
+        assert body["code"] == "import_outcome_unknown"
+        assert "Nie wiadomo, czy import został zapisany" in body["message"]
+        assert "Błąd odczytu pliku" not in body["message"]
+
+    def test_unreadable_file_is_still_a_definite_400(self, authenticated_client):
+        response = self._post(authenticated_client, content=b"\xff\xfe\x00bad")
+
+        assert response.status_code == 400
+        assert "outcome" not in response.get_json()
+
+    @patch("backend.routes.api.ImportFuelUseCase.execute_outcome")
+    def test_validation_error_from_the_use_case_stays_a_definite_400(
+        self, mock_run, authenticated_client
+    ):
+        mock_run.side_effect = ValidationError("Nieprawidłowy klucz importu.")
+
+        response = self._post(authenticated_client, import_key=KEY)
+
+        assert response.status_code == 400
+        assert "outcome" not in response.get_json()
+
+    def test_openapi_documents_the_indeterminate_write(self):
+        from backend.openapi import build_openapi
+
+        responses = build_openapi()["paths"]["/api/import/csv"]["post"]["responses"]
+        assert "import_outcome_unknown" in responses["500"]["description"]
 
     @patch("backend.routes.api.ImportFuelUseCase.execute_outcome")
     def test_no_key_still_imports(self, mock_run, authenticated_client):

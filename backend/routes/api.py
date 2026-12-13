@@ -496,14 +496,38 @@ def register_routes(app: Flask) -> None:
             import_key = (request.form.get("import_key") or "").strip() or None
             if import_key is not None and not IMPORT_KEY_PATTERN.fullmatch(import_key):
                 return _json_error("Nieprawidłowy klucz importu.", 400)
-            outcome = ImportFuelUseCase.execute_outcome(
-                ImportFuelCommand(
-                    rows=rows,
-                    added_by=session.get("username", ""),
-                    import_key=import_key,
-                    user_id=session.get("user_id"),
+            try:
+                outcome = ImportFuelUseCase.execute_outcome(
+                    ImportFuelCommand(
+                        rows=rows,
+                        added_by=session.get("username", ""),
+                        import_key=import_key,
+                        user_id=session.get("user_id"),
+                    )
                 )
-            )
+            except DomainError:
+                raise
+            except Exception:
+                # A failure while writing (e.g. the connection dropped around the
+                # commit) does not say whether the batch was stored: report an
+                # indeterminate write, not a file rejection, so callers keep the
+                # key and reconcile before starting a new import.
+                current_app.logger.exception("CSV import: unknown write outcome")
+                return (
+                    jsonify(
+                        {
+                            "success": False,
+                            "outcome": "unknown",
+                            "code": "import_outcome_unknown",
+                            "message": (
+                                "Nie wiadomo, czy import został zapisany. Sprawdź listę "
+                                "tankowań albo logi systemowe i ponów ten sam plik "
+                                "z tym samym kluczem importu."
+                            ),
+                        }
+                    ),
+                    500,
+                )
             imported, errors = outcome.imported, outcome.skipped
 
             message = f"Zaimportowano {imported} wpisów, {errors} błędów."

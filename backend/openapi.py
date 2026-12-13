@@ -567,6 +567,15 @@ def build_openapi() -> dict[str, Any]:
                         },
                         "403": {"description": "Błędny token CSRF"},
                         "429": {"description": "Przekroczono rate limit"},
+                        "500": {
+                            "description": (
+                                "Nieokreślony wynik zapisu (np. błąd bazy przy zatwierdzaniu): "
+                                "JSON z `outcome: unknown` i "
+                                "`code: import_outcome_unknown`. Partia "
+                                "mogła zostać zapisana: nie zaczynaj nowego importu, sprawdź "
+                                "listę tankowań i ponów ten sam plik z tym samym `import_key`."
+                            )
+                        },
                     },
                 }
             },
