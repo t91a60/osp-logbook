@@ -38,6 +38,9 @@
     // when read and overwritten when the same file is imported again; entries of
     // files that are never imported again are simply left in storage.
     var memory = {};
+    // Publish and cleanup are read-check-write sequences on one shared storage
+    // item, so they run under a Web Lock named after that item (same account and
+    // file): one tab at a time. Without navigator.locks they stay best effort.
     // File objects seen so far, so the metadata fallback can tell selections apart.
     var selections = typeof WeakMap === "function" ? new WeakMap() : null;
     var selectionCount = 0;
@@ -150,37 +153,50 @@
       return accountId + ":" + sig.signature;
     }
 
+    function withLock(sig, fn) {
+      var locks = typeof navigator !== "undefined" ? navigator.locks : null;
+      if (sig.persistent && locks && typeof locks.request === "function") {
+        return locks.request(STORAGE_PREFIX + registryId(sig), function () {
+          return fn();
+        });
+      }
+      return Promise.resolve().then(fn);
+    }
+
+    // Resolves to the key to send. A page that already has its own operation for
+    // the file retries it (never adopts another key, never republishes it). Else
+    // it adopts the key another tab published, or publishes a new one into the
+    // empty slot; under the lock two tabs starting together end up with one key.
     function keyFor(sig) {
       var id = registryId(sig);
-      var entry = memory[id];
-      if (!fresh(entry)) {
-        delete memory[id];
-        entry = null;
-      }
-      var stored = sig.persistent ? readStored(id) : undefined;
-      var created = false;
-      if (!entry) {
-        // No operation of our own for this file: adopt the shared pending one,
-        // or start a new operation when there is none.
+      return withLock(sig, function () {
+        var entry = memory[id];
+        if (!fresh(entry)) {
+          delete memory[id];
+          entry = null;
+        }
+        if (entry) return entry.key;
+        var stored = sig.persistent ? readStored(id) : undefined;
         if (stored) {
           entry = stored;
         } else {
           entry = { key: newKey(), ts: Date.now() };
-          created = true;
+          if (stored === null) writeStored(id, entry);
         }
-      }
-      memory[id] = entry;
-      // Publish only a new operation, and only into an empty slot.
-      if (created && stored === null) writeStored(id, entry);
-      return entry.key;
+        memory[id] = entry;
+        return entry.key;
+      });
     }
 
     // Only call when the import route established the outcome of this exact key.
-    // A different key stored for the same file (by another tab) is left alone.
+    // A different key stored for the same file (by another tab) is left alone; the
+    // compare and the delete run under the same lock as publication.
     function forget(sig, key) {
       var id = registryId(sig);
-      if (memory[id] && memory[id].key === key) delete memory[id];
-      if (sig.persistent) removeStored(id, key);
+      return withLock(sig, function () {
+        if (memory[id] && memory[id].key === key) delete memory[id];
+        if (sig.persistent) removeStored(id, key);
+      });
     }
 
     function showResult(ok, message) {
@@ -193,7 +209,21 @@
       result.appendChild(alertDiv);
     }
 
-    function showUnknown() {
+    function showUnknown(sig) {
+      if (sig && !sig.persistent) {
+        // Metadata fingerprint: the key lives only in this page's memory.
+        showResult(
+          false,
+          "Nie wiadomo, czy import się udał (brak odpowiedzi serwera). " +
+            "Nie można trwale rozpoznać tego pliku: zabezpieczone ponowienie działa " +
+            "tylko przy zachowaniu obecnego wyboru pliku i otwartej tej strony. " +
+            "Najpierw sprawdź listę tankowań albo logi systemowe, czy wpisy zostały " +
+            "zapisane, zanim wybierzesz plik ponownie lub odświeżysz stronę; po " +
+            "ponownym wyborze pliku albo otwarciu strony import byłby nową operacją i " +
+            "mógłby dodać wpisy drugi raz.",
+        );
+        return;
+      }
       showResult(
         false,
         "Nie wiadomo, czy import się udał (brak odpowiedzi serwera). " +
@@ -221,9 +251,14 @@
     }
 
     function upload(file, sig) {
+      return keyFor(sig).then(function (key) {
+        return send(file, sig, key);
+      });
+    }
+
+    function send(file, sig, key) {
       var formData = new FormData();
       formData.append("file", file);
-      var key = keyFor(sig);
       formData.append("import_key", key);
       var csrfMeta = document.querySelector('meta[name="csrf-token"]');
       var csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
@@ -261,18 +296,20 @@
             data.success === true &&
             (data.outcome === "imported" || data.outcome === "replayed");
           if (!established) {
-            if (data && data.message && res.status < 500) {
+            if (data && data.message && res.status < 500 && data.outcome !== "unknown") {
               showResult(false, data.message);
             } else {
-              // Unknown outcome: the batch may have been committed. Keep the key.
-              showUnknown();
+              // Unknown outcome (5xx, or the route says the write is indeterminate):
+              // the batch may have been committed. Keep the key.
+              showUnknown(sig);
             }
             return;
           }
-          forget(sig, key);
-          var message = data.message || "Import zakończony.";
-          showResult(!data.errors, message);
-          form.reset();
+          return forget(sig, key).then(function () {
+            var message = data.message || "Import zakończony.";
+            showResult(!data.errors, message);
+            form.reset();
+          });
         });
       });
     }
@@ -298,9 +335,13 @@
       setBusy(true);
       return signatureOf(file)
         .then(function (sig) {
-          return upload(file, sig);
+          return upload(file, sig).catch(function () {
+            showUnknown(sig);
+          });
         })
-        .catch(showUnknown)
+        .catch(function () {
+          showUnknown(null);
+        })
         .then(function () {
           setBusy(false);
         });

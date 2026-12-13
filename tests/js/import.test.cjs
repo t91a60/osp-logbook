@@ -75,6 +75,75 @@ function racingStorage() {
   };
 }
 
+// A minimal Web Locks mock shared by all "tabs": exclusive, FIFO per name.
+function lockManager() {
+  const queues = new Map();
+  const held = new Set();
+  return {
+    held,
+    request(name, cb) {
+      const prev = queues.get(name) || Promise.resolve();
+      const run = prev.then(async () => {
+        held.add(name);
+        try {
+          return await cb({ name });
+        } finally {
+          held.delete(name);
+        }
+      });
+      queues.set(name, run.catch(() => {}));
+      return run;
+    },
+    // The test plays another tab that is inside its own critical section.
+    acquire(name) {
+      let release;
+      const gate = new Promise((resolve) => (release = resolve));
+      const prev = queues.get(name) || Promise.resolve();
+      const got = prev.then(() => {
+        held.add(name);
+      });
+      queues.set(
+        name,
+        got.then(() => gate).then(() => held.delete(name)),
+      );
+      return got.then(() => release);
+    },
+  };
+}
+
+// Storage that records any access to a pending entry made without its lock.
+function guardedStorage(inner, locks) {
+  const violations = [];
+  let accesses = 0;
+  const check = (k) => {
+    if (k.startsWith(PREFIX)) {
+      accesses++;
+      if (!locks.held.has(k)) violations.push(k);
+    }
+  };
+  return {
+    violations,
+    get accesses() {
+      return accesses;
+    },
+    get length() {
+      return inner.length;
+    },
+    key: (i) => inner.key(i),
+    getItem: (k) => (check(k), inner.getItem(k)),
+    setItem: (k, v) => (check(k), inner.setItem(k, v)),
+    removeItem: (k) => (check(k), inner.removeItem(k)),
+  };
+}
+
+const sha256Hex = async (content) =>
+  [...new Uint8Array(await webcrypto.subtle.digest("SHA-256", Buffer.from(content)))]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+const lockName = async (content, account = "1") =>
+  PREFIX + account + ":sha256:" + (await sha256Hex(content));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
 const copyInto = (from, to) => from.data.forEach((v, k) => to.setItem(k, v));
 
 function throwingStorage() {
@@ -87,7 +156,7 @@ function throwingStorage() {
 // A page load. Pass the same storage to simulate closing and reopening the page.
 function page(
   respond,
-  { storage = memoryStorage(), subtle = webcrypto.subtle, account = "1" } = {},
+  { storage = memoryStorage(), subtle = webcrypto.subtle, account = "1", locks = null } = {},
 ) {
   const handlers = {};
   const posts = [];
@@ -129,6 +198,7 @@ function page(
     document,
     FormData,
     window: { crypto, localStorage: storage },
+    navigator: locks ? { locks } : undefined,
     Uint8Array,
     Date,
     JSON,
@@ -541,4 +611,116 @@ test("oversized and non-csv files are rejected before any request", async () => 
   p.pick("a.txt");
   await p.submit();
   assert.equal(p.posts.length, 0);
+});
+
+test("publish and cleanup touch the shared entry only while holding its lock", async () => {
+  const locks = lockManager();
+  const storage = guardedStorage(memoryStorage(), locks);
+  const p = page(sequence(lost, ok), { storage, locks });
+  p.pick("a.csv");
+  await p.submit(); // publishes K1
+  p.pick("a.csv");
+  await p.submit(); // retries K1, confirmed: cleanup
+  assert.equal(p.posts[0].key, p.posts[1].key);
+  assert.ok(storage.accesses > 0);
+  assert.deepEqual(storage.violations, []);
+});
+
+test("two tabs starting with an empty slot end with one published key", async () => {
+  const locks = lockManager();
+  const storage = memoryStorage();
+  const tabA = page(() => lost(), { storage, locks });
+  const tabB = page(() => lost(), { storage, locks });
+  tabA.pick("a.csv");
+  tabB.pick("a.csv");
+  await Promise.all([tabA.submit(), tabB.submit()]);
+  assert.equal(tabA.posts[0].key, tabB.posts[0].key);
+  const names = pendingNames(storage);
+  assert.equal(names.length, 1);
+  assert.equal(JSON.parse(storage.getItem(names[0])).key, tabA.posts[0].key);
+});
+
+test("a tab waiting for the lock adopts the key another tab published meanwhile", async () => {
+  const locks = lockManager();
+  const storage = memoryStorage();
+  const content = "a,b\n1,2\n";
+  const name = await lockName(content);
+  const release = await locks.acquire(name); // another tab is inside its critical section
+
+  const tabA = page(() => lost(), { storage, locks });
+  tabA.pick("a.csv", content);
+  const done = tabA.submit();
+  await settle();
+  assert.equal(tabA.posts.length, 0); // A has not decided on a key yet
+
+  storage.setItem(name, JSON.stringify({ key: "key-from-tab-b", ts: Date.now() }));
+  release();
+  await done;
+  assert.equal(tabA.posts[0].key, "key-from-tab-b");
+  assert.equal(JSON.parse(storage.getItem(name)).key, "key-from-tab-b");
+});
+
+test("a delayed acknowledgement cannot delete the key a successor published", async () => {
+  const locks = lockManager();
+  const storage = memoryStorage();
+  const content = "a,b\n1,2\n";
+  const name = await lockName(content);
+  const slow = delayed();
+  const tabA = page(sequence(lost, slow.respond), { storage, locks });
+  tabA.pick("a.csv", content);
+  await tabA.submit(); // K1 stored, unresolved
+  tabA.pick("a.csv", content);
+  const done = tabA.submit(); // retry of K1, answer still in flight
+  await until(() => slow.release);
+
+  const release = await locks.acquire(name); // another tab clears K1 and publishes K2
+  slow.release(confirmed); // A's answer for K1 arrives; its cleanup must wait for the lock
+  await settle();
+  storage.setItem(name, JSON.stringify({ key: "successor-key-k2", ts: Date.now() }));
+  release();
+  await done;
+
+  assert.equal(JSON.parse(storage.getItem(name)).key, "successor-key-k2");
+});
+
+test("without navigator.locks the page still works (best effort)", async () => {
+  const p = page(sequence(lost, ok), { locks: null });
+  p.pick("a.csv");
+  await p.submit();
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(p.posts[0].key, p.posts[1].key);
+});
+
+test("an indeterminate write (500 with outcome unknown) keeps the key and says to check", async () => {
+  const unknown = json(500, {
+    success: false,
+    outcome: "unknown",
+    code: "import_outcome_unknown",
+    message: "Nie wiadomo, czy import został zapisany.",
+  });
+  const storage = memoryStorage();
+  const p = page(sequence(unknown, ok), { storage });
+  p.pick("a.csv");
+  await p.submit();
+  assert.match(text(p), /Nie wiadomo, czy import się udał/);
+  assert.match(text(p), /Sprawdź listę tankowań/);
+  assert.equal(pendingNames(storage).length, 1);
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(p.posts[1].key, p.posts[0].key);
+});
+
+test("metadata-fallback message requires keeping the selection and the page open", async () => {
+  const p = page(() => lost(), { subtle: null });
+  p.pick("a.csv");
+  await p.submit();
+  assert.match(text(p), /obecnego wyboru pliku i otwartej tej strony/);
+  assert.match(text(p), /zanim wybierzesz plik ponownie lub odświeżysz stronę/);
+  assert.doesNotMatch(text(p), /także po zamknięciu i ponownym otwarciu/);
+
+  const hashed = page(() => lost());
+  hashed.pick("a.csv");
+  await hashed.submit();
+  assert.match(text(hashed), /także po zamknięciu i ponownym otwarciu/);
 });
