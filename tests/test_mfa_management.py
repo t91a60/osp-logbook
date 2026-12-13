@@ -86,6 +86,7 @@ class TestTwoFaEnable:
         mock_cur = MagicMock()
         mock_get_cursor.return_value = mock_cur
         mock_cur.fetchone.return_value = _make_user(totp_secret=secret)
+        mock_cur.rowcount = 1
 
         resp = authenticated_client.post(
             "/konto/2fa",
@@ -102,8 +103,44 @@ class TestTwoFaEnable:
             c for c in mock_cur.execute.call_args_list if "SET totp_enabled = TRUE" in c.args[0]
         ]
         assert enabled_calls
+        # The write is conditional on the verified pending secret.
+        assert "totp_secret = %s" in enabled_calls[0].args[0]
+        assert "NOT totp_enabled" in enabled_calls[0].args[0]
+        assert enabled_calls[0].args[1] == (1, secret)
         mock_audit.assert_called_once()
         assert "2FA" in mock_audit.call_args.args[0]
+
+    @patch("backend.routes.auth.AuditService.log")
+    @patch("backend.routes.auth.get_cursor")
+    @patch("backend.routes.auth.get_db")
+    def test_enable_fails_when_the_secret_was_invalidated_meanwhile(
+        self, mock_get_db, mock_get_cursor, mock_audit, authenticated_client
+    ):
+        secret = pyotp.random_base32()
+        mock_conn = MagicMock()
+        mock_get_db.return_value = mock_conn
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        mock_cur.fetchone.return_value = _make_user(totp_secret=secret)
+        mock_cur.rowcount = 0  # an administrator cleared the secret after verification
+
+        resp = authenticated_client.post(
+            "/konto/2fa",
+            data={
+                "_csrf_token": CSRF,
+                "action": "enable",
+                "twofa_code": pyotp.totp.TOTP(secret).now(),
+            },
+        )
+
+        assert resp.status_code == 302
+        mock_conn.commit.assert_not_called()
+        mock_conn.rollback.assert_called()
+        mock_audit.assert_not_called()
+        with authenticated_client.session_transaction() as sess:
+            flashed = [m for _cat, m in sess.get("_flashes", [])]
+        assert any("unieważniona" in m for m in flashed)
+        assert not any("włączona" in m for m in flashed)
 
     @patch("backend.routes.auth.AuditService.log")
     @patch("backend.routes.auth.get_cursor")
