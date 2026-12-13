@@ -71,6 +71,12 @@ Przechowuj `.sha256` razem z archiwum. Suma wykrywa uszkodzenia, ale nie
 uwierzytelnia pliku ani go nie szyfruje. Odtwarzaj tylko z zaufanego źródła.
 Nie przekazuj DSN z hasłem w argumentach poleceń wpisywanych do historii powłoki.
 
+Przed powrotem do wersji, która nie rozpoznaje kluczy importu (paragonów w
+dzienniku zdarzeń), wstrzymaj importy CSV: poproś o zamknięcie stron importu,
+zablokuj klientów API i uzgodnij niepewne importy (sprawdź listę tankowań i logi),
+zanim pozwolisz na ponowienia. Starsza trasa ignoruje `import_key` i doda wpisy
+drugi raz.
+
 Po odtworzeniu uruchom izolowaną aplikację i sprawdź logowanie, liczbę rekordów,
 tabelę migracji i próbkę raportów. Zmierz czas odtworzenia. Nie cofaj samego
 obrazu po migracji bez sprawdzenia zgodności schematu. Jeśli potrzebujesz starszej

@@ -46,9 +46,10 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   rozmiarze i dacie, ale innej treści dostaje nowy klucz). Gdy skrót nie jest
   dostępny (brak `crypto.subtle`, np. strona po HTTP, brak `File.arrayBuffer` albo
   błąd odczytu lub liczenia skrótu), plik jest rozpoznawany po nazwie, rozmiarze i
-  dacie modyfikacji, więc różne pliki o tych samych metadanych mogą po nieznanym
-  wyniku użyć tego samego klucza. Klucz oparty na metadanych jest trzymany tylko
-  w pamięci strony, nigdy w `localStorage`, także gdy `localStorage` działa: po
+  dacie modyfikacji oraz tożsamości wybranego obiektu pliku: ten sam wybór
+  (ponowne wysłanie bez ponownego wybierania) zachowuje klucz, a ponownie wybrany
+  plik, nawet o tych samych metadanych, dostaje nowy klucz. Klucz oparty na
+  metadanych jest trzymany tylko w pamięci strony, nigdy w `localStorage`, także gdy `localStorage` działa: po
   zamknięciu i ponownym otwarciu strony powstanie nowy klucz. Klucz oparty na
   skrócie zawartości trzyma pamięć strony, a dodatkowo `localStorage` (osobny wpis dla
   każdego konta i pliku, więc karty z różnymi plikami nie nadpisują sobie wpisów)
@@ -58,12 +59,19 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   już własny nieostateczny klucz dla pliku, ponawia właśnie ten klucz i nie
   przejmuje klucza zapisanego później przez inną kartę; zapisany klucz przejmuje
   dopiero karta bez własnego (np. po ponownym otwarciu strony). Pamięć karty nigdy
-  nie nadpisuje zapisanego wpisu. Klucz usuwa tylko odpowiedź trasy importu z
+  nie nadpisuje zapisanego wpisu, a ponawianie własnego klucza nie publikuje go
+  z powrotem (pusty wpis może znaczyć, że inna karta potwierdziła import); do
+  pamięci trwałej trafia tylko klucz nowej operacji. Przeterminowane wpisy nie są
+  czyszczone przy ładowaniu strony: są ignorowane przy odczycie i nadpisywane, gdy
+  ten sam plik jest importowany ponownie. Przed wycofaniem aplikacji do wersji bez
+  kluczy importu wstrzymaj importy i uzgodnij niepewne (docs/DEPLOYMENT.md). Klucz usuwa tylko odpowiedź trasy importu z
   wynikiem (`outcome`) i tylko dla dokładnie tego klucza, na który odpowiedziano
   (inny klucz tego samego pliku z innej karty zostaje); odmowy logowania, CSRF,
   limitu rozmiaru i limitu prób go nie usuwają.
 - Użytkownicy: „Resetuj 2FA” jest powiązany z widzianą rejestracją 2FA (token
   HMAC, bez sekretu w HTML); nieaktualny formularz nie kasuje nowego faktora.
+  Ten sam reset (z tokenem i blokadą wiersza) jest dostępny dla sekretu 2FA
+  wydanego, ale niepotwierdzonego („Unieważnij sekret 2FA”).
 - Sprzęt: nagłówki grupują po identyfikatorze pojazdu, nie po nazwie (wielkość
   liter i duplikaty nazw nie łączą pojazdów).
 - Polskie znaki w etykietach i komunikatach, etykiety `for`/`id` w formularzach,
