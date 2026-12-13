@@ -50,15 +50,18 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   wyniku użyć tego samego klucza. Klucz oparty na metadanych jest trzymany tylko
   w pamięci strony, nigdy w `localStorage`, także gdy `localStorage` działa: po
   zamknięciu i ponownym otwarciu strony powstanie nowy klucz. Klucz oparty na
-  skrócie zawartości trzyma pamięć strony, a dodatkowo `localStorage` (osobno dla
-  każdego konta) na czas okna powtórzeń; ponowienie po ponownym otwarciu strony
-  użyje go tylko wtedy, gdy `localStorage` działa (zablokowany lub pełny: ponowienie
-  na tej samej stronie nadal używa klucza, po ponownym otwarciu powstanie nowy).
-  Wpis zapisany w `localStorage` (wspólny dla kart) ma pierwszeństwo przed pamięcią
-  strony. Klucz usuwa tylko odpowiedź trasy importu z wynikiem (`outcome`) i tylko
-  dla dokładnie tego klucza, na który odpowiedziano (nowszy klucz tego samego pliku
-  z innej karty zostaje); odmowy logowania, CSRF, limitu rozmiaru i limitu prób go
-  nie usuwają.
+  skrócie zawartości trzyma pamięć strony, a dodatkowo `localStorage` (osobny wpis dla
+  każdego konta i pliku, więc karty z różnymi plikami nie nadpisują sobie wpisów)
+  na czas okna powtórzeń; ponowienie po ponownym otwarciu strony użyje go tylko
+  wtedy, gdy `localStorage` działa (zablokowany lub pełny: ponowienie na tej samej
+  stronie nadal używa klucza, po ponownym otwarciu powstanie nowy). Karta, która ma
+  już własny nieostateczny klucz dla pliku, ponawia właśnie ten klucz i nie
+  przejmuje klucza zapisanego później przez inną kartę; zapisany klucz przejmuje
+  dopiero karta bez własnego (np. po ponownym otwarciu strony). Pamięć karty nigdy
+  nie nadpisuje zapisanego wpisu. Klucz usuwa tylko odpowiedź trasy importu z
+  wynikiem (`outcome`) i tylko dla dokładnie tego klucza, na który odpowiedziano
+  (inny klucz tego samego pliku z innej karty zostaje); odmowy logowania, CSRF,
+  limitu rozmiaru i limitu prób go nie usuwają.
 - Użytkownicy: „Resetuj 2FA” jest powiązany z widzianą rejestracją 2FA (token
   HMAC, bez sekretu w HTML); nieaktualny formularz nie kasuje nowego faktora.
 - Sprzęt: nagłówki grupują po identyfikatorze pojazdu, nie po nazwie (wielkość
