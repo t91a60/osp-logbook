@@ -63,7 +63,18 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   z powrotem (pusty wpis może znaczyć, że inna karta potwierdziła import); do
   pamięci trwałej trafia tylko klucz nowej operacji. Przeterminowane wpisy nie są
   czyszczone przy ładowaniu strony: są ignorowane przy odczycie i nadpisywane, gdy
-  ten sam plik jest importowany ponownie. Przed wycofaniem aplikacji do wersji bez
+  ten sam plik jest importowany ponownie. Zapis i usuwanie wpisu w `localStorage` (publikacja nowego klucza i
+  czyszczenie po odpowiedzi) wykonują się pod blokadą Web Locks (`navigator.locks`)
+  nazwaną od konta i pliku, więc dwie karty z pustym wpisem kończą z jednym kluczem,
+  a spóźniona odpowiedź nie usuwa klucza następcy; bez `navigator.locks` (starsze
+  przeglądarki) działa to jak dotąd, bez gwarancji przy dokładnie równoczesnych
+  kartach. Błąd bazy o nieznanym wyniku zapisu zwraca teraz HTTP 500 z JSON
+  (`outcome: unknown`, `code: import_outcome_unknown`), nie 400 „Błąd odczytu pliku”;
+  strona zachowuje klucz i każe sprawdzić, czy wpisy zapisano. Włączenie 2FA
+  zapisuje się tylko dla dokładnie zweryfikowanego, oczekującego sekretu (reset
+  przez administratora w międzyczasie unieważnia potwierdzenie). Bez trwałego
+  odcisku (metadane) komunikat o nieznanym wyniku mówi, że ochrona ponowienia
+  wymaga zachowania wyboru pliku i otwartej strony. Przed wycofaniem aplikacji do wersji bez
   kluczy importu wstrzymaj importy i uzgodnij niepewne (docs/DEPLOYMENT.md). Klucz usuwa tylko odpowiedź trasy importu z
   wynikiem (`outcome`) i tylko dla dokładnie tego klucza, na który odpowiedziano
   (inny klucz tego samego pliku z innej karty zostaje); odmowy logowania, CSRF,
