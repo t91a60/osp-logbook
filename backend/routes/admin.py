@@ -374,6 +374,8 @@ def register_routes(app: Flask) -> None:
                 user["enrollment_token"] = enrollment_token(
                     int(user["id"]), secret, bool(user.get("totp_enabled"))
                 )
+                # A secret that was issued but never confirmed can be invalidated too.
+                user["totp_pending"] = bool(secret) and not user.get("totp_enabled")
                 all_users.append(user)
         finally:
             cur.close()

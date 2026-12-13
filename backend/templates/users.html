@@ -62,6 +62,8 @@
         <span class="entry-username">@{{ u.username }}</span>
         {% if u.totp_enabled %}
         <span class="badge success">2FA włączone</span>
+        {% elif u.totp_pending %}
+        <span class="badge-muted">2FA nieukończone</span>
         {% else %}
         <span class="badge-muted">Bez 2FA</span>
         {% endif %}
@@ -84,13 +86,13 @@
             </form>
           </div>
         </details>
-        {% if u.totp_enabled %}
+        {% if u.totp_enabled or u.totp_pending %}
         <form method="POST" action="{{ url_for('users') }}" class="user-reset2fa-form">
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
           <input type="hidden" name="action" value="reset_2fa" />
           <input type="hidden" name="uid" value="{{ u.id }}" />
           <input type="hidden" name="enrollment_token" value="{{ u.enrollment_token }}" />
-          <button type="submit" class="btn btn-secondary btn-sm" aria-label="Resetuj 2FA użytkownika {{ u.username }}">Resetuj 2FA</button>
+          <button type="submit" class="btn btn-secondary btn-sm" aria-label="{% if u.totp_pending %}Unieważnij nieukończoną konfigurację 2FA użytkownika{% else %}Resetuj 2FA użytkownika{% endif %} {{ u.username }}">{% if u.totp_pending %}Unieważnij sekret 2FA{% else %}Resetuj 2FA{% endif %}</button>
         </form>
         {% endif %}
         {% if not is_me %}

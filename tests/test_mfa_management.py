@@ -333,6 +333,67 @@ class TestReset2FaStaleForm:
         assert enabled != _token(admin_client, 7, None, False)
         assert enabled != _token(admin_client, 8, "JBSWY3DPEHPK3PXP", True)
 
+    @patch("backend.routes.admin.AuditService.log")
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_pending_secret_can_be_invalidated_with_its_token(
+        self, mock_get_db, mock_get_cursor, mock_audit, admin_client
+    ):
+        row = {"username": "konto", "totp_secret": "PENDING-SECRET", "totp_enabled": False}
+
+        resp, cur = self._post(
+            admin_client, mock_get_cursor, row, _token(admin_client, 7, "PENDING-SECRET", False)
+        )
+
+        assert resp.status_code == 302
+        locked = [c for c in cur.execute.call_args_list if "FOR UPDATE" in c.args[0]]
+        assert locked
+        assert [c for c in cur.execute.call_args_list if "totp_secret = NULL" in c.args[0]]
+        mock_get_db.return_value.commit.assert_called()
+        mock_audit.assert_called_once()
+
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_stale_token_does_not_clear_a_secret_that_changed(
+        self, mock_get_db, mock_get_cursor, admin_client
+    ):
+        row = {"username": "konto", "totp_secret": "NEWER-SECRET", "totp_enabled": False}
+
+        _resp, cur = self._post(
+            admin_client, mock_get_cursor, row, _token(admin_client, 7, "PENDING-SECRET", False)
+        )
+
+        assert not [c for c in cur.execute.call_args_list if "totp_secret = NULL" in c.args[0]]
+        mock_get_db.return_value.commit.assert_not_called()
+
+    @patch("backend.routes.admin.get_cursor")
+    @patch("backend.routes.admin.get_db")
+    def test_users_page_offers_reset_for_pending_secret_without_exposing_it(
+        self, mock_get_db, mock_get_cursor, admin_client
+    ):
+        mock_cur = MagicMock()
+        mock_get_cursor.return_value = mock_cur
+        base = {"is_admin": False, "totp_enabled": False}
+        mock_cur.fetchall.return_value = [
+            {
+                **base,
+                "id": 7,
+                "username": "oczekuje",
+                "display_name": "A",
+                "totp_secret": "PENDINGSECRETXYZ",
+            },
+            {**base, "id": 8, "username": "bez2fa", "display_name": "B", "totp_secret": None},
+        ]
+
+        html = admin_client.get("/uzytkownicy").get_data(as_text=True)
+
+        assert _token(admin_client, 7, "PENDINGSECRETXYZ", False) in html
+        assert "PENDINGSECRETXYZ" not in html
+        assert "Unieważnij sekret 2FA" in html
+        assert (
+            html.count('name="action" value="reset_2fa"') == 1
+        )  # none for the account without a secret
+
     @patch("backend.routes.admin.get_cursor")
     @patch("backend.routes.admin.get_db")
     def test_users_page_embeds_token_but_not_secret(
