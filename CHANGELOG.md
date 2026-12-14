@@ -82,10 +82,23 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   (inny klucz tego samego pliku z innej karty zostaje); odmowy logowania, CSRF,
   limitu rozmiaru i limitu prób go nie rozliczają. Rozliczony wpis nie jest
   usuwany, tylko zamieniany na zapis „zaimportowano” (klucz, wynik, liczby, czas;
-  wygasa z oknem 7 dni): karta, która miała nieznany wynik tego samego importu i
+  wygasa z oknem 7 dni liczonym od utworzenia klucza, nie od sukcesu: sukces
+  szóstego dnia zostawia potwierdzenie dostępne tylko do siódmego dnia): karta, która miała nieznany wynik tego samego importu i
   została ponownie otwarta, nie zaczyna po cichu nowego importu, tylko pyta
   (`confirm`), czy zaimportować plik jeszcze raz; to samo pytanie dostaje każdy
-  ponowny import tego samego pliku w ciągu 7 dni. Wskazówka po nieznanym wyniku
+  ponowny import tego samego pliku w ciągu 7 dni. Ta gwarancja dotyczy tylko
+  plików rozpoznanych po skrócie zawartości przy działającym `localStorage`:
+  przy rozpoznawaniu po metadanych albo zablokowanym `localStorage` udany
+  import może nie zostawić zapisu „zaimportowano”, więc powtórka może dostać nowy
+  klucz i przejść bez pytania. Zapis powstaje tylko wtedy, gdy zaimportowano co
+  najmniej jeden wpis (partia bez poprawnych wierszy nic nie zapisuje).
+  Potwierdzenie ponownego importu obowiązuje tylko dla zapisu, który pokazano:
+  jeśli w międzyczasie inna karta zmieniła stan, nic nie jest wysyłane i trzeba
+  wysłać plik jeszcze raz. Znane ograniczenie: ponownie otwarta karta przejmuje bieżący
+  oczekujący klucz pliku; jeśli to klucz przerwanego, potwierdzonego powtórzenia,
+  „odzyskanie” wykona to powtórzenie zamiast pokazać pierwotny wynik (pierwotne
+  pokwitowanie nadal działa po swoim kluczu, ale karta nie wie, że to inna
+  operacja). Wskazówka po nieznanym wyniku
   opiera się na tym, czy klucz faktycznie zapisano w `localStorage` (a nie tylko
   na działającym skrócie pliku) i mówi, że sukces w innej karcie oznacza zapisane
   wpisy. Blokada doradcza PostgreSQL jest teraz zawężona do konta i klucza (tak jak
