@@ -303,7 +303,11 @@ class ImportFuelUseCase:
             # Serialize concurrent requests with the same key, then look for an
             # import that already committed under it (its audit entry is written
             # in the same transaction as the rows, so it is the proof).
-            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"fuel-import:{key}",))
+            # Scoped like the receipt: same account and same key, nobody else.
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                (f"fuel-import:{cmd.user_id}:{key}",),
+            )
             details = self._fuel_repo.import_receipt(cur, tag, cmd.user_id, IMPORT_KEY_WINDOW_DAYS)
             if details is None:
                 return False

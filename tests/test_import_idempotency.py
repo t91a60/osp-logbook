@@ -64,9 +64,31 @@ class TestImportKeyUseCase:
         assert seen["skip"] is True
         assert outcome == ImportFuelOutcome(3, 1, replayed=True)
         assert "pg_advisory_xact_lock" in cursor.execute.call_args_list[0].args[0]
+        # Serialization is scoped to (account, key), like the receipt itself.
+        assert cursor.execute.call_args_list[0].args[1] == (f"fuel-import:7:{KEY}",)
         fuel_repo.import_receipt.assert_called_once_with(
             cursor, f"[klucz:{KEY}] ", 7, IMPORT_KEY_WINDOW_DAYS
         )
+
+    def test_lock_is_scoped_to_account_and_key(self):
+        locks = []
+
+        def add_many(entries, *, audit=None, guard=None):
+            cursor = MagicMock()
+            assert guard is not None
+            guard(cursor)
+            locks.append(cursor.execute.call_args_list[0].args[1])
+            return len(entries)
+
+        use_case, fuel_repo = _use_case(add_many)
+        fuel_repo.import_receipt.return_value = None
+        for user_id in (7, 8):
+            use_case.run(
+                ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY, user_id=user_id)
+            )
+
+        # The same key under two accounts must not contend for one database lock.
+        assert locks == [(f"fuel-import:7:{KEY}",), (f"fuel-import:8:{KEY}",)]
 
     def test_guard_lets_first_attempt_through(self):
         cursor = MagicMock()
