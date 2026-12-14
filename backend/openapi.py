@@ -542,7 +542,15 @@ def build_openapi() -> dict[str, Any]:
                                                 "jednego pliku. Ponowne wysłanie z tym samym "
                                                 "kluczem przez tego samego użytkownika w ciągu "
                                                 "7 dni zwraca pierwotny wynik (`replayed: true`) "
-                                                "i nie dodaje wpisów drugi raz."
+                                                "i nie dodaje wpisów drugi raz. Limit rozmiaru "
+                                                "jest sprawdzany przy każdym żądaniu "
+                                                "(przeglądarka, nginx, Flask), "
+                                                "jeszcze przed odczytem "
+                                                "pokwitowania, więc po obniżeniu limitu "
+                                                "powtórka zatwierdzonego pliku może zostać "
+                                                "odrzucona (413 lub 400), bez duplikowania "
+                                                "wpisów; przed obniżeniem limitu odczekaj 7 dni "
+                                                "albo uzgodnij importy."
                                             ),
                                         },
                                     },

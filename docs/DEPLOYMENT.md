@@ -33,6 +33,11 @@ zapewnia izolacji wielu OSP w jednej instancji.
    nginx zwraca dla `/api/` ten sam JSON `payload_too_large` co Flask (blok
    `location /api/` z `error_page 413 = @json413`); przy własnej konfiguracji
    nginx dodaj taki blok albo licz się z odpowiedzią HTML 413 przed Flaskiem.
+   Limit rozmiaru jest sprawdzany przy każdym żądaniu (przeglądarka, nginx,
+   Flask), także przy ponowieniu z tym samym kluczem importu i jeszcze przed
+   odczytem pokwitowania. Obniżenie limitu może więc odmówić powtórki już
+   zatwierdzonego pliku (bez duplikowania wpisów). Przed obniżeniem limitu
+   odczekaj 7 dni okna ponowień albo uzgodnij importy.
 4. Zbuduj obraz: `docker build -t osp-logbook:pilot .`. Uruchom go z ustawieniami
    z punktu 2 we właściwej prywatnej sieci. Alternatywa:
    `gunicorn --config gunicorn.conf.py wsgi:app` (starsze `app:app` nadal działa). [`etc/systemd/`](../etc/systemd/system/osp-logbook.service)
@@ -75,7 +80,8 @@ Przed powrotem do wersji, która nie rozpoznaje kluczy importu (paragonów w
 dzienniku zdarzeń), wstrzymaj importy CSV: poproś o zamknięcie stron importu,
 zablokuj klientów API i uzgodnij niepewne importy (sprawdź listę tankowań i logi),
 zanim pozwolisz na ponowienia. Starsza trasa ignoruje `import_key` i doda wpisy
-drugi raz.
+drugi raz. Aplikacja nie może tego wymusić (po wycofaniu stary kod nie sprawdza
+paragonów), więc ponowienia muszą pozostać zablokowane do końca uzgadniania.
 
 Po odtworzeniu uruchom izolowaną aplikację i sprawdź logowanie, liczbę rekordów,
 tabelę migracji i próbkę raportów. Zmierz czas odtworzenia. Nie cofaj samego
