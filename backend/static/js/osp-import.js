@@ -159,7 +159,10 @@
     // Resolves to { key, durable } (durable: the key is in localStorage, so a
     // reopened page can recover it), or to { settled } when another tab already
     // confirmed an import of this file and this page has no unresolved key of its
-    // own: the caller must ask before starting a new import (force: it did).
+    // own: the caller must ask before starting a new import. force, if set, is
+    // { key, ts } of the settled record the user was shown: the confirmation only
+    // counts for that record, so if the slot changed meanwhile (another tab
+    // settled a repeat) nothing is sent and the user is asked to try again.
     // A page that already has its own operation for the file retries it (never
     // adopts another key, never republishes it). Else it adopts the key another
     // tab published, or publishes a new one into the empty slot; under the lock
@@ -174,7 +177,13 @@
         }
         if (entry) return { key: entry.key, durable: entry.durable };
         var stored = sig.persistent ? readStored(id) : undefined;
-        if (stored && stored.settled && !force) return { settled: stored };
+        if (force && stored !== undefined && !(stored && stored.settled && stored.key === force.key && stored.ts === force.ts)) {
+          // The slot no longer holds the settled record the user was shown.
+          return { changed: true };
+        }
+        if (stored && stored.settled) {
+          if (!force) return { settled: stored };
+        }
         if (stored && !stored.settled) {
           entry = { key: stored.key, ts: stored.ts, durable: true };
         } else {
@@ -196,14 +205,32 @@
     // starts a second import. It expires with the replay window. A different key
     // stored for the same file (by another tab) is left alone; the compare and the
     // write run under the same lock as publication.
+    // Compare-and-delete on the exact key; other entries are never touched.
+    function removeStored(id, key) {
+      var current = readStored(id);
+      if (!current || current.settled || current.key !== key) return;
+      try {
+        storage().removeItem(STORAGE_PREFIX + id);
+      } catch (e) {
+        /* blocked */
+      }
+    }
+
     function forget(sig, key, data) {
       var id = registryId(sig);
+      // Nothing was written (no valid rows): not proof of an import, so leave no
+      // settled record and only drop the pending key.
+      var wrote = data.imported !== 0; // a zero-row batch wrote nothing
       return withLock(sig, function () {
         var ts = memory[id] && memory[id].key === key ? memory[id].ts : Date.now();
         if (memory[id] && memory[id].key === key) delete memory[id];
         if (!sig.persistent) return;
         var current = readStored(id);
         if (current === undefined) return;
+        if (!wrote) {
+          removeStored(id, key);
+          return;
+        }
         if (current && (current.key !== key || current.settled)) return;
         writeStored(id, {
           key: key,
@@ -313,7 +340,18 @@
           showResult(false, "Import anulowany: ten plik był już wcześniej zaimportowany.");
           return;
         }
-        return keyFor(sig, true).then(go);
+        return keyFor(sig, { key: res.settled.key, ts: res.settled.ts }).then(function (next) {
+          if (next.changed) {
+            showResult(
+              false,
+              "Stan importu tego pliku zmienił się w innej karcie od czasu " +
+                "potwierdzenia. Nic nie wysłano: wyślij plik jeszcze raz i sprawdź nowe " +
+                "informacje.",
+            );
+            return;
+          }
+          return go(next);
+        });
       });
     }
 

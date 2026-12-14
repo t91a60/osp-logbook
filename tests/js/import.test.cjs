@@ -850,3 +850,59 @@ test("metadata-fallback message requires keeping the selection and the page open
   await hashed.submit();
   assert.match(text(hashed), /także po zamknięciu i ponownym otwarciu/);
 });
+
+test("a confirmation only authorizes the settled record that was shown", async () => {
+  const storage = memoryStorage();
+  const first = page(ok, { storage });
+  first.pick("a.csv");
+  await first.submit(); // settled record R1
+  const [name] = settledNames(storage);
+  const r1 = JSON.parse(storage.getItem(name));
+
+  // While the prompt is open, another tab imports the file again and settles R2.
+  let changed = false;
+  const again = page(ok, {
+    storage,
+    confirm: () => {
+      if (!changed) {
+        changed = true;
+        storage.setItem(
+          name,
+          JSON.stringify({ ...r1, key: "repeat-key-r2", ts: r1.ts + 1000, at: Date.now() }),
+        );
+      }
+      return true;
+    },
+  });
+  again.pick("a.csv");
+  await again.submit();
+  assert.equal(again.confirms.length, 1);
+  assert.equal(again.posts.length, 0); // nothing sent on the stale confirmation
+  assert.match(text(again), /zmienił się w innej karcie/);
+  assert.equal(JSON.parse(storage.getItem(name)).key, "repeat-key-r2");
+
+  // Trying again shows the current record and, confirmed unchanged, proceeds.
+  const retry = page(ok, { storage, confirm: true });
+  retry.pick("a.csv");
+  await retry.submit();
+  assert.equal(retry.confirms.length, 1);
+  assert.equal(retry.posts.length, 1);
+  assert.notEqual(retry.posts[0].key, "repeat-key-r2");
+});
+
+test("a zero-row import leaves no settled record, so a later attempt is not framed as a duplicate", async () => {
+  const storage = memoryStorage();
+  const zero = json(200, { success: true, message: "Zaimportowano 0 wpisów, 3 błędów.", outcome: "imported", imported: 0, errors: 3 });
+  const p = page(sequence(lost, zero, ok), { storage });
+  p.pick("a.csv");
+  await p.submit(); // unknown, key pending
+  p.pick("a.csv");
+  await p.submit(); // zero rows
+  assert.equal(pendingNames(storage).length, 0);
+  assert.equal(settledNames(storage).length, 0);
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(p.confirms.length, 0);
+  assert.equal(p.posts.length, 3);
+  assert.notEqual(p.posts[2].key, p.posts[0].key);
+});
