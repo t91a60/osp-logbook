@@ -1,7 +1,7 @@
 # Zależności tylko do testów i rozwoju (nie trafiają do obrazu produkcyjnego)
 pytest>=9.2.0
 pytest-cov>=7.1.0
-pip-audit>=2.7.0
+pip-audit>=2.10.1
 testcontainers[redis,postgres]>=4.15.0
 pytest-postgresql>=11.0.0
 # Pinned so lint/type results are reproducible; CI installs these versions.
