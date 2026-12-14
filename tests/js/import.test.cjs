@@ -45,7 +45,11 @@ function memoryStorage() {
   };
 }
 
-const pendingNames = (storage) => [...storage.data.keys()].filter((k) => k.startsWith(PREFIX));
+const entryNames = (storage) => [...storage.data.keys()].filter((k) => k.startsWith(PREFIX));
+const isSettled = (storage, name) => JSON.parse(storage.getItem(name)).settled === true;
+// Unresolved operations versus records of confirmed ones.
+const pendingNames = (storage) => entryNames(storage).filter((n) => !isSettled(storage, n));
+const settledNames = (storage) => entryNames(storage).filter((n) => isSettled(storage, n));
 
 // Storage that runs "another tab's" writes right after the next read, which is the
 // window between a read-modify-write's read and its write.
@@ -156,8 +160,15 @@ function throwingStorage() {
 // A page load. Pass the same storage to simulate closing and reopening the page.
 function page(
   respond,
-  { storage = memoryStorage(), subtle = webcrypto.subtle, account = "1", locks = null } = {},
+  {
+    storage = memoryStorage(),
+    subtle = webcrypto.subtle,
+    account = "1",
+    locks = null,
+    confirm = false, // answer to the "already imported, import again?" prompt
+  } = {},
 ) {
+  const confirms = [];
   const handlers = {};
   const posts = [];
   const form = node({
@@ -197,7 +208,14 @@ function page(
   const context = {
     document,
     FormData,
-    window: { crypto, localStorage: storage },
+    window: {
+      crypto,
+      localStorage: storage,
+      confirm: (message) => {
+        confirms.push(message);
+        return typeof confirm === "function" ? confirm(message) : confirm;
+      },
+    },
     navigator: locks ? { locks } : undefined,
     Uint8Array,
     Date,
@@ -225,7 +243,7 @@ function page(
       },
     ];
   };
-  return { fileInput, btn, result, posts, submit, pick, storage };
+  return { fileInput, btn, result, posts, submit, pick, storage, confirms };
 }
 
 const json = (status, body) => () =>
@@ -284,10 +302,12 @@ test("the pending key survives closing and reopening the page", async () => {
   await reopened.submit();
   assert.equal(reopened.posts[0].key, first.posts[0].key);
 
-  // The established outcome removed it: importing the same file again is a new import.
-  const later = page(ok, { storage });
+  // The established outcome left a settled record: importing the same file again
+  // is a new import, but only after the user confirms it.
+  const later = page(ok, { storage, confirm: true });
   later.pick("a.csv");
   await later.submit();
+  assert.equal(later.confirms.length, 1);
   assert.notEqual(later.posts[0].key, first.posts[0].key);
 });
 
@@ -330,26 +350,131 @@ test("a tab retrying its own remembered key does not republish it to storage", a
   tabB.pick("a.csv");
   await tabB.submit(); // tab B adopts K1 and confirms it; the slot is empty
   assert.equal(pendingNames(storage).length, 0);
+  assert.equal(settledNames(storage).length, 1);
 
   tabA.pick("a.csv");
   await tabA.submit(); // A retries K1 (replay), response interrupted
   assert.equal(tabA.posts[1].key, tabA.posts[0].key);
   assert.equal(pendingNames(storage).length, 0); // K1 was not written back
+  assert.equal(tabA.confirms.length, 0); // a retry of its own key is not a new import
 
-  const reopened = page(() => lost(), { storage });
+  const reopened = page(() => lost(), { storage, confirm: true });
   reopened.pick("a.csv");
-  await reopened.submit(); // an intended new import
+  await reopened.submit(); // an intended new import, confirmed by the user
+  assert.equal(reopened.confirms.length, 1);
   assert.notEqual(reopened.posts[0].key, tabA.posts[0].key);
 });
 
-test("an established success clears the key, so the next import of the file is new", async () => {
-  const p = page(ok);
+test("an established success settles the key, so importing the file again asks first", async () => {
+  const p = page(ok, { confirm: true });
   p.pick("a.csv");
   await p.submit();
   p.pick("a.csv");
   await p.submit();
+  assert.equal(p.confirms.length, 1);
+  assert.match(p.confirms[0], /został już zaimportowany/);
   assert.notEqual(p.posts[0].key, p.posts[1].key);
   assert.equal(text(p), "OK");
+});
+
+test("declining the prompt aborts: no request, and the settled record stays", async () => {
+  const storage = memoryStorage();
+  const first = page(ok, { storage });
+  first.pick("a.csv");
+  await first.submit();
+
+  const again = page(ok, { storage, confirm: false });
+  again.pick("a.csv");
+  await again.submit();
+  assert.equal(again.confirms.length, 1);
+  assert.equal(again.posts.length, 0);
+  assert.match(text(again), /anulowany/);
+  assert.equal(again.btn.disabled, false);
+  assert.equal(settledNames(storage).length, 1);
+});
+
+test("the prompt shows when and how much was imported", async () => {
+  const storage = memoryStorage();
+  const first = page(json(200, { success: true, message: "OK", outcome: "imported", imported: 5, errors: 2 }), { storage });
+  first.pick("a.csv");
+  await first.submit();
+  const again = page(ok, { storage, confirm: false });
+  again.pick("a.csv");
+  await again.submit();
+  assert.match(again.confirms[0], /5 wpisów, 2 błędów/);
+});
+
+test("a settled record expires with the replay window", async () => {
+  const storage = memoryStorage();
+  const first = page(ok, { storage });
+  first.pick("a.csv");
+  await first.submit();
+  const [name] = settledNames(storage);
+  const rec = JSON.parse(storage.getItem(name));
+  rec.ts = Date.now() - 8 * 24 * 60 * 60 * 1000;
+  storage.setItem(name, JSON.stringify(rec));
+
+  const later = page(ok, { storage });
+  later.pick("a.csv");
+  await later.submit();
+  assert.equal(later.confirms.length, 0);
+  assert.equal(later.posts.length, 1);
+});
+
+test("tab B with an unknown result, reopened after tab A confirmed, is warned instead of silently re-importing", async () => {
+  const storage = memoryStorage();
+  const tabB = page(() => lost(), { storage });
+  tabB.pick("a.csv");
+  await tabB.submit(); // K1 unknown in tab B
+  assert.match(text(tabB), /innej karcie zobaczysz sukces/);
+
+  const tabA = page(ok, { storage });
+  tabA.pick("a.csv");
+  await tabA.submit(); // tab A adopts K1 and confirms it
+
+  const reopenedB = page(ok, { storage, confirm: false });
+  reopenedB.pick("a.csv");
+  await reopenedB.submit();
+  assert.equal(reopenedB.confirms.length, 1);
+  assert.equal(reopenedB.posts.length, 0);
+});
+
+test("the unknown-result guidance depends on whether the key was really stored", async () => {
+  const blocked = {
+    getItem: () => null,
+    setItem() {
+      throw new Error("quota");
+    },
+    removeItem() {},
+    length: 0,
+    key: () => null,
+  };
+  const p = page(() => lost(), { storage: blocked });
+  p.pick("a.csv");
+  await p.submit(); // hashing and (no) locks work, the write fails
+  assert.match(text(p), /Nie udało się zapisać klucza importu/);
+  assert.doesNotMatch(text(p), /także po zamknięciu i ponownym otwarciu/);
+
+  const stored = page(() => lost());
+  stored.pick("a.csv");
+  await stored.submit();
+  assert.match(text(stored), /także po zamknięciu i ponownym otwarciu/);
+
+  // A page that adopted a stored entry also counts as durable.
+  const storage = memoryStorage();
+  const first = page(() => lost(), { storage });
+  first.pick("a.csv");
+  await first.submit();
+  const reopened = page(() => lost(), { storage });
+  reopened.pick("a.csv");
+  await reopened.submit();
+  assert.match(text(reopened), /także po zamknięciu i ponownym otwarciu/);
+
+  // An unreadable storage (every access throws) is not durable either.
+  const unreadable = page(() => lost(), { storage: throwingStorage() });
+  unreadable.pick("a.csv");
+  await unreadable.submit();
+  assert.match(text(unreadable), /Nie udało się zapisać klucza importu/);
 });
 
 test("a JSON rejection from the route keeps an earlier unresolved key", async () => {
@@ -452,7 +577,7 @@ const until = async (cond) => {
 
 test("a delayed success for an old key does not delete a newer key from another tab", async () => {
   const storage = memoryStorage();
-  const tabA = page(sequence(lost, ok, lost), { storage });
+  const tabA = page(sequence(lost, ok, lost), { storage, confirm: true });
   const slow = delayed();
   const tabB = page(slow.respond, { storage });
 
@@ -485,7 +610,7 @@ test("a tab retries its own unresolved key and never adopts a successor's key", 
   tabA.pick("a.csv");
   await tabA.submit(); // tab A: K1 unresolved
 
-  const tabB = page(sequence(ok, lost), { storage });
+  const tabB = page(sequence(ok, lost), { storage, confirm: true });
   tabB.pick("a.csv");
   await tabB.submit(); // tab B adopts K1 and confirms it
   tabB.pick("a.csv");
@@ -554,12 +679,13 @@ test("cleanup in one tab does not remove another tab's entry for a different fil
   tabA.pick("a.csv", "a,a\n");
   await tabA.submit(); // a.csv confirmed, its entry is removed
 
-  const reopened = page(() => lost(), { storage: shared });
+  const reopened = page(() => lost(), { storage: shared, confirm: true });
   reopened.pick("b.csv", "b,b\n");
   await reopened.submit();
   assert.equal(reopened.posts[0].key, tabB.posts[0].key);
   reopened.pick("a.csv", "a,a\n");
   await reopened.submit();
+  assert.equal(reopened.confirms.length, 1); // only a.csv was already imported
   assert.notEqual(reopened.posts[1].key, tabA.posts[0].key);
 });
 

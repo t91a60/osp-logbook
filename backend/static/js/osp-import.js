@@ -78,24 +78,17 @@
       return fresh(entry) ? entry : null;
     }
 
+    // True only when the write went through; false when storage is blocked or
+    // full (memory still holds the key for this page, but a reopened page cannot
+    // recover it).
     function writeStored(id, entry) {
       var store = storage();
-      if (!store) return;
+      if (!store) return false;
       try {
         store.setItem(STORAGE_PREFIX + id, JSON.stringify(entry));
+        return true;
       } catch (e) {
-        /* storage full or blocked: memory still holds the key for this page */
-      }
-    }
-
-    // Compare-and-delete on the exact key; other entries are never touched.
-    function removeStored(id, key) {
-      var current = readStored(id);
-      if (!current || current.key !== key) return;
-      try {
-        storage().removeItem(STORAGE_PREFIX + id);
-      } catch (e) {
-        /* blocked */
+        return false;
       }
     }
 
@@ -163,11 +156,15 @@
       return Promise.resolve().then(fn);
     }
 
-    // Resolves to the key to send. A page that already has its own operation for
-    // the file retries it (never adopts another key, never republishes it). Else
-    // it adopts the key another tab published, or publishes a new one into the
-    // empty slot; under the lock two tabs starting together end up with one key.
-    function keyFor(sig) {
+    // Resolves to { key, durable } (durable: the key is in localStorage, so a
+    // reopened page can recover it), or to { settled } when another tab already
+    // confirmed an import of this file and this page has no unresolved key of its
+    // own: the caller must ask before starting a new import (force: it did).
+    // A page that already has its own operation for the file retries it (never
+    // adopts another key, never republishes it). Else it adopts the key another
+    // tab published, or publishes a new one into the empty slot; under the lock
+    // two tabs starting together end up with one key.
+    function keyFor(sig, force) {
       var id = registryId(sig);
       return withLock(sig, function () {
         var entry = memory[id];
@@ -175,27 +172,48 @@
           delete memory[id];
           entry = null;
         }
-        if (entry) return entry.key;
+        if (entry) return { key: entry.key, durable: entry.durable };
         var stored = sig.persistent ? readStored(id) : undefined;
-        if (stored) {
-          entry = stored;
+        if (stored && stored.settled && !force) return { settled: stored };
+        if (stored && !stored.settled) {
+          entry = { key: stored.key, ts: stored.ts, durable: true };
         } else {
-          entry = { key: newKey(), ts: Date.now() };
-          if (stored === null) writeStored(id, entry);
+          entry = { key: newKey(), ts: Date.now(), durable: false };
+          // Readable storage: publish. Unreadable (undefined): memory only.
+          if (stored !== undefined) {
+            entry.durable = writeStored(id, { key: entry.key, ts: entry.ts });
+          }
         }
         memory[id] = entry;
-        return entry.key;
+        return { key: entry.key, durable: entry.durable };
       });
     }
 
     // Only call when the import route established the outcome of this exact key.
-    // A different key stored for the same file (by another tab) is left alone; the
-    // compare and the delete run under the same lock as publication.
-    function forget(sig, key) {
+    // The pending entry is not deleted but turned into a settled record (key,
+    // outcome, counts, time): it proves this operation committed, so another tab
+    // that still has an unknown result for it, once reopened, asks before it
+    // starts a second import. It expires with the replay window. A different key
+    // stored for the same file (by another tab) is left alone; the compare and the
+    // write run under the same lock as publication.
+    function forget(sig, key, data) {
       var id = registryId(sig);
       return withLock(sig, function () {
+        var ts = memory[id] && memory[id].key === key ? memory[id].ts : Date.now();
         if (memory[id] && memory[id].key === key) delete memory[id];
-        if (sig.persistent) removeStored(id, key);
+        if (!sig.persistent) return;
+        var current = readStored(id);
+        if (current === undefined) return;
+        if (current && (current.key !== key || current.settled)) return;
+        writeStored(id, {
+          key: key,
+          ts: current ? current.ts : ts,
+          settled: true,
+          outcome: data.outcome,
+          at: Date.now(),
+          imported: data.imported,
+          errors: data.errors,
+        });
       });
     }
 
@@ -209,7 +227,25 @@
       result.appendChild(alertDiv);
     }
 
+    var OTHER_TAB =
+      " Jeśli w innej karcie zobaczysz sukces tego importu, wpisy są już zapisane.";
+
     function showUnknown(sig) {
+      if (sig && sig.persistent && !sig.durable) {
+        // The content hash works, but the key could not be saved in localStorage.
+        showResult(
+          false,
+          "Nie wiadomo, czy import się udał (brak odpowiedzi serwera). " +
+            "Nie udało się zapisać klucza importu w tej przeglądarce (pamięć lokalna " +
+            "jest zablokowana lub pełna), więc zabezpieczone ponowienie działa tylko, " +
+            "dopóki ta strona jest otwarta. Najpierw sprawdź listę tankowań albo logi " +
+            "systemowe, czy wpisy zostały zapisane, zanim zamkniesz lub odświeżysz " +
+            "stronę; po ponownym otwarciu import byłby nową operacją i mógłby dodać " +
+            "wpisy drugi raz." +
+            OTHER_TAB,
+        );
+        return;
+      }
       if (sig && !sig.persistent) {
         // Metadata fingerprint: the key lives only in this page's memory.
         showResult(
@@ -220,7 +256,8 @@
             "Najpierw sprawdź listę tankowań albo logi systemowe, czy wpisy zostały " +
             "zapisane, zanim wybierzesz plik ponownie lub odświeżysz stronę; po " +
             "ponownym wyborze pliku albo otwarciu strony import byłby nową operacją i " +
-            "mógłby dodać wpisy drugi raz.",
+            "mógłby dodać wpisy drugi raz." +
+            OTHER_TAB,
         );
         return;
       }
@@ -233,7 +270,8 @@
           "wpisów drugi raz, ale tylko w ciągu " +
           replayDays +
           " dni od pierwszej próby. Po tym czasie nie wysyłaj pliku, jeśli " +
-          "wpisy już są na liście.",
+          "wpisy już są na liście." +
+          OTHER_TAB,
       );
     }
 
@@ -250,9 +288,32 @@
       }
     }
 
+    function settledMessage(rec) {
+      var when = new Date(rec.at || rec.ts).toLocaleString("pl-PL");
+      var counts =
+        typeof rec.imported === "number"
+          ? " (" + rec.imported + " wpisów, " + (rec.errors || 0) + " błędów)"
+          : "";
+      return (
+        "Ten plik został już zaimportowany " + when + counts + ". " +
+        "Czy zaimportować go ponownie? Wpisy zostaną dodane drugi raz."
+      );
+    }
+
     function upload(file, sig) {
-      return keyFor(sig).then(function (key) {
-        return send(file, sig, key);
+      function go(res) {
+        sig.durable = res.durable;
+        return send(file, sig, res.key);
+      }
+      return keyFor(sig, false).then(function (res) {
+        if (!res.settled) return go(res);
+        var again =
+          typeof window.confirm === "function" && window.confirm(settledMessage(res.settled));
+        if (!again) {
+          showResult(false, "Import anulowany: ten plik był już wcześniej zaimportowany.");
+          return;
+        }
+        return keyFor(sig, true).then(go);
       });
     }
 
@@ -305,7 +366,7 @@
             }
             return;
           }
-          return forget(sig, key).then(function () {
+          return forget(sig, key, data).then(function () {
             var message = data.message || "Import zakończony.";
             showResult(!data.errors, message);
             form.reset();
