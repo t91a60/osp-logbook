@@ -329,7 +329,8 @@ class ImportFuelUseCase:
                     imported, skipped = _receipt_counts(details)
                     return ImportFuelOutcome(imported, skipped, replayed=True)
                 return ImportFuelOutcome(0, errors, final=False)
-            return ImportFuelOutcome(0, errors)
+            # Nothing written: not an "imported" result either.
+            return ImportFuelOutcome(0, errors, final=False)
         inserted = self._fuel_repo.add_many(
             prepared, audit=_audit_import, guard=_guard if key else None
         )

@@ -103,6 +103,15 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   „zaimportowano” nie da się zapisać w `localStorage` (albo plik jest
   rozpoznawany po metadanych), strona pamięta go w swojej pamięci i przy
   ponownym wyborze tego samego pliku na tej stronie pyta przed powtórzeniem.
+  Wyjątek: gdy skrót zawartości jest niedostępny, ponowne wybranie tego samego
+  pliku po udanym imporcie i wyczyszczeniu formularza tworzy nowy obiekt pliku
+  o innej tożsamości, więc strona nie znajdzie zapisanego wyniku i nie zapyta.
+  Zapisany w `localStorage` stan operacji ma pierwszeństwo przed wynikiem
+  pamiętanym tylko w pamięci strony. Gdy `localStorage` jest nieczytelny od
+  początku, potwierdzone powtórzenie wyniku pamiętanego tylko przez tę stronę
+  jest wysyłane; gdy nieczytelny stał się wcześniej czytelny, współdzielony
+  zapis, nic nie jest wysyłane. Partia bez poprawnych wierszy bez klucza też
+  zwraca `outcome: no_rows`.
   API: partia z kluczem `import_key` bez poprawnych wierszy sprawdza
   pokwitowanie jeszcze raz pod blokadą konta i klucza; jeśli inny request z tym
   kluczem zdążył zapisać partię, zwraca jego wynik (`replayed`). Jeśli

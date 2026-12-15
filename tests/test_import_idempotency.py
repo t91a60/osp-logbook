@@ -194,7 +194,7 @@ class TestImportKeyUseCase:
 
         outcome = use_case.run(ImportFuelCommand(rows=ROWS, added_by="jan"))
 
-        assert outcome == ImportFuelOutcome(0, 1, replayed=False)
+        assert outcome == ImportFuelOutcome(0, 1, replayed=False, final=False)
         fuel_repo.find_import_receipt.assert_not_called()
 
     def test_key_without_an_account_id_is_rejected(self):

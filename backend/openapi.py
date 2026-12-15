@@ -568,7 +568,10 @@ def build_openapi() -> dict[str, Any]:
                                 "`import_key` partia bez poprawnych wierszy, dla której "
                                 "nie ma pokwitowania, zwraca `outcome: no_rows`: to "
                                 "wynik tylko tego żądania, a nie ustalony wynik klucza; "
-                                "klient zachowuje klucz i może ponowić ten sam plik."
+                                "klient zachowuje klucz i może ponowić ten sam plik. "
+                                "Bez klucza partia bez poprawnych wierszy również zwraca "
+                                "`outcome: no_rows` (nic nie zapisano), nigdy "
+                                "`imported`."
                             )
                         },
                         "400": {"description": "Błąd pliku"},

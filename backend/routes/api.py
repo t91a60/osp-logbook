@@ -541,8 +541,8 @@ def register_routes(app: Flask) -> None:
             if outcome.replayed:
                 marker = "replayed"
             elif not outcome.final:
-                # Keyed batch without valid rows and without a receipt: not a
-                # settled result for this key, the client keeps its key.
+                # Batch without valid rows (keyed and without a receipt, or
+                # unkeyed): nothing was written. The client keeps its key.
                 marker = "no_rows"
             else:
                 marker = "imported"
