@@ -890,19 +890,103 @@ test("a confirmation only authorizes the settled record that was shown", async (
   assert.notEqual(retry.posts[0].key, "repeat-key-r2");
 });
 
-test("a zero-row import leaves no settled record, so a later attempt is not framed as a duplicate", async () => {
+const zero = json(200, {
+  success: true,
+  message: "Zaimportowano 0 wpisów, 3 błędów.",
+  outcome: "imported",
+  imported: 0,
+  errors: 3,
+});
+
+test("a zero-row import keeps the pending key unsettled, and a retry reuses it", async () => {
   const storage = memoryStorage();
-  const zero = json(200, { success: true, message: "Zaimportowano 0 wpisów, 3 błędów.", outcome: "imported", imported: 0, errors: 3 });
   const p = page(sequence(lost, zero, ok), { storage });
   p.pick("a.csv");
   await p.submit(); // unknown, key pending
   p.pick("a.csv");
   await p.submit(); // zero rows
-  assert.equal(pendingNames(storage).length, 0);
+  assert.equal(pendingNames(storage).length, 1); // kept: another request may have committed
   assert.equal(settledNames(storage).length, 0);
-  p.pick("a.csv");
-  await p.submit();
-  assert.equal(p.confirms.length, 0);
-  assert.equal(p.posts.length, 3);
-  assert.notEqual(p.posts[2].key, p.posts[0].key);
+
+  // A reopened page adopts the same key: if another request committed it, the
+  // server replays that receipt; if not, the batch is processed again.
+  const reopened = page(ok, { storage });
+  reopened.pick("a.csv");
+  await reopened.submit();
+  assert.equal(reopened.confirms.length, 0); // not framed as a duplicate
+  assert.equal(reopened.posts[0].key, p.posts[0].key);
+  assert.equal(settledNames(storage).length, 1); // this time rows were written
+});
+
+test("a zero-row confirmed repeat puts the earlier settled record back", async () => {
+  const storage = memoryStorage();
+  const first = page(ok, { storage });
+  first.pick("a.csv");
+  await first.submit(); // settled record R1
+  const [name] = settledNames(storage);
+  const r1 = JSON.parse(storage.getItem(name));
+
+  const repeat = page(zero, { storage, confirm: true });
+  repeat.pick("a.csv");
+  await repeat.submit(); // confirmed repeat, writes nothing
+  assert.equal(repeat.confirms.length, 1);
+  assert.equal(repeat.posts.length, 1);
+  assert.notEqual(repeat.posts[0].key, r1.key);
+  assert.deepEqual(JSON.parse(storage.getItem(name)), r1);
+
+  const later = page(ok, { storage, confirm: false });
+  later.pick("a.csv");
+  await later.submit(); // still asks before importing again
+  assert.equal(later.confirms.length, 1);
+  assert.equal(later.posts.length, 0);
+});
+
+test("a confirmed repeat that writes rows settles its own key", async () => {
+  const storage = memoryStorage();
+  const first = page(ok, { storage });
+  first.pick("a.csv");
+  await first.submit();
+  const repeat = page(json(200, { success: true, message: "OK", outcome: "imported", imported: 2 }), {
+    storage,
+    confirm: true,
+  });
+  repeat.pick("a.csv");
+  await repeat.submit();
+  const [name] = settledNames(storage);
+  const rec = JSON.parse(storage.getItem(name));
+  assert.equal(rec.key, repeat.posts[0].key);
+  assert.equal(rec.prior, undefined);
+});
+
+test("an unreadable storage after a reimport confirmation stops the import", async () => {
+  const inner = memoryStorage();
+  let blocked = false;
+  const storage = {
+    get length() {
+      return inner.length;
+    },
+    key: (i) => inner.key(i),
+    getItem: (k) => {
+      if (blocked) throw new Error("blocked");
+      return inner.getItem(k);
+    },
+    setItem: (k, v) => inner.setItem(k, v),
+    removeItem: (k) => inner.removeItem(k),
+  };
+  const first = page(ok, { storage });
+  first.pick("a.csv");
+  await first.submit();
+
+  const again = page(ok, {
+    storage,
+    confirm: () => {
+      blocked = true; // storage becomes unreadable while the prompt is open
+      return true;
+    },
+  });
+  again.pick("a.csv");
+  await again.submit();
+  assert.equal(again.confirms.length, 1);
+  assert.equal(again.posts.length, 0);
+  assert.match(text(again), /zmienił się w innej karcie|Nie wysłano|Nic nie wysłano/);
 });

@@ -91,10 +91,16 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   przy rozpoznawaniu po metadanych albo zablokowanym `localStorage` udany
   import może nie zostawić zapisu „zaimportowano”, więc powtórka może dostać nowy
   klucz i przejść bez pytania. Zapis powstaje tylko wtedy, gdy zaimportowano co
-  najmniej jeden wpis (partia bez poprawnych wierszy nic nie zapisuje).
+  najmniej jeden wpis (partia bez poprawnych wierszy nic nie zapisuje). Wynik
+  bez zapisanych wierszy (`imported: 0`) nie tworzy zapisu „zaimportowano”, ale
+  też nie usuwa oczekującego klucza: inna karta mogła w tym czasie zapisać ten
+  sam plik pod tym samym kluczem, więc ponowienie użyje tego klucza (serwer
+  odtworzy pokwitowanie, jeśli istnieje, albo przetworzy partię ponownie, jeśli
+  nic nie zapisano). Potwierdzone powtórzenie, które nie zapisze żadnego
+  wiersza, przywraca wcześniejszy zapis „zaimportowano”, który zastąpiło.
   Potwierdzenie ponownego importu obowiązuje tylko dla zapisu, który pokazano:
-  jeśli w międzyczasie inna karta zmieniła stan, nic nie jest wysyłane i trzeba
-  wysłać plik jeszcze raz. Znane ograniczenie: ponownie otwarta karta przejmuje bieżący
+  jeśli w międzyczasie inna karta zmieniła stan albo `localStorage` stał się
+  nieczytelny, nic nie jest wysyłane i trzeba wysłać plik jeszcze raz. Znane ograniczenie: ponownie otwarta karta przejmuje bieżący
   oczekujący klucz pliku; jeśli to klucz przerwanego, potwierdzonego powtórzenia,
   „odzyskanie” wykona to powtórzenie zamiast pokazać pierwotny wynik (pierwotne
   pokwitowanie nadal działa po swoim kluczu, ale karta nie wie, że to inna
