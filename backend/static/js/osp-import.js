@@ -265,7 +265,11 @@
         if (current === undefined) return keepInMemory(!(own && own.durable));
         if (current && (current.key !== key || current.settled)) return;
         record.ts = current ? current.ts : ts;
-        if (!writeStored(id, record)) keepInMemory(false);
+        writeStored(id, record);
+        // Keep a copy in memory even after a durable save: if storage later
+        // becomes unreadable, this page still asks before repeating the import.
+        // Readable storage still takes precedence over this copy.
+        keepInMemory(false);
       });
     }
 

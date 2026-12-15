@@ -113,7 +113,10 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   zapis, nic nie jest wysyłane. To samo dotyczy klucza, który był wcześniej
   zapisany w `localStorage` lub z niego przejęty, nawet jeśli pamięć stała się
   nieczytelna dopiero przy potwierdzeniu sukcesu: taki wynik nie jest traktowany
-  jako prywatny dla strony. Partia bez poprawnych wierszy bez klucza też
+  jako prywatny dla strony. Strona zachowuje kopię zapisu „zaimportowano” także po jego
+  trwałym zapisaniu, więc gdy `localStorage` stanie się nieczytelny później,
+  ta sama karta nadal pyta przed powtórzeniem (potwierdzenie jest wtedy
+  odrzucane, nic nie jest wysyłane); kopia wygasa z oknem 7 dni. Partia bez poprawnych wierszy bez klucza też
   zwraca `outcome: no_rows`.
   API: partia z kluczem `import_key` bez poprawnych wierszy sprawdza
   pokwitowanie jeszcze raz pod blokadą konta i klucza; jeśli inny request z tym

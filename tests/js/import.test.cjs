@@ -1196,3 +1196,38 @@ test("a key adopted from storage stays shared when storage is unreadable at succ
   assert.equal(reopened.posts.length, 1);
   assert.match(text(reopened), /Nic nie wys/);
 });
+
+for (const answer of [true, false]) {
+  test("durably settled, then storage unreadable: the same tab still asks, and " + (answer ? "confirming is refused" : "declining sends nothing"), async () => {
+    const ctl = controllableStorage();
+    const p = page(ok, { storage: ctl.storage, confirm: answer });
+    p.pick("a.csv");
+    await p.submit(); // settled record saved durably
+    assert.equal(settledNames(ctl.inner).length, 1);
+    ctl.unreadable = true;
+
+    p.pick("a.csv");
+    await p.submit();
+    assert.equal(p.confirms.length, 1); // prompted from the in-memory copy
+    assert.equal(p.posts.length, 1); // no fresh key sent
+    if (answer) assert.match(text(p), /Nic nie wys/);
+  });
+}
+
+test("the in-memory copy of a settled result expires with the replay window", async () => {
+  const ctl = controllableStorage();
+  const p = page(ok, { storage: ctl.storage, confirm: false });
+  const realNow = Date.now;
+  p.pick("a.csv");
+  await p.submit();
+  ctl.unreadable = true;
+  Date.now = () => realNow() + 8 * 24 * 60 * 60 * 1000;
+  try {
+    p.pick("a.csv");
+    await p.submit();
+  } finally {
+    Date.now = realNow;
+  }
+  assert.equal(p.confirms.length, 0);
+  assert.equal(p.posts.length, 2);
+});
