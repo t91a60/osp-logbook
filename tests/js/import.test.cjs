@@ -1082,3 +1082,76 @@ test("outcome no_rows shows the counts, keeps the pending key, and a retry reuse
   assert.equal(p.posts[2].key, p.posts[0].key);
   assert.equal(p.confirms.length, 0);
 });
+
+// Storage whose readability and settled-write success the test controls.
+function controllableStorage() {
+  const inner = memoryStorage();
+  const ctl = { unreadable: false, failSettledWrites: false };
+  ctl.storage = {
+    get length() {
+      return inner.length;
+    },
+    key: (i) => inner.key(i),
+    getItem: (k) => {
+      if (ctl.unreadable) throw new Error("blocked");
+      return inner.getItem(k);
+    },
+    setItem: (k, v) => {
+      if (ctl.unreadable) throw new Error("blocked");
+      if (ctl.failSettledWrites && JSON.parse(v).settled) throw new Error("quota");
+      inner.setItem(k, v);
+    },
+    removeItem: (k) => inner.removeItem(k),
+  };
+  ctl.inner = inner;
+  return ctl;
+}
+
+test("readable stored operation data takes precedence over a stale settled result in memory", async () => {
+  const ctl = controllableStorage();
+  const p = page(sequence(ok, lost, ok), { storage: ctl.storage, confirm: false });
+  ctl.failSettledWrites = true;
+  p.pick("a.csv");
+  await p.submit(); // settled only in memory (K1); pending K1 stays stored
+  ctl.failSettledWrites = false;
+
+  // Another tab replaced the slot with its own unresolved operation K2.
+  const [name] = pendingNames(ctl.inner);
+  ctl.inner.setItem(name, JSON.stringify({ key: "other-tab-key-k2", ts: Date.now() }));
+
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(p.confirms.length, 0); // not the stale memory prompt
+  assert.equal(p.posts[1].key, "other-tab-key-k2"); // adopts the current stored operation
+});
+
+test("storage unreadable from the start: a confirmed repeat of the memory-only result proceeds", async () => {
+  const ctl = controllableStorage();
+  ctl.unreadable = true;
+  const p = page(ok, { storage: ctl.storage, confirm: true });
+  p.pick("a.csv");
+  await p.submit(); // settled in memory only, storage never readable
+  p.pick("a.csv");
+  await p.submit(); // prompt, confirmed
+  assert.equal(p.confirms.length, 1);
+  assert.equal(p.posts.length, 2);
+  assert.notEqual(p.posts[1].key, p.posts[0].key);
+});
+
+test("a shared settled record that becomes unreadable during confirmation is still refused", async () => {
+  const ctl = controllableStorage();
+  const p = page(ok, {
+    storage: ctl.storage,
+    confirm: () => {
+      ctl.unreadable = true;
+      return true;
+    },
+  });
+  p.pick("a.csv");
+  await p.submit(); // settled record saved in storage
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(p.confirms.length, 1);
+  assert.equal(p.posts.length, 1);
+  assert.match(text(p), /Nic nie wysłano/);
+});

@@ -176,24 +176,29 @@
           entry = null;
         }
         var stored = sig.persistent ? readStored(id) : undefined;
-        if (entry && entry.settled) {
-          // A settled result this page could not save to storage.
-          if (!force) return { settled: entry };
-        } else if (entry) {
+        if (entry && !entry.settled) {
+          // This page's own unresolved key: retried, never replaced.
           return { key: entry.key, durable: entry.durable };
         }
-        // Unreadable storage (undefined) cannot confirm the shown record either.
+        // Readable stored operation data takes precedence over a settled result
+        // this page only remembers in memory (it may be stale).
+        var memSettled = entry && entry.settled ? entry : null;
+        if (memSettled && !stored && !force) return { settled: memSettled };
+        // Unreadable storage (undefined) cannot confirm the shown record, unless
+        // that record was created without readable storage (owned by this page
+        // only, never shared).
         if (
           force &&
           !(
             (stored && stored.settled && stored.key === force.key && stored.ts === force.ts) ||
             // The settled result lives only in this page's memory, and the slot
             // still holds this operation's pending key (or nothing).
-            (entry &&
-              entry.settled &&
-              entry.key === force.key &&
-              entry.ts === force.ts &&
-              (stored === null || (stored && !stored.settled && stored.key === force.key)))
+            (memSettled &&
+              memSettled.key === force.key &&
+              memSettled.ts === force.ts &&
+              (stored === null ||
+                (stored === undefined && memSettled.memoryOnly) ||
+                (stored && !stored.settled && stored.key === force.key)))
           )
         ) {
           // The slot no longer holds the settled record the user was shown.
@@ -202,8 +207,8 @@
         if (stored && stored.settled) {
           if (!force) return { settled: stored };
         }
-        if (stored && !stored.settled && !(force && entry && entry.settled)) {
-          if (entry && entry.settled && entry.key === stored.key && !force) {
+        if (stored && !stored.settled && !(force && memSettled)) {
+          if (memSettled && memSettled.key === stored.key && !force) {
             return { settled: entry }; // settled here, not saved to storage
           }
           entry = { key: stored.key, ts: stored.ts, durable: true };
@@ -249,15 +254,16 @@
         };
         // If the settled result cannot be saved, remember it in this page's
         // memory, so selecting the same file again still asks before repeating.
-        function keepInMemory() {
+        function keepInMemory(memoryOnly) {
+          record.memoryOnly = memoryOnly;
           memory[id] = record;
         }
-        if (!sig.persistent) return keepInMemory();
+        if (!sig.persistent) return keepInMemory(true);
         var current = readStored(id);
-        if (current === undefined) return keepInMemory();
+        if (current === undefined) return keepInMemory(true);
         if (current && (current.key !== key || current.settled)) return;
         record.ts = current ? current.ts : ts;
-        if (!writeStored(id, record)) keepInMemory();
+        if (!writeStored(id, record)) keepInMemory(false);
       });
     }
 
