@@ -110,7 +110,10 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   pamiętanym tylko w pamięci strony. Gdy `localStorage` jest nieczytelny od
   początku, potwierdzone powtórzenie wyniku pamiętanego tylko przez tę stronę
   jest wysyłane; gdy nieczytelny stał się wcześniej czytelny, współdzielony
-  zapis, nic nie jest wysyłane. Partia bez poprawnych wierszy bez klucza też
+  zapis, nic nie jest wysyłane. To samo dotyczy klucza, który był wcześniej
+  zapisany w `localStorage` lub z niego przejęty, nawet jeśli pamięć stała się
+  nieczytelna dopiero przy potwierdzeniu sukcesu: taki wynik nie jest traktowany
+  jako prywatny dla strony. Partia bez poprawnych wierszy bez klucza też
   zwraca `outcome: no_rows`.
   API: partia z kluczem `import_key` bez poprawnych wierszy sprawdza
   pokwitowanie jeszcze raz pod blokadą konta i klucza; jeśli inny request z tym

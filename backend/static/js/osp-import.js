@@ -260,7 +260,9 @@
         }
         if (!sig.persistent) return keepInMemory(true);
         var current = readStored(id);
-        if (current === undefined) return keepInMemory(true);
+        // Storage unreadable now: the result is private to this page only if the
+        // key itself was never published to or adopted from storage.
+        if (current === undefined) return keepInMemory(!(own && own.durable));
         if (current && (current.key !== key || current.settled)) return;
         record.ts = current ? current.ts : ts;
         if (!writeStored(id, record)) keepInMemory(false);
