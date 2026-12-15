@@ -96,8 +96,10 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   też nie usuwa oczekującego klucza: inna karta mogła w tym czasie zapisać ten
   sam plik pod tym samym kluczem, więc ponowienie użyje tego klucza (serwer
   odtworzy pokwitowanie, jeśli istnieje, albo przetworzy partię ponownie, jeśli
-  nic nie zapisano). Potwierdzone powtórzenie, które nie zapisze żadnego
-  wiersza, przywraca wcześniejszy zapis „zaimportowano”, który zastąpiło.
+  nic nie zapisano). Dotyczy to także potwierdzonego powtórzenia: jego klucz
+  zostaje oczekujący, a kolejna próba (także po ponownym otwarciu strony)
+  używa tego samego klucza bez ponownego pytania; dopiero sukces z zapisanymi
+  wierszami zamienia go na zapis „zaimportowano”.
   Potwierdzenie ponownego importu obowiązuje tylko dla zapisu, który pokazano:
   jeśli w międzyczasie inna karta zmieniła stan albo `localStorage` stał się
   nieczytelny, nic nie jest wysyłane i trzeba wysłać plik jeszcze raz. Znane ograniczenie: ponownie otwarta karta przejmuje bieżący

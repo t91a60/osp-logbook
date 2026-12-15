@@ -918,7 +918,7 @@ test("a zero-row import keeps the pending key unsettled, and a retry reuses it",
   assert.equal(settledNames(storage).length, 1); // this time rows were written
 });
 
-test("a zero-row confirmed repeat puts the earlier settled record back", async () => {
+test("a zero-row confirmed repeat keeps its pending key, and a later attempt reuses it", async () => {
   const storage = memoryStorage();
   const first = page(ok, { storage });
   first.pick("a.csv");
@@ -929,16 +929,29 @@ test("a zero-row confirmed repeat puts the earlier settled record back", async (
   const repeat = page(zero, { storage, confirm: true });
   repeat.pick("a.csv");
   await repeat.submit(); // confirmed repeat, writes nothing
+  const repeatKey = repeat.posts[0].key;
   assert.equal(repeat.confirms.length, 1);
-  assert.equal(repeat.posts.length, 1);
-  assert.notEqual(repeat.posts[0].key, r1.key);
-  assert.deepEqual(JSON.parse(storage.getItem(name)), r1);
+  assert.notEqual(repeatKey, r1.key);
+  assert.equal(pendingNames(storage).length, 1); // the repeat key stays pending
+  assert.equal(settledNames(storage).length, 0);
+  assert.equal(JSON.parse(storage.getItem(pendingNames(storage)[0])).key, repeatKey);
 
-  const later = page(ok, { storage, confirm: false });
-  later.pick("a.csv");
-  await later.submit(); // still asks before importing again
-  assert.equal(later.confirms.length, 1);
-  assert.equal(later.posts.length, 0);
+  // A reopened page adopts the pending repeat key without a new prompt: the
+  // server replays the receipt if another request committed it, else reprocesses.
+  const reopened = page(lost, { storage, confirm: false });
+  reopened.pick("a.csv");
+  await reopened.submit();
+  assert.equal(reopened.confirms.length, 0);
+  assert.equal(reopened.posts[0].key, repeatKey);
+
+  const done = page(json(200, { success: true, message: "OK", outcome: "imported", imported: 2 }), {
+    storage,
+  });
+  done.pick("a.csv");
+  await done.submit();
+  assert.equal(done.posts[0].key, repeatKey);
+  assert.equal(settledNames(storage).length, 1);
+  assert.equal(JSON.parse(storage.getItem(settledNames(storage)[0])).key, repeatKey);
 });
 
 test("a confirmed repeat that writes rows settles its own key", async () => {
@@ -955,7 +968,6 @@ test("a confirmed repeat that writes rows settles its own key", async () => {
   const [name] = settledNames(storage);
   const rec = JSON.parse(storage.getItem(name));
   assert.equal(rec.key, repeat.posts[0].key);
-  assert.equal(rec.prior, undefined);
 });
 
 test("an unreadable storage after a reimport confirmation stops the import", async () => {

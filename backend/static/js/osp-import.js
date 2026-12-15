@@ -189,22 +189,9 @@
           entry = { key: stored.key, ts: stored.ts, durable: true };
         } else {
           entry = { key: newKey(), ts: Date.now(), durable: false };
-          // A confirmed repeat keeps the settled record it replaces, so a
-          // zero-row result can put that record back.
-          if (force && stored && stored.settled) {
-            entry.prior = {
-              key: stored.key,
-              ts: stored.ts,
-              settled: true,
-              outcome: stored.outcome,
-              at: stored.at,
-              imported: stored.imported,
-              errors: stored.errors,
-            };
-          }
           // Readable storage: publish. Unreadable (undefined): memory only.
           if (stored !== undefined) {
-            entry.durable = writeStored(id, published(entry));
+            entry.durable = writeStored(id, { key: entry.key, ts: entry.ts });
           }
         }
         memory[id] = entry;
@@ -219,19 +206,12 @@
     // starts a second import. It expires with the replay window. A different key
     // stored for the same file (by another tab) is left alone; the compare and the
     // write run under the same lock as publication.
-    // The stored form of a pending entry (without this page's bookkeeping).
-    function published(entry) {
-      var out = { key: entry.key, ts: entry.ts };
-      if (entry.prior) out.prior = entry.prior;
-      return out;
-    }
 
     function forget(sig, key, data) {
       var id = registryId(sig);
       // Nothing was written (no valid rows): not proof of an import, and not
       // proof that no other request with this key committed. Leave the pending
-      // key as it is, so a retry reuses it; a confirmed repeat puts back the
-      // settled record it replaced.
+      // key as it is (also for a confirmed repeat), so a retry reuses it.
       var wrote = data.imported !== 0; // a zero-row batch wrote nothing
       return withLock(sig, function () {
         var own = memory[id] && memory[id].key === key ? memory[id] : null;
@@ -240,13 +220,7 @@
         if (!sig.persistent) return;
         var current = readStored(id);
         if (current === undefined) return;
-        if (!wrote) {
-          if (current && !current.settled && current.key === key && current.prior) {
-            writeStored(id, current.prior);
-            if (own) delete memory[id];
-          }
-          return;
-        }
+        if (!wrote) return;
         if (current && (current.key !== key || current.settled)) return;
         writeStored(id, {
           key: key,
