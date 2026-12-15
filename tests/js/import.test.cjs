@@ -1,4 +1,202 @@
-[... earlier output omitted: 199 lines, 5518 characters dropped from the start ...]
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+const { webcrypto } = require("node:crypto");
+
+const source = fs.readFileSync(
+  path.resolve(__dirname, "../../backend/static/js/osp-import.js"),
+  "utf8",
+);
+
+function node(extra = {}) {
+  return {
+    children: [],
+    classList: { remove() {}, add() {} },
+    attrs: {},
+    setAttribute(k, v) {
+      this.attrs[k] = v;
+    },
+    removeAttribute(k) {
+      delete this.attrs[k];
+    },
+    appendChild(child) {
+      this.children.push(child);
+    },
+    focus() {},
+    ...extra,
+  };
+}
+
+const PREFIX = "osp-import-pending:";
+
+function memoryStorage() {
+  const data = new Map();
+  return {
+    data,
+    get length() {
+      return data.size;
+    },
+    key: (i) => [...data.keys()][i] ?? null,
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+  };
+}
+
+const entryNames = (storage) => [...storage.data.keys()].filter((k) => k.startsWith(PREFIX));
+const isSettled = (storage, name) => JSON.parse(storage.getItem(name)).settled === true;
+// Unresolved operations versus records of confirmed ones.
+const pendingNames = (storage) => entryNames(storage).filter((n) => !isSettled(storage, n));
+const settledNames = (storage) => entryNames(storage).filter((n) => isSettled(storage, n));
+
+// Storage that runs "another tab's" writes right after the next read, which is the
+// window between a read-modify-write's read and its write.
+function racingStorage() {
+  const inner = memoryStorage();
+  let hook = null;
+  return {
+    inner,
+    onNextRead(fn) {
+      hook = fn;
+    },
+    get length() {
+      return inner.length;
+    },
+    key: (i) => inner.key(i),
+    getItem(k) {
+      const value = inner.getItem(k);
+      if (hook) {
+        const run = hook;
+        hook = null;
+        run();
+      }
+      return value;
+    },
+    setItem: (k, v) => inner.setItem(k, v),
+    removeItem: (k) => inner.removeItem(k),
+  };
+}
+
+// A minimal Web Locks mock shared by all "tabs": exclusive, FIFO per name.
+function lockManager() {
+  const queues = new Map();
+  const held = new Set();
+  return {
+    held,
+    request(name, cb) {
+      const prev = queues.get(name) || Promise.resolve();
+      const run = prev.then(async () => {
+        held.add(name);
+        try {
+          return await cb({ name });
+        } finally {
+          held.delete(name);
+        }
+      });
+      queues.set(name, run.catch(() => {}));
+      return run;
+    },
+    // The test plays another tab that is inside its own critical section.
+    acquire(name) {
+      let release;
+      const gate = new Promise((resolve) => (release = resolve));
+      const prev = queues.get(name) || Promise.resolve();
+      const got = prev.then(() => {
+        held.add(name);
+      });
+      queues.set(
+        name,
+        got.then(() => gate).then(() => held.delete(name)),
+      );
+      return got.then(() => release);
+    },
+  };
+}
+
+// Storage that records any access to a pending entry made without its lock.
+function guardedStorage(inner, locks) {
+  const violations = [];
+  let accesses = 0;
+  const check = (k) => {
+    if (k.startsWith(PREFIX)) {
+      accesses++;
+      if (!locks.held.has(k)) violations.push(k);
+    }
+  };
+  return {
+    violations,
+    get accesses() {
+      return accesses;
+    },
+    get length() {
+      return inner.length;
+    },
+    key: (i) => inner.key(i),
+    getItem: (k) => (check(k), inner.getItem(k)),
+    setItem: (k, v) => (check(k), inner.setItem(k, v)),
+    removeItem: (k) => (check(k), inner.removeItem(k)),
+  };
+}
+
+const sha256Hex = async (content) =>
+  [...new Uint8Array(await webcrypto.subtle.digest("SHA-256", Buffer.from(content)))]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+const lockName = async (content, account = "1") =>
+  PREFIX + account + ":sha256:" + (await sha256Hex(content));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+const copyInto = (from, to) => from.data.forEach((v, k) => to.setItem(k, v));
+
+function throwingStorage() {
+  const boom = () => {
+    throw new Error("storage blocked");
+  };
+  return { getItem: boom, setItem: boom, removeItem: boom };
+}
+
+// A page load. Pass the same storage to simulate closing and reopening the page.
+function page(
+  respond,
+  {
+    storage = memoryStorage(),
+    subtle = webcrypto.subtle,
+    account = "1",
+    locks = null,
+    confirm = false, // answer to the "already imported, import again?" prompt
+  } = {},
+) {
+  const confirms = [];
+  const handlers = {};
+  const posts = [];
+  const form = node({
+    dataset: {
+      limitBytes: "1000",
+      limitLabel: "1 KB",
+      replayDays: "7",
+      endpoint: "/api/import/csv",
+      accountId: account,
+    },
+    addEventListener: (type, fn) => (handlers[type] = fn),
+    reset() {
+      fileInput.files = [];
+    },
+  });
+  const fileInput = node({ files: [], disabled: false });
+  const btn = node({ disabled: false, textContent: "Importuj" });
+  const result = node({ textContent: "" });
+  const document = {
+    getElementById: (id) =>
+      ({ importForm: form, csvFile: fileInput, importBtn: btn, importResult: result })[id],
+    createElement: () => node(),
+    querySelector: () => ({ getAttribute: () => "csrf-1" }),
+    addEventListener: (type, fn) => (handlers["doc:" + type] = fn),
+  };
+  class FormData {
+    constructor() {
+      this.fields = {};
     }
     append(k, v) {
       this.fields[k] = v;
