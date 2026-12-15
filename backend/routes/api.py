@@ -538,6 +538,14 @@ def register_routes(app: Flask) -> None:
                 )
             if truncated:
                 message += f" Przetworzono tylko pierwsze {MAX_CSV_ROWS} wierszy."
+            if outcome.replayed:
+                marker = "replayed"
+            elif not outcome.final:
+                # Keyed batch without valid rows and without a receipt: not a
+                # settled result for this key, the client keeps its key.
+                marker = "no_rows"
+            else:
+                marker = "imported"
             return jsonify(
                 {
                     "success": True,
@@ -545,9 +553,10 @@ def register_routes(app: Flask) -> None:
                     "errors": errors,
                     "message": message,
                     "replayed": outcome.replayed,
-                    # The import ran and its outcome is known: the browser may
-                    # drop the pending key.
-                    "outcome": "replayed" if outcome.replayed else "imported",
+                    # "imported"/"replayed": the outcome of this key is known.
+                    # "no_rows": nothing was written by this request and the
+                    # outcome of the key is not established.
+                    "outcome": marker,
                 }
             )
         except UnicodeDecodeError:

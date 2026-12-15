@@ -91,6 +91,26 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             # Release the read transaction; nothing was written.
             conn.rollback()
 
+    def locked_import_receipt(
+        self, tag: str, user_id: int | None, key: str, days: int
+    ) -> str | None:
+        """Receipt lookup under the account+key advisory lock.
+
+        Used when a keyed batch has no valid rows: it waits for a concurrent
+        request with the same key to finish, so a receipt it committed is seen.
+        """
+        conn = get_db()
+        try:
+            with get_cursor(conn) as cur:
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                    (f"fuel-import:{user_id}:{key}",),
+                )
+                return self.import_receipt(cur, tag, user_id, days)
+        finally:
+            # Ends the transaction and releases the lock; nothing was written.
+            conn.rollback()
+
     def add_many(
         self,
         entries: list[dict[str, Any]],

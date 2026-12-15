@@ -171,6 +171,9 @@ class ImportFuelOutcome:
     imported: int
     skipped: int
     replayed: bool = False
+    # False when a keyed batch wrote nothing and no receipt exists: the result
+    # describes this request only, not a settled outcome for the key.
+    final: bool = True
 
 
 IMPORT_KEY_WINDOW_DAYS = 7
@@ -315,6 +318,17 @@ class ImportFuelUseCase:
             return True
 
         if not prepared:
+            if key:
+                # A concurrent request with the same key may have committed
+                # while this one found no eligible rows. Look again under the
+                # same lock before reporting that nothing was written.
+                details = self._fuel_repo.locked_import_receipt(
+                    tag, cmd.user_id, key, IMPORT_KEY_WINDOW_DAYS
+                )
+                if details is not None:
+                    imported, skipped = _receipt_counts(details)
+                    return ImportFuelOutcome(imported, skipped, replayed=True)
+                return ImportFuelOutcome(0, errors, final=False)
             return ImportFuelOutcome(0, errors)
         inserted = self._fuel_repo.add_many(
             prepared, audit=_audit_import, guard=_guard if key else None

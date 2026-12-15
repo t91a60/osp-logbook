@@ -560,7 +560,17 @@ def build_openapi() -> dict[str, Any]:
                         },
                     },
                     "responses": {
-                        "200": {"description": "Zaimportowano"},
+                        "200": {
+                            "description": (
+                                "Zaimportowano. Pole `outcome`: `imported` (zapisano "
+                                "wiersze) albo `replayed` (ten sam klucz już wcześniej "
+                                "zatwierdzony, zwrócono pierwotny wynik). Z kluczem "
+                                "`import_key` partia bez poprawnych wierszy, dla której "
+                                "nie ma pokwitowania, zwraca `outcome: no_rows`: to "
+                                "wynik tylko tego żądania, a nie ustalony wynik klucza; "
+                                "klient zachowuje klucz i może ponowić ten sam plik."
+                            )
+                        },
                         "400": {"description": "Błąd pliku"},
                         "401": {"description": "Brak sesji"},
                         "413": {

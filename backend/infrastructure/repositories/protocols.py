@@ -194,6 +194,10 @@ class FuelRepositoryProtocol(Protocol):
 
     def find_import_receipt(self, tag: str, user_id: int | None, days: int) -> str | None: ...
 
+    def locked_import_receipt(
+        self, tag: str, user_id: int | None, key: str, days: int
+    ) -> str | None: ...
+
     def add_many(
         self,
         entries: list[dict[str, Any]],

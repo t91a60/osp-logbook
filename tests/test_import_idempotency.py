@@ -10,6 +10,7 @@ import pytest
 from backend.application import ImportFuelCommand, ImportFuelOutcome, ImportFuelUseCase
 from backend.application.fuel import IMPORT_KEY_WINDOW_DAYS
 from backend.domain.exceptions import ValidationError
+from backend.infrastructure.repositories.fuel import FuelRepository
 
 ROWS = [{"vehicle_id": "1", "liters": "10", "driver": "Jan", "date": "2026-05-12"}]
 KEY = "3f2b9c1e-0a41-4c55-9d0e-aaaaaaaaaaaa"
@@ -143,13 +144,49 @@ class TestImportKeyUseCase:
         use_case, fuel_repo = _use_case(lambda *a, **k: 0)
         cast(MagicMock, use_case._vehicle_repo).get_active.return_value = None
         fuel_repo.find_import_receipt.return_value = None
+        fuel_repo.locked_import_receipt.return_value = None
 
         outcome = use_case.run(
             ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY, user_id=7)
         )
 
-        assert outcome == ImportFuelOutcome(0, 1, replayed=False)
+        assert outcome == ImportFuelOutcome(0, 1, replayed=False, final=False)
         fuel_repo.add_many.assert_not_called()
+        fuel_repo.locked_import_receipt.assert_called_once_with(
+            f"[klucz:{KEY}] ", 7, KEY, IMPORT_KEY_WINDOW_DAYS
+        )
+
+    def test_locked_receipt_lookup_takes_the_account_and_key_lock(self):
+        conn = MagicMock()
+        cur = MagicMock()
+        cur.fetchone.return_value = None
+        with (
+            patch("backend.infrastructure.repositories.fuel.get_db", return_value=conn),
+            patch("backend.infrastructure.repositories.fuel.get_cursor") as cursor_cm,
+        ):
+            cursor_cm.return_value.__enter__.return_value = cur
+            result = FuelRepository().locked_import_receipt("[klucz:k] ", 7, KEY, 7)
+
+        assert result is None
+        first = cur.execute.call_args_list[0]
+        assert "pg_advisory_xact_lock" in first.args[0]
+        assert first.args[1] == (f"fuel-import:7:{KEY}",)
+        conn.rollback.assert_called_once()
+
+    def test_keyed_zero_row_batch_replays_a_receipt_committed_meanwhile(self):
+        use_case, fuel_repo = _use_case(lambda *a, **k: 0)
+        cast(MagicMock, use_case._vehicle_repo).get_active.return_value = None
+        fuel_repo.find_import_receipt.return_value = None
+        # A concurrent request with the same key committed after the first lookup.
+        fuel_repo.locked_import_receipt.return_value = (
+            f"[klucz:{KEY}] Import CSV: 2 wpisów, pominięto 0. Pojazd ID: 1"
+        )
+
+        outcome = use_case.run(
+            ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY, user_id=7)
+        )
+
+        assert outcome == ImportFuelOutcome(2, 0, replayed=True)
 
     def test_unkeyed_batch_never_looks_up_a_receipt(self):
         use_case, fuel_repo = _use_case(lambda *a, **k: 0)
@@ -243,6 +280,15 @@ class TestImportApi:
 
         responses = build_openapi()["paths"]["/api/import/csv"]["post"]["responses"]
         assert "import_outcome_unknown" in responses["500"]["description"]
+
+    @patch("backend.routes.api.ImportFuelUseCase.execute_outcome")
+    def test_non_final_zero_row_result_is_marked_no_rows(self, mock_run, authenticated_client):
+        mock_run.return_value = ImportFuelOutcome(0, 1, replayed=False, final=False)
+
+        response = self._post(authenticated_client, import_key=KEY)
+
+        assert response.status_code == 200
+        assert response.get_json()["outcome"] == "no_rows"
 
     @patch("backend.routes.api.ImportFuelUseCase.execute_outcome")
     def test_no_key_still_imports(self, mock_run, authenticated_client):
