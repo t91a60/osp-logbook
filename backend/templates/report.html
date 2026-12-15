@@ -238,7 +238,7 @@ endblock %} {% block content %}
 
   <!-- Summary Table -->
   {% if trip_summary %}
-  <div class="section-title no-print">Podsumowanie pojazdow</div>
+  <div class="section-title no-print">Podsumowanie pojazdów</div>
   <div class="no-print table-wrap">
     <table
       id="summaryTable"
@@ -280,14 +280,14 @@ endblock %} {% block content %}
   </div>
   {% else %}
   <div class="empty-state no-print">
-    <div class="empty-state-emoji">NODATA</div>
+    <div class="empty-state-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18" /><path d="M7 15v2" /><path d="M12 11v6" /><path d="M17 7v10" /></svg></div>
     <p>Brak danych za wybrany okres</p>
   </div>
   {% endif %}
 
   <!-- Trip List -->
   {% if trip_entries %}
-  <div class="section-title no-print">Lista wyjazdow</div>
+  <div class="section-title no-print">Lista wyjazdów</div>
   <div class="no-print" style="overflow-x: auto; margin-bottom: 24px">
     <table id="tripListTable" class="data-table" aria-label="Lista wyjazdów">
       <thead>
@@ -325,9 +325,9 @@ endblock %} {% block content %}
       <thead>
         <tr>
           <th>Data</th>
-          <th>Sprzet</th>
+          <th>Sprzęt</th>
           <th>Kategoria</th>
-          <th>Ilosc</th>
+          <th>Ilość</th>
           <th>Minuty</th>
         </tr>
       </thead>

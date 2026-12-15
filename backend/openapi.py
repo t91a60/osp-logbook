@@ -527,9 +527,32 @@ def build_openapi() -> dict[str, Any]:
                                                 "Plik .csv w UTF-8 (limit 5 MB na plik). "
                                                 "W produkcji całe żądanie jest dodatkowo "
                                                 "ograniczone do 2 MiB (`MAX_CONTENT_LENGTH`, "
-                                                "nginx `client_max_body_size 2M`)."
+                                                "nginx `client_max_body_size 2M`), a limit "
+                                                "samego pliku wynosi wtedy 2 MiB minus 16 KiB "
+                                                "rezerwy na narzut multipart, czyli 2 080 768 "
+                                                "bajtów. Większy plik dostaje 400 z "
+                                                "komunikatem o limicie."
                                             ),
-                                        }
+                                        },
+                                        "import_key": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9-]{8,64}$",
+                                            "description": (
+                                                "Opcjonalny klucz idempotencji (np. UUID) dla "
+                                                "jednego pliku. Ponowne wysłanie z tym samym "
+                                                "kluczem przez tego samego użytkownika w ciągu "
+                                                "7 dni zwraca pierwotny wynik (`replayed: true`) "
+                                                "i nie dodaje wpisów drugi raz. Limit rozmiaru "
+                                                "jest sprawdzany przy każdym żądaniu "
+                                                "(przeglądarka, nginx, Flask), "
+                                                "jeszcze przed odczytem "
+                                                "pokwitowania, więc po obniżeniu limitu "
+                                                "powtórka zatwierdzonego pliku może zostać "
+                                                "odrzucona (413 lub 400), bez duplikowania "
+                                                "wpisów; przed obniżeniem limitu odczekaj 7 dni "
+                                                "albo uzgodnij importy."
+                                            ),
+                                        },
                                     },
                                     "required": ["file"],
                                 }
@@ -537,17 +560,43 @@ def build_openapi() -> dict[str, Any]:
                         },
                     },
                     "responses": {
-                        "200": {"description": "Zaimportowano"},
+                        "200": {
+                            "description": (
+                                "Zaimportowano. Pole `outcome`: `imported` (zapisano "
+                                "wiersze) albo `replayed` (ten sam klucz już wcześniej "
+                                "zatwierdzony, zwrócono pierwotny wynik). Z kluczem "
+                                "`import_key` partia bez poprawnych wierszy, dla której "
+                                "nie ma pokwitowania, zwraca `outcome: no_rows`: to "
+                                "wynik tylko tego żądania, a nie ustalony wynik klucza; "
+                                "klient zachowuje klucz i może ponowić ten sam plik. "
+                                "Bez klucza partia bez poprawnych wierszy również zwraca "
+                                "`outcome: no_rows` (nic nie zapisano), nigdy "
+                                "`imported`."
+                            )
+                        },
                         "400": {"description": "Błąd pliku"},
                         "401": {"description": "Brak sesji"},
                         "413": {
                             "description": (
-                                "Żądanie za duże (produkcja: ponad 2 MiB; odpowiedź HTML "
-                                "z serwera, nie JSON)"
+                                "Żądanie za duże (produkcja: ponad 2 MiB). Odpowiedź JSON "
+                                "z `code: payload_too_large` zwraca Flask oraz nginx w "
+                                "dokumentowanej konfiguracji (`location /api/` z "
+                                "`error_page 413 = @json413`). W konfiguracji bez tego "
+                                "bloku nginx odrzuca zbyt duże żądanie przed Flaskiem i "
+                                "odpowiada stroną HTML 413; nic nie zostało zaimportowane."
                             )
                         },
                         "403": {"description": "Błędny token CSRF"},
                         "429": {"description": "Przekroczono rate limit"},
+                        "500": {
+                            "description": (
+                                "Nieokreślony wynik zapisu (np. błąd bazy przy zatwierdzaniu): "
+                                "JSON z `outcome: unknown` i "
+                                "`code: import_outcome_unknown`. Partia "
+                                "mogła zostać zapisana: nie zaczynaj nowego importu, sprawdź "
+                                "listę tankowań i ponów ten sam plik z tym samym `import_key`."
+                            )
+                        },
                     },
                 }
             },

@@ -2,9 +2,12 @@
 {% block title %}Weryfikacja dwuetapowa – OSP Logbook{% endblock %}
 {% block content %}
 <div class="page">
-  <div class="section-header">
-    <span class="section-title">Weryfikacja dwuetapowa (2FA)</span>
-  </div>
+  <a href="{{ url_for('more.more') }}" class="back-link">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+    Więcej
+  </a>
 
   {% if enabled %}
   <div class="info-card">
@@ -32,8 +35,8 @@
       <input type="hidden" name="action" value="enable" />
       <div class="form-grid full">
         <div class="form-field">
-          <label class="form-label">Kod weryfikacyjny *</label>
-          <input type="text" name="twofa_code" class="form-input" placeholder="6 cyfr" inputmode="numeric" required />
+          <label class="form-label" for="totp-enable-code">Kod weryfikacyjny *</label>
+          <input type="text" id="totp-enable-code" name="twofa_code" class="form-input" placeholder="6 cyfr" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required />
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Włącz 2FA</button>
@@ -44,8 +47,8 @@
       <input type="hidden" name="action" value="disable" />
       <div class="form-grid full">
         <div class="form-field">
-          <label class="form-label">Hasło (potwierdzenie) *</label>
-          <input type="password" name="password" class="form-input" autocomplete="current-password" required />
+          <label class="form-label" for="totp-disable-password">Hasło (potwierdzenie) *</label>
+          <input type="password" id="totp-disable-password" name="password" class="form-input" autocomplete="current-password" required />
         </div>
         <div class="form-field">
           <label class="form-label" for="totp-disable-code">Kod z aplikacji *</label>
@@ -59,7 +62,7 @@
   </div>
 
   <div class="info-card">
-    <div class="info-card-body">Jeśli zgubisz telefon, administrator może zresetować 2FA w „Zarządzaniu użytkownikami”.</div>
+    <div class="info-card-body">Jeśli zgubisz telefon, administrator może zresetować 2FA w zakładce Więcej → Użytkownicy.</div>
   </div>
 </div>
 {% endblock %}

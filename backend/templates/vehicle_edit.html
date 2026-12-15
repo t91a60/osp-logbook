@@ -1,5 +1,6 @@
-{% extends "base.html" %} {% block title %}Edytuj pojazd – OSP Logbook{%
-endblock %} {% block content %}
+{% extends "base.html" %}
+{% block title %}Edytuj pojazd – OSP Logbook{% endblock %}
+{% block content %}
 <div class="page">
   <a href="{{ url_for('vehicles') }}" class="back-link">
     <svg
@@ -19,51 +20,34 @@ endblock %} {% block content %}
   </a>
 
   <div class="form-section">
-    <form method="POST">
+    <div class="form-section-title">Dane pojazdu</div>
+    <form method="POST" action="{{ url_for('edit_vehicle', vid=vehicle.id) }}">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
       <div class="form-grid full">
         <div class="form-field">
-          <label class="form-label">Nazwa pojazdu *</label>
-          <input
-            type="text"
-            name="name"
-            class="form-input"
-            required
-            value="{{ vehicle.name }}"
-            placeholder="np. Fiat Ducato"
-          />
+          <label class="form-label" for="ve-name">Nazwa pojazdu *</label>
+          <input id="ve-name" type="text" name="name" class="form-input" required value="{{ vehicle.name }}" placeholder="np. GBA 2,5/16 Jelcz" autocomplete="off" />
         </div>
         <div class="form-field">
-          <label class="form-label">Nr rejestracyjny</label>
-          <input
-            type="text"
-            name="plate"
-            class="form-input uppercase"
-            value="{{ vehicle.plate or '' }}"
-            placeholder="np. SBI 12345"
-          />
+          <label class="form-label" for="ve-plate">Nr rejestracyjny</label>
+          <input id="ve-plate" type="text" name="plate" class="form-input uppercase" value="{{ vehicle.plate or '' }}" placeholder="np. KCH 1234" autocomplete="off" />
         </div>
         <div class="form-field">
-          <label class="form-label">Typ pojazdu</label>
-          <!-- prettier-ignore -->
-          <select name="type" class="form-select">
-            {% for t in ['', 'GBA', 'GCBA', 'SLRr', 'SLKw', 'SLOp', 'SLRR', 'Inne'] %}
-            <option value="{{ t }}" {% if t == vehicle.type %}selected{% endif %}>{% if t %}{{ t }}{% else %}— wybierz —{% endif %}</option>
-            {% endfor %}
-          </select>
+          <label class="form-label" for="ve-type">Typ pojazdu</label>
+          {# Free text with suggestions: a fixed <select> silently dropped any
+             type outside its list when the form was saved. #}
+          <input id="ve-type" type="text" name="type" class="form-input" value="{{ vehicle.type or '' }}" list="vehicle-type-options" placeholder="np. GBA, GCBA, SLRt" autocomplete="off" />
+          {% include "_vehicle_type_options.html" %}
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
+      <a href="{{ url_for('vehicles') }}" class="btn btn-secondary">Anuluj</a>
     </form>
   </div>
 
   <div class="form-section">
     <div class="form-section-title">Sprzęt pojazdu</div>
-    <a
-      href="{{ url_for('equipment.equipment_list', vehicle_id=vehicle.id) }}"
-      class="btn btn-secondary"
-      >Zarządzaj sprzętem</a
-    >
+    <a href="{{ url_for('equipment.equipment_list', vehicle_id=vehicle.id) }}" class="btn btn-secondary">Zarządzaj sprzętem</a>
   </div>
 </div>
 {% endblock %}

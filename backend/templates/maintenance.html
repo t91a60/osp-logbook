@@ -301,6 +301,14 @@ block content %}
               + Utwórz następny
             </button>
           </form>
+          {% if session.get('is_admin') or m.added_by == session.get('username') %}
+          <a
+            href="{{ url_for('maintenance_edit', eid=m.id) }}"
+            class="btn btn-secondary btn-sm"
+            aria-label="Edytuj wpis: {{ m.description }}"
+            >Edytuj</a
+          >
+          {% endif %}
           <form
             method="POST"
             action="{{ url_for('maintenance_delete', eid=m.id) }}"

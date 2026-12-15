@@ -62,7 +62,8 @@
         'Import', 'search': 'Szukaj', 'vehicles': 'Pojazdy', 'edit_vehicle':
         'Edytuj pojazd', 'users': 'Użytkownicy', 'equipment.equipment_list':
         'Sprzęt', 'equipment.equipment_edit': 'Edytuj sprzęt', 'logs.logs_list':
-        'Logi systemowe', 'error': 'Błąd' } -%} {%- block nav_title -%}{{
+        'Logi systemowe', 'error': 'Błąd', 'two_fa': 'Weryfikacja 2FA',
+        'fuel_edit': 'Edytuj tankowanie', 'maintenance_edit': 'Edytuj serwis' } -%} {%- block nav_title -%}{{
         page_titles.get(request.endpoint or '', 'OSP Logbook') }}{%- endblock
         -%}
       </h1>
@@ -143,7 +144,7 @@
       </a>
       <a
         href="{{ url_for('fuel') }}"
-        class="nav-link {% if request.endpoint == 'fuel' %}active{% endif %}"
+        class="nav-link {% if request.endpoint in ('fuel','fuel_edit') %}active{% endif %}"
         aria-label="Paliwo"
       >
         <svg
@@ -166,7 +167,7 @@
       </a>
       <a
         href="{{ url_for('maintenance') }}"
-        class="nav-link {% if request.endpoint == 'maintenance' %}active{% endif %}"
+        class="nav-link {% if request.endpoint in ('maintenance','maintenance_edit') %}active{% endif %}"
         aria-label="Serwis"
       >
         <svg
@@ -191,7 +192,7 @@
       {% if session.get('is_admin') %}
       <a
         href="{{ url_for('more.more') }}"
-        class="nav-link {% if request.endpoint in ('more.more','vehicles','users','report','logs.logs_list','equipment.equipment_list','equipment.equipment_edit','edit_vehicle') %}active{% endif %}"
+        class="nav-link {% if request.endpoint in ('more.more','vehicles','users','report','report_print','logs.logs_list','equipment.equipment_list','equipment.equipment_edit','edit_vehicle','import_csv','two_fa') %}active{% endif %}"
         aria-label="Więcej"
       >
         <svg
@@ -216,7 +217,7 @@
       {% else %}
       <a
         href="{{ url_for('more.more') }}"
-        class="nav-link {% if request.endpoint in ('more.more','report','equipment.equipment_list','import_csv') %}active{% endif %}"
+        class="nav-link {% if request.endpoint in ('more.more','report','report_print','equipment.equipment_list','import_csv','two_fa') %}active{% endif %}"
         aria-label="Więcej"
       >
         <svg

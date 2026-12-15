@@ -1,7 +1,9 @@
-{% extends "base.html" %} {% block title %}{{ title or 'Błąd' }} – OSP Logbook{%
-endblock %} {% block content %}
+{% extends "base.html" %}
+{% block title %}{{ title or 'Błąd' }} – OSP Logbook{% endblock %}
+{% block nav_title %}{{ title or 'Błąd' }}{% endblock %}
+{% block content %}
 <div class="page">
-  <div class="empty-state my-24">
+  <div class="empty-state my-24" role="alert">
     <div class="empty-state-icon">
       <svg
         width="48"
@@ -23,10 +25,13 @@ endblock %} {% block content %}
     </div>
     <p class="title-count">{{ title or 'Błąd' }}</p>
     <p>{{ message or 'Wystąpił nieoczekiwany błąd.' }}</p>
+    {% if code %}<p class="empty-state-text">Kod błędu: {{ code }}</p>{% endif %}
     <div class="mt-16">
-      <a href="{{ url_for('dashboard') }}" class="btn btn-primary"
-        >Wróć na start</a
-      >
+      {% if session.user_id %}
+      <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Wróć na start</a>
+      {% else %}
+      <a href="{{ url_for('login') }}" class="btn btn-primary">Przejdź do logowania</a>
+      {% endif %}
     </div>
   </div>
 </div>

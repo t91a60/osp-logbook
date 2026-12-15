@@ -315,7 +315,7 @@
       <input type="hidden" name="od" value="{{ od }}" />
       <input type="hidden" name="do" value="{{ do_ }}" />
       <!-- prettier-ignore -->
-      <select name="vehicle_id" class="form-select" id="vehicleFilterSelect">
+      <select name="vehicle_id" class="form-select" id="vehicleFilterSelect" aria-label="Filtruj według pojazdu">
         <option value="">Wszystkie pojazdy</option>
         {% for v in vehicles %}
         <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>{{ v.name }}</option>

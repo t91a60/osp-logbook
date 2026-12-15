@@ -1,10 +1,8 @@
-{% extends "base.html" %} {% block title %}Edytuj sprzet – OSP Logbook{%
-endblock %} {% block content %}
+{% extends "base.html" %}
+{% block title %}Edytuj sprzęt – OSP Logbook{% endblock %}
+{% block content %}
 <div class="page">
-  <a
-    href="{{ url_for('equipment.equipment_list', vehicle_id=item.vehicle_id) }}"
-    class="back-link"
-  >
+  <a href="{{ url_for('equipment.equipment_list', vehicle_id=item.vehicle_id) }}" class="back-link">
     <svg
       width="16"
       height="16"
@@ -22,68 +20,37 @@ endblock %} {% block content %}
   </a>
 
   <div class="form-section">
-    <form method="POST">
+    <div class="form-section-title">{{ item.vname }}</div>
+    <form method="POST" action="{{ url_for('equipment.equipment_edit', eid=item.id) }}">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
       <div class="form-grid">
         <div class="form-field full">
-          <label class="form-label">Pojazd</label>
-          <input
-            type="text"
-            class="form-input"
-            value="{{ item.vname }}"
-            disabled
-          />
-        </div>
-        <div class="form-field full">
-          <label class="form-label">Nazwa *</label>
-          <input
-            type="text"
-            name="name"
-            class="form-input"
-            required
-            value="{{ item.name }}"
-          />
+          <label class="form-label" for="ee-name">Nazwa *</label>
+          <input id="ee-name" type="text" name="name" class="form-input" required value="{{ item.name }}" />
         </div>
         <div class="form-field">
-          <label class="form-label">Kategoria</label>
-          <!-- prettier-ignore -->
-          <select name="category" class="form-select">
+          <label class="form-label" for="ee-category">Kategoria</label>
+          <select id="ee-category" name="category" class="form-select">
             {% for cat in categories %}
             <option value="{{ cat }}" {% if cat == item.category %}selected{% endif %}>{{ cat }}</option>
             {% endfor %}
           </select>
         </div>
         <div class="form-field">
-          <label class="form-label">Ilosc</label>
-          <input
-            type="number"
-            name="quantity"
-            class="form-input"
-            value="{{ item.quantity }}"
-            min="1"
-          />
+          <label class="form-label" for="ee-quantity">Ilość</label>
+          <input id="ee-quantity" type="number" name="quantity" class="form-input" value="{{ item.quantity }}" min="1" inputmode="numeric" />
         </div>
         <div class="form-field">
-          <label class="form-label">Jednostka</label>
-          <input
-            type="text"
-            name="unit"
-            class="form-input"
-            value="{{ item.unit }}"
-            placeholder="szt / m / l"
-          />
+          <label class="form-label" for="ee-unit">Jednostka</label>
+          <input id="ee-unit" type="text" name="unit" class="form-input" value="{{ item.unit }}" placeholder="szt / m / l" />
         </div>
         <div class="form-field full">
-          <label class="form-label">Notatki</label>
-          <input
-            type="text"
-            name="notes"
-            class="form-input"
-            value="{{ item.notes or '' }}"
-          />
+          <label class="form-label" for="ee-notes">Notatki</label>
+          <input id="ee-notes" type="text" name="notes" class="form-input" value="{{ item.notes or '' }}" />
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
+      <a href="{{ url_for('equipment.equipment_list', vehicle_id=item.vehicle_id) }}" class="btn btn-secondary">Anuluj</a>
     </form>
   </div>
 </div>
