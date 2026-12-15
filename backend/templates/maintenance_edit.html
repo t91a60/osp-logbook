@@ -65,7 +65,7 @@
         </div>
         <div class="form-field">
           <label class="form-label" for="me-cost">Koszt (zł)</label>
-          <input id="me-cost" type="number" name="cost" class="form-input" value="{{ entry.cost if entry.cost is not none else '' }}" step="0.01" min="0" inputmode="decimal" />
+          <input id="me-cost" type="number" name="cost" class="form-input" value="{{ entry.cost if entry.cost is not none else '' }}" step="any" min="0" inputmode="decimal" />
         </div>
         <div class="form-field full">
           <label class="form-label" for="me-notes">Uwagi</label>
