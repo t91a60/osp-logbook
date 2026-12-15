@@ -1002,3 +1002,83 @@ test("an unreadable storage after a reimport confirmation stops the import", asy
   assert.equal(again.posts.length, 0);
   assert.match(text(again), /zmienił się w innej karcie|Nie wysłano|Nic nie wysłano/);
 });
+
+test("a settled result that could not be saved is remembered in memory and asks before a repeat", async () => {
+  const inner = memoryStorage();
+  let failWrites = false;
+  const storage = {
+    get length() {
+      return inner.length;
+    },
+    key: (i) => inner.key(i),
+    getItem: (k) => inner.getItem(k),
+    setItem: (k, v) => {
+      if (failWrites && JSON.parse(v).settled) throw new Error("quota");
+      inner.setItem(k, v);
+    },
+    removeItem: (k) => inner.removeItem(k),
+  };
+  const p = page(sequence(lost, ok, ok), { storage, confirm: false });
+  p.pick("a.csv");
+  await p.submit(); // unknown: pending key stored
+  failWrites = true;
+  p.pick("a.csv");
+  await p.submit(); // success, but the settled record cannot be written
+  assert.equal(p.posts[1].key, p.posts[0].key);
+  assert.equal(pendingNames(inner).length, 1); // the pending key is still there
+
+  p.pick("a.csv");
+  await p.submit(); // same page, same file: must ask, and declining sends nothing
+  assert.equal(p.confirms.length, 1);
+  assert.equal(p.posts.length, 2);
+});
+
+test("confirming a repeat whose settled result is only in memory proceeds with a new key", async () => {
+  const inner = memoryStorage();
+  let failWrites = false;
+  const storage = {
+    get length() {
+      return inner.length;
+    },
+    key: (i) => inner.key(i),
+    getItem: (k) => inner.getItem(k),
+    setItem: (k, v) => {
+      if (failWrites && JSON.parse(v).settled) throw new Error("quota");
+      inner.setItem(k, v);
+    },
+    removeItem: (k) => inner.removeItem(k),
+  };
+  const p = page(ok, { storage, confirm: true });
+  failWrites = true;
+  p.pick("a.csv");
+  await p.submit();
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(p.confirms.length, 1);
+  assert.equal(p.posts.length, 2);
+  assert.notEqual(p.posts[1].key, p.posts[0].key);
+});
+
+test("outcome no_rows shows the counts, keeps the pending key, and a retry reuses it", async () => {
+  const storage = memoryStorage();
+  const noRows = json(200, {
+    success: true,
+    message: "Zaimportowano 0 wpisów, 1 błędów.",
+    outcome: "no_rows",
+    imported: 0,
+    errors: 1,
+  });
+  const p = page(sequence(lost, noRows, ok), { storage });
+  p.pick("a.csv");
+  await p.submit();
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(text(p), "Zaimportowano 0 wpisów, 1 błędów.");
+  assert.equal(p.posts[1].key, p.posts[0].key);
+  assert.equal(pendingNames(storage).length, 1);
+  assert.equal(settledNames(storage).length, 0);
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(p.posts[2].key, p.posts[0].key);
+  assert.equal(p.confirms.length, 0);
+});

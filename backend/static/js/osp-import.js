@@ -175,17 +175,37 @@
           delete memory[id];
           entry = null;
         }
-        if (entry) return { key: entry.key, durable: entry.durable };
         var stored = sig.persistent ? readStored(id) : undefined;
+        if (entry && entry.settled) {
+          // A settled result this page could not save to storage.
+          if (!force) return { settled: entry };
+        } else if (entry) {
+          return { key: entry.key, durable: entry.durable };
+        }
         // Unreadable storage (undefined) cannot confirm the shown record either.
-        if (force && !(stored && stored.settled && stored.key === force.key && stored.ts === force.ts)) {
+        if (
+          force &&
+          !(
+            (stored && stored.settled && stored.key === force.key && stored.ts === force.ts) ||
+            // The settled result lives only in this page's memory, and the slot
+            // still holds this operation's pending key (or nothing).
+            (entry &&
+              entry.settled &&
+              entry.key === force.key &&
+              entry.ts === force.ts &&
+              (stored === null || (stored && !stored.settled && stored.key === force.key)))
+          )
+        ) {
           // The slot no longer holds the settled record the user was shown.
           return { changed: true };
         }
         if (stored && stored.settled) {
           if (!force) return { settled: stored };
         }
-        if (stored && !stored.settled) {
+        if (stored && !stored.settled && !(force && entry && entry.settled)) {
+          if (entry && entry.settled && entry.key === stored.key && !force) {
+            return { settled: entry }; // settled here, not saved to storage
+          }
           entry = { key: stored.key, ts: stored.ts, durable: true };
         } else {
           entry = { key: newKey(), ts: Date.now(), durable: false };
@@ -216,21 +236,28 @@
       return withLock(sig, function () {
         var own = memory[id] && memory[id].key === key ? memory[id] : null;
         var ts = own ? own.ts : Date.now();
-        if (own && wrote) delete memory[id];
-        if (!sig.persistent) return;
-        var current = readStored(id);
-        if (current === undefined) return;
-        if (!wrote) return;
-        if (current && (current.key !== key || current.settled)) return;
-        writeStored(id, {
+        if (!wrote) return; // pending key stays, in memory and in storage
+        if (own) delete memory[id];
+        var record = {
           key: key,
-          ts: current ? current.ts : ts,
+          ts: ts,
           settled: true,
           outcome: data.outcome,
           at: Date.now(),
           imported: data.imported,
           errors: data.errors,
-        });
+        };
+        // If the settled result cannot be saved, remember it in this page's
+        // memory, so selecting the same file again still asks before repeating.
+        function keepInMemory() {
+          memory[id] = record;
+        }
+        if (!sig.persistent) return keepInMemory();
+        var current = readStored(id);
+        if (current === undefined) return keepInMemory();
+        if (current && (current.key !== key || current.settled)) return;
+        record.ts = current ? current.ts : ts;
+        if (!writeStored(id, record)) keepInMemory();
       });
     }
 
@@ -385,7 +412,11 @@
             data.success === true &&
             (data.outcome === "imported" || data.outcome === "replayed");
           if (!established) {
-            if (data && data.message && res.status < 500 && data.outcome !== "unknown") {
+            if (data && res.status === 200 && data.success === true && data.outcome === "no_rows") {
+              // Nothing written by this request, key outcome not established:
+              // show the counts and keep the pending key for a retry.
+              showResult(!data.errors, data.message || "Nie zaimportowano żadnych wpisów.");
+            } else if (data && data.message && res.status < 500 && data.outcome !== "unknown") {
               showResult(false, data.message);
             } else {
               // Unknown outcome (5xx, or the route says the write is indeterminate):
