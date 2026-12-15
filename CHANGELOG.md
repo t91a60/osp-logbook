@@ -99,7 +99,19 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
   nic nie zapisano). Dotyczy to także potwierdzonego powtórzenia: jego klucz
   zostaje oczekujący, a kolejna próba (także po ponownym otwarciu strony)
   używa tego samego klucza bez ponownego pytania; dopiero sukces z zapisanymi
-  wierszami zamienia go na zapis „zaimportowano”.
+  wierszami zamienia go na zapis „zaimportowano”. Jeśli zapisu
+  „zaimportowano” nie da się zapisać w `localStorage` (albo plik jest
+  rozpoznawany po metadanych), strona pamięta go w swojej pamięci i przy
+  ponownym wyborze tego samego pliku na tej stronie pyta przed powtórzeniem.
+  API: partia z kluczem `import_key` bez poprawnych wierszy sprawdza
+  pokwitowanie jeszcze raz pod blokadą konta i klucza; jeśli inny request z tym
+  kluczem zdążył zapisać partię, zwraca jego wynik (`replayed`). Jeśli
+  pokwitowania nadal nie ma, odpowiedź ma `outcome: no_rows` zamiast
+  `imported`: to wynik tylko tego żądania, a nie ustalony wynik klucza;
+  strona pokazuje liczby i zachowuje klucz. Formularze edycji tankowania i
+  wpisu serwisowego mają pole kosztu z `step="any"` (przy `min="0"`), więc
+  wcześniej zapisane kwoty z większą liczbą miejsc po przecinku nie blokują
+  edycji innych pól.
   Potwierdzenie ponownego importu obowiązuje tylko dla zapisu, który pokazano:
   jeśli w międzyczasie inna karta zmieniła stan albo `localStorage` stał się
   nieczytelny, nic nie jest wysyłane i trzeba wysłać plik jeszcze raz. Znane ograniczenie: ponownie otwarta karta przejmuje bieżący
