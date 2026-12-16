@@ -61,6 +61,10 @@ textarea:disabled,
   --warning-fill: rgba(255, 214, 10, 0.18);
   --info: #0a84ff;
   --info-fill: rgba(10, 132, 255, 0.16);
+  /* Lighter badge text: >= 4.5:1 on tinted fills over #1c1c1e (audit #10). */
+  --accent-badge-text: #ff8a4d;
+  --error-badge-text: #ff8a84;
+  --info-badge-text: #5aaaff;
   --seg-bg: rgba(118, 118, 128, 0.24);
   --seg-selected: #636366;
   --nav-btn-fill: rgba(120, 120, 128, 0.32);
@@ -807,7 +811,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   font-weight: 600;
   font-family: var(--font);
   background: var(--accent-fill);
-  color: var(--accent);
+  color: var(--accent-badge-text);
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
@@ -819,7 +823,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .badge-error {
   background: var(--error-fill);
-  color: var(--error);
+  color: var(--error-badge-text);
   font-size: var(--font-caption);
   font-weight: 600;
   padding: 3px 8px;
@@ -2177,11 +2181,11 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
   background: var(--success-fill);
 }
 .status-overdue {
-  color: var(--error);
+  color: var(--error-badge-text);
   background: var(--error-fill);
 }
 .priority-low {
-  color: var(--info);
+  color: var(--info-badge-text);
   background: var(--info-fill);
 }
 .priority-medium {
@@ -2189,7 +2193,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
   background: var(--warning-fill);
 }
 .priority-high {
-  color: var(--error);
+  color: var(--error-badge-text);
   background: var(--error-fill);
 }
 
