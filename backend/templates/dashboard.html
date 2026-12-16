@@ -30,14 +30,16 @@ block nav_actions %} {% if vehicle_cards %}
 
   <div class="dashboard-content">
     <!-- Active Trip Banner — shown via JS when localStorage has active trip -->
-    <div id="activeTripCard" class="active-trip-card hidden" aria-live="polite">
+    <div id="activeTripCard" class="active-trip-card hidden">
       <div class="active-trip-pulse"></div>
       <div class="active-trip-content">
         <div class="active-trip-label">Wyjazd w toku</div>
         <div class="active-trip-vehicle" id="activeTripVehicle">—</div>
         <div class="active-trip-driver" id="activeTripDriver">—</div>
         <div class="active-trip-purpose" id="activeTripPurpose">—</div>
-        <div class="active-trip-timer" id="activeTripTimer">00:00:00</div>
+        <div class="active-trip-timer" id="activeTripTimer" aria-hidden="true">
+          00:00:00
+        </div>
       </div>
       <div class="active-trip-actions">
         <a
