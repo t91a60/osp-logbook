@@ -330,6 +330,24 @@
         );
         return;
       }
+      var locksApi = typeof navigator !== "undefined" ? navigator.locks : null;
+      if (!locksApi || typeof locksApi.request !== "function") {
+        // Without Web Locks another tab can replace the stored key, so a
+        // reopened page may adopt a different operation's key.
+        showResult(
+          false,
+          "Nie wiadomo, czy import się udał (brak odpowiedzi serwera). " +
+            "Sprawdź listę tankowań albo logi systemowe. Ponowienie na tej samej, " +
+            "otwartej stronie użyje tego samego klucza. Po zamknięciu lub ponownym " +
+            "otwarciu strony najpierw sprawdź listę tankowań: ta przeglądarka nie " +
+            "gwarantuje, że zapisany klucz należy do tej próby. Wysyłaj plik ponownie " +
+            "tylko wtedy, gdy wpisów nie ma, i tylko w ciągu " +
+            replayDays +
+            " dni od pierwszej próby." +
+            OTHER_TAB,
+        );
+        return;
+      }
       showResult(
         false,
         "Nie wiadomo, czy import się udał (brak odpowiedzi serwera). " +
@@ -398,6 +416,17 @@
       });
     }
 
+    // Refreshing is safe for the retry only if the key survives a reload.
+    function tooLargeAdvice(sig) {
+      if (sig && sig.persistent && sig.durable) {
+        return "Odśwież stronę, aby zobaczyć aktualny limit. ";
+      }
+      return (
+        "Klucz ponowienia jest tylko w pamięci tej strony: zanim ją odświeżysz, " +
+        "sprawdź listę tankowań, czy wcześniejsza próba nie zapisała wpisów. "
+      );
+    }
+
     function send(file, sig, key) {
       var formData = new FormData();
       formData.append("file", file);
@@ -427,16 +456,17 @@
                   : "";
               showResult(
                 false,
-                (serverMessage ||
-                  "Serwer odrzucił plik jako za duży. Odśwież stronę, aby zobaczyć " +
-                    "aktualny limit. ") + "W tej próbie nic nie zaimportowano.",
+                (serverMessage || "Serwer odrzucił plik jako za duży. ") +
+                  tooLargeAdvice(sig) +
+                  "W tej próbie nic nie zaimportowano.",
               );
             },
             function () {
               showResult(
                 false,
-                "Serwer odrzucił plik jako za duży. Odśwież stronę, aby zobaczyć " +
-                  "aktualny limit. W tej próbie nic nie zaimportowano.",
+                "Serwer odrzucił plik jako za duży. " +
+                  tooLargeAdvice(sig) +
+                  "W tej próbie nic nie zaimportowano.",
               );
             },
           );

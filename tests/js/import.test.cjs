@@ -455,7 +455,7 @@ test("the unknown-result guidance depends on whether the key was really stored",
   assert.match(text(p), /Nie udało się zapisać klucza importu/);
   assert.doesNotMatch(text(p), /także po zamknięciu i ponownym otwarciu/);
 
-  const stored = page(() => lost());
+  const stored = page(() => lost(), { locks: lockManager() });
   stored.pick("a.csv");
   await stored.submit();
   assert.match(text(stored), /także po zamknięciu i ponownym otwarciu/);
@@ -465,7 +465,7 @@ test("the unknown-result guidance depends on whether the key was really stored",
   const first = page(() => lost(), { storage });
   first.pick("a.csv");
   await first.submit();
-  const reopened = page(() => lost(), { storage });
+  const reopened = page(() => lost(), { storage, locks: lockManager() });
   reopened.pick("a.csv");
   await reopened.submit();
   assert.match(text(reopened), /także po zamknięciu i ponownym otwarciu/);
@@ -856,7 +856,7 @@ test("metadata-fallback message requires keeping the selection and the page open
   assert.match(text(p), /zanim wybierzesz plik ponownie lub odświeżysz stronę/);
   assert.doesNotMatch(text(p), /także po zamknięciu i ponownym otwarciu/);
 
-  const hashed = page(() => lost());
+  const hashed = page(() => lost(), { locks: lockManager() });
   hashed.pick("a.csv");
   await hashed.submit();
   assert.match(text(hashed), /także po zamknięciu i ponownym otwarciu/);
@@ -1297,4 +1297,37 @@ test("a confirmed replay is remembered when storage holds a settled version of t
   await p.submit();
   assert.equal(p.confirms.length, 1); // remembered in memory
   assert.equal(p.posts.length, 2); // confirmation refused while unreadable
+});
+
+test("without Web Locks the unknown-result message does not promise recovery after reopening", async () => {
+  const p = page(() => lost()); // stored durably, but no navigator.locks
+  p.pick("a.csv");
+  await p.submit();
+  assert.doesNotMatch(text(p), /także po zamknięciu i ponownym otwarciu/);
+  assert.match(text(p), /nie gwarantuje/);
+  assert.match(text(p), /najpierw sprawdź listę tankowań/);
+
+  const locked = page(() => lost(), { locks: lockManager() });
+  locked.pick("a.csv");
+  await locked.submit();
+  assert.match(text(locked), /także po zamknięciu i ponownym otwarciu/);
+});
+
+test("413 fallback advises refreshing only when the retry key survives a reload", async () => {
+  const durable = page(html413);
+  durable.pick("a.csv");
+  await durable.submit();
+  assert.match(text(durable), /Odśwież stronę/);
+
+  const memoryOnly = page(html413, { storage: throwingStorage() });
+  memoryOnly.pick("a.csv");
+  await memoryOnly.submit();
+  assert.doesNotMatch(text(memoryOnly), /Odśwież stronę, aby/);
+  assert.match(text(memoryOnly), /tylko w pamięci tej strony/);
+  assert.match(text(memoryOnly), /sprawdź listę tankowań/);
+
+  const meta = page(html413, { subtle: null });
+  meta.pick("a.csv");
+  await meta.submit();
+  assert.match(text(meta), /tylko w pamięci tej strony/);
 });
