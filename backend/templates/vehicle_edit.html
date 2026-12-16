@@ -26,17 +26,17 @@
       <div class="form-grid full">
         <div class="form-field">
           <label class="form-label" for="ve-name">Nazwa pojazdu *</label>
-          <input id="ve-name" type="text" name="name" class="form-input" required value="{{ vehicle.name }}" placeholder="np. GBA 2,5/16 Jelcz" autocomplete="off" />
+          <input id="ve-name" type="text" name="name" class="form-input" required value="{{ vehicle.name }}" placeholder="np. GBA 2,5/16 Jelcz" autocomplete="off" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="ve-plate">Nr rejestracyjny</label>
-          <input id="ve-plate" type="text" name="plate" class="form-input uppercase" value="{{ vehicle.plate or '' }}" placeholder="np. KCH 1234" autocomplete="off" />
+          <input id="ve-plate" type="text" name="plate" class="form-input uppercase" value="{{ vehicle.plate or '' }}" placeholder="np. KCH 1234" autocomplete="off" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="ve-type">Typ pojazdu</label>
           {# Free text with suggestions: a fixed <select> silently dropped any
              type outside its list when the form was saved. #}
-          <input id="ve-type" type="text" name="type" class="form-input" value="{{ vehicle.type or '' }}" list="vehicle-type-options" placeholder="np. GBA, GCBA, SLRt" autocomplete="off" />
+          <input id="ve-type" type="text" name="type" class="form-input" value="{{ vehicle.type or '' }}" list="vehicle-type-options" placeholder="np. GBA, GCBA, SLRt" autocomplete="off" enterkeyhint="done" />
           {% include "_vehicle_type_options.html" %}
         </div>
       </div>

@@ -111,8 +111,7 @@ block nav_actions %} {% if vehicle_cards %}
         placeholder="Szukaj w wyjazdach, tankowaniach, serwisie..."
         aria-label="Wyszukiwanie"
         class="search-input"
-        autocomplete="off"
-      />
+        autocomplete="off" enterkeyhint="search" />
       <button type="submit" class="search-btn" aria-label="Szukaj">
         Szukaj
       </button>
@@ -427,8 +426,7 @@ block nav_actions %} {% if vehicle_cards %}
             class="form-input xl"
             value="{{ session.display_name }}"
             autocomplete="name"
-            placeholder="Imię i nazwisko"
-          />
+            placeholder="Imię i nazwisko" enterkeyhint="next" />
         </div>
 
         <div class="form-field mt-12">
@@ -443,8 +441,7 @@ block nav_actions %} {% if vehicle_cards %}
             min="1"
             required
             aria-required="true"
-            aria-label="Licznik przy wyjeździe"
-          />
+            aria-label="Licznik przy wyjeździe" enterkeyhint="next" />
         </div>
 
         <div class="form-field mt-12">
@@ -469,8 +466,7 @@ block nav_actions %} {% if vehicle_cards %}
             class="form-input xl"
             placeholder="Np. Akcja ratownicza"
             required
-            aria-required="true"
-          />
+            aria-required="true" enterkeyhint="done" />
         </div>
       </div>
       <div class="bottom-sheet-footer">

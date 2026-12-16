@@ -27,15 +27,15 @@
       <div class="form-grid full">
         <div class="form-field">
           <label class="form-label" for="u-display">Imię i nazwisko *</label>
-          <input id="u-display" type="text" name="display_name" class="form-input" placeholder="np. Jan Kowalski" required autocomplete="off" />
+          <input id="u-display" type="text" name="display_name" class="form-input" placeholder="np. Jan Kowalski" required autocomplete="off" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="u-login">Login *</label>
-          <input id="u-login" type="text" name="username" class="form-input" placeholder="np. jkowalski" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="3" />
+          <input id="u-login" type="text" name="username" class="form-input" placeholder="np. jkowalski" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="3" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="u-password">Hasło *</label>
-          <input id="u-password" type="password" name="password" class="form-input" placeholder="Minimum {{ password_min_length }} znaków" autocomplete="new-password" required minlength="{{ password_min_length }}" />
+          <input id="u-password" type="password" name="password" class="form-input" placeholder="Minimum {{ password_min_length }} znaków" autocomplete="new-password" required minlength="{{ password_min_length }}" enterkeyhint="done" />
         </div>
         <div class="form-field">
           <label class="checkbox-row" for="u-admin">
@@ -79,7 +79,7 @@
               <div class="form-grid full">
                 <div class="form-field">
                   <label class="form-label" for="u-newpw-{{ u.id }}">Nowe hasło dla {{ u.username }} *</label>
-                  <input id="u-newpw-{{ u.id }}" type="password" name="new_password" class="form-input" placeholder="Minimum {{ password_min_length }} znaków" autocomplete="new-password" required minlength="{{ password_min_length }}" />
+                  <input id="u-newpw-{{ u.id }}" type="password" name="new_password" class="form-input" placeholder="Minimum {{ password_min_length }} znaków" autocomplete="new-password" required minlength="{{ password_min_length }}" enterkeyhint="done" />
                 </div>
               </div>
               <button type="submit" class="btn btn-primary">Zapisz nowe hasło</button>

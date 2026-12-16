@@ -38,23 +38,23 @@
         </div>
         <div class="form-field">
           <label class="form-label" for="fe-driver">Tankował</label>
-          <input id="fe-driver" type="text" name="driver" class="form-input" value="{{ entry.driver or '' }}" autocomplete="off" />
+          <input id="fe-driver" type="text" name="driver" class="form-input" value="{{ entry.driver or '' }}" autocomplete="off" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="fe-odometer">Stan km</label>
-          <input id="fe-odometer" type="number" name="odometer" class="form-input" value="{{ entry.odometer if entry.odometer is not none else '' }}" min="0" inputmode="numeric" />
+          <input id="fe-odometer" type="number" name="odometer" class="form-input" value="{{ entry.odometer if entry.odometer is not none else '' }}" min="0" inputmode="numeric" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="fe-liters">Litry *</label>
-          <input id="fe-liters" type="number" name="liters" class="form-input" value="{{ entry.liters if entry.liters is not none else '' }}" step="any" inputmode="decimal" required />
+          <input id="fe-liters" type="number" name="liters" class="form-input" value="{{ entry.liters if entry.liters is not none else '' }}" step="any" inputmode="decimal" required enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="fe-cost">Koszt (zł)</label>
-          <input id="fe-cost" type="number" name="cost" class="form-input" value="{{ entry.cost if entry.cost is not none else '' }}" step="any" min="0" inputmode="decimal" />
+          <input id="fe-cost" type="number" name="cost" class="form-input" value="{{ entry.cost if entry.cost is not none else '' }}" step="any" min="0" inputmode="decimal" enterkeyhint="next" />
         </div>
         <div class="form-field full">
           <label class="form-label" for="fe-notes">Uwagi</label>
-          <input id="fe-notes" type="text" name="notes" class="form-input" value="{{ entry.notes or '' }}" />
+          <input id="fe-notes" type="text" name="notes" class="form-input" value="{{ entry.notes or '' }}" enterkeyhint="done" />
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Zapisz zmiany</button>

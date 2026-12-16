@@ -26,15 +26,15 @@
       <div class="form-grid full">
         <div class="form-field">
           <label class="form-label" for="v-name">Nazwa pojazdu *</label>
-          <input id="v-name" type="text" name="name" class="form-input" placeholder="np. GCBA 5/32 Mercedes" required autocomplete="off" />
+          <input id="v-name" type="text" name="name" class="form-input" placeholder="np. GCBA 5/32 Mercedes" required autocomplete="off" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="v-plate">Nr rejestracyjny</label>
-          <input id="v-plate" type="text" name="plate" class="form-input uppercase" placeholder="np. KCH 1234" autocomplete="off" />
+          <input id="v-plate" type="text" name="plate" class="form-input uppercase" placeholder="np. KCH 1234" autocomplete="off" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="v-type">Typ pojazdu</label>
-          <input id="v-type" type="text" name="type" class="form-input" placeholder="np. GBA, GCBA, SLRt" list="vehicle-type-options" autocomplete="off" />
+          <input id="v-type" type="text" name="type" class="form-input" placeholder="np. GBA, GCBA, SLRt" list="vehicle-type-options" autocomplete="off" enterkeyhint="done" />
           {% include "_vehicle_type_options.html" %}
         </div>
       </div>

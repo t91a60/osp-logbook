@@ -26,7 +26,7 @@
       <div class="form-grid">
         <div class="form-field full">
           <label class="form-label" for="ee-name">Nazwa *</label>
-          <input id="ee-name" type="text" name="name" class="form-input" required value="{{ item.name }}" />
+          <input id="ee-name" type="text" name="name" class="form-input" required value="{{ item.name }}" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="ee-category">Kategoria</label>
@@ -38,15 +38,15 @@
         </div>
         <div class="form-field">
           <label class="form-label" for="ee-quantity">Ilość</label>
-          <input id="ee-quantity" type="number" name="quantity" class="form-input" value="{{ item.quantity }}" min="1" inputmode="numeric" />
+          <input id="ee-quantity" type="number" name="quantity" class="form-input" value="{{ item.quantity }}" min="1" inputmode="numeric" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="ee-unit">Jednostka</label>
-          <input id="ee-unit" type="text" name="unit" class="form-input" value="{{ item.unit }}" placeholder="szt / m / l" />
+          <input id="ee-unit" type="text" name="unit" class="form-input" value="{{ item.unit }}" placeholder="szt / m / l" enterkeyhint="next" />
         </div>
         <div class="form-field full">
           <label class="form-label" for="ee-notes">Notatki</label>
-          <input id="ee-notes" type="text" name="notes" class="form-input" value="{{ item.notes or '' }}" />
+          <input id="ee-notes" type="text" name="notes" class="form-input" value="{{ item.notes or '' }}" enterkeyhint="done" />
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
