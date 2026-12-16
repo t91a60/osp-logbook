@@ -256,18 +256,21 @@
       <a
         href="{{ url_for('trips', vehicle_id=selected_vehicle, okres='ten') }}"
         class="chip {% if okres == 'ten' %}active{% endif %}"
+        {% if okres == 'ten' %}aria-current="page"{% endif %}
         id="chip-ten"
         >Ten miesiąc</a
       >
       <a
         href="{{ url_for('trips', vehicle_id=selected_vehicle, okres='poprzedni') }}"
         class="chip {% if okres == 'poprzedni' %}active{% endif %}"
+        {% if okres == 'poprzedni' %}aria-current="page"{% endif %}
         id="chip-poprzedni"
         >Poprzedni miesiąc</a
       >
       <a
         href="{{ url_for('trips', vehicle_id=selected_vehicle) }}"
         class="chip {% if not okres and not od and not do_ %}active{% endif %}"
+        {% if not okres and not od and not do_ %}aria-current="page"{% endif %}
         id="chip-all"
         >Wszystkie</a
       >
