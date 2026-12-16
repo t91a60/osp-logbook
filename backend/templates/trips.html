@@ -514,10 +514,10 @@
   function submitTrip() {
     // Validate purpose
     const ps = document.getElementById('purposeSelect');
-    if (ps && !ps.value) { showToast('Wybierz cel wyjazdu.', 'error'); return false; }
+    if (ps && !ps.value) { showToast('Wybierz cel wyjazdu.', 'error'); setFieldError(ps, 'Wybierz cel wyjazdu.'); return false; }
     if (ps && ps.value === '__inne__') {
       const pc = document.getElementById('purposeCustom');
-      if (!pc || !pc.value.trim()) { showToast('Opisz cel wyjazdu.', 'error'); return false; }
+      if (!pc || !pc.value.trim()) { showToast('Opisz cel wyjazdu.', 'error'); setFieldError(pc, 'Opisz cel wyjazdu.'); return false; }
     }
     if (!validateEquipmentUsage()) { return false; }
     if (window.ActiveTrip && typeof window.ActiveTrip.isCompleteMode === 'function'
@@ -635,25 +635,25 @@
 
       if (!eqVal) {
         showToast('Wybierz sprzęt dla każdej dodanej pozycji.', 'error');
-        eq && eq.focus();
+        setFieldError(eq, 'Wybierz sprzęt dla każdej dodanej pozycji.');
         return false;
       }
       var selected = tripEquipmentOptions.find(function(item) { return String(item.id) === eqVal; });
       if (!selected || !selected.track_runtime) continue;
       if (!minsVal) {
         showToast('Podaj czas użycia sprzętu (minuty).', 'error');
-        mins && mins.focus();
+        setFieldError(mins, 'Podaj czas użycia sprzętu (minuty).');
         return false;
       }
       if (!/^\d+$/.test(minsVal)) {
         showToast('Czas użycia sprzętu musi być liczbą całkowitą.', 'error');
-        mins && mins.focus();
+        setFieldError(mins, 'Czas użycia sprzętu musi być liczbą całkowitą.');
         return false;
       }
       var minsInt = Number(minsVal);
       if (minsInt <= 0) {
         showToast('Czas użycia sprzętu musi być liczbą większą od 0.', 'error');
-        mins && mins.focus();
+        setFieldError(mins, 'Czas użycia sprzętu musi być liczbą większą od 0.');
         return false;
       }
     }
