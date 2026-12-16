@@ -116,6 +116,7 @@
       <a
         href="{{ url_for('dashboard') }}"
         class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}"
+        {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}
         aria-label="Start"
       >
         <svg
@@ -137,6 +138,7 @@
       <a
         href="{{ url_for('trips') }}"
         class="nav-link {% if request.endpoint == 'trips' %}active{% endif %}"
+        {% if request.endpoint == 'trips' %}aria-current="page"{% endif %}
         aria-label="Wyjazdy"
       >
         <svg
@@ -160,6 +162,7 @@
       <a
         href="{{ url_for('fuel') }}"
         class="nav-link {% if request.endpoint in ('fuel','fuel_edit') %}active{% endif %}"
+        {% if request.endpoint in ('fuel','fuel_edit') %}aria-current="page"{% endif %}
         aria-label="Paliwo"
       >
         <svg
@@ -183,6 +186,7 @@
       <a
         href="{{ url_for('maintenance') }}"
         class="nav-link {% if request.endpoint in ('maintenance','maintenance_edit') %}active{% endif %}"
+        {% if request.endpoint in ('maintenance','maintenance_edit') %}aria-current="page"{% endif %}
         aria-label="Serwis"
       >
         <svg
@@ -208,6 +212,7 @@
       <a
         href="{{ url_for('more.more') }}"
         class="nav-link {% if request.endpoint in ('more.more','vehicles','users','report','report_print','logs.logs_list','equipment.equipment_list','equipment.equipment_edit','edit_vehicle','import_csv','two_fa') %}active{% endif %}"
+        {% if request.endpoint in ('more.more','vehicles','users','report','report_print','logs.logs_list','equipment.equipment_list','equipment.equipment_edit','edit_vehicle','import_csv','two_fa') %}aria-current="page"{% endif %}
         aria-label="Więcej"
       >
         <svg
@@ -233,6 +238,7 @@
       <a
         href="{{ url_for('more.more') }}"
         class="nav-link {% if request.endpoint in ('more.more','report','report_print','equipment.equipment_list','import_csv','two_fa') %}active{% endif %}"
+        {% if request.endpoint in ('more.more','report','report_print','equipment.equipment_list','import_csv','two_fa') %}aria-current="page"{% endif %}
         aria-label="Więcej"
       >
         <svg
