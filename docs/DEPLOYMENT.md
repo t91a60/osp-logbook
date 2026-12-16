@@ -83,6 +83,12 @@ zanim pozwolisz na ponowienia. Starsza trasa ignoruje `import_key` i doda wpisy
 drugi raz. Aplikacja nie może tego wymusić (po wycofaniu stary kod nie sprawdza
 paragonów), więc ponowienia muszą pozostać zablokowane do końca uzgadniania.
 
+Po odtworzeniu bazy z kopii starszej niż wykonane importy przeglądarka może nadal
+pamiętać zapis „zaimportowano” dla pliku, którego wierszy i pokwitowania w
+odtworzonej bazie nie ma. Ostrzeżenie o ponownym imporcie opiera się wtedy na
+nieaktualnym zapisie: sprawdź listę tankowań w odtworzonej bazie i, jeśli partii
+brakuje, potwierdź ponowny import albo wyczyść dane witryny w przeglądarce.
+
 Po odtworzeniu uruchom izolowaną aplikację i sprawdź logowanie, liczbę rekordów,
 tabelę migracji i próbkę raportów. Zmierz czas odtworzenia. Nie cofaj samego
 obrazu po migracji bez sprawdzenia zgodności schematu. Jeśli potrzebujesz starszej

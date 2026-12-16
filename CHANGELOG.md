@@ -7,6 +7,7 @@ Wszystkie istotne zmiany w projekcie OSP Logbook. Format oparty na
 ## [Unreleased]
 
 ### Interfejs
+- Import CSV (przegląd rundy po scaleniu): ponowienie potwierdzone paragonem czyści pamięć podręczną pulpitu; limit pliku CSV przy małym limicie żądania nie traci prawie całego miejsca na stałą rezerwę (produkcja bez zmian: 2 080 768 bajtów); odpowiedź 413 nie podaje limitu zapamiętanego przez stronę, tylko komunikat serwera albo prośbę o odświeżenie; wybrany plik zachowuje oczekujący klucz, nawet gdy zmienia się sposób liczenia odcisku; potwierdzone powtórzenie zostaje w pamięci strony, gdy magazyn ma rozliczoną wersję tego klucza lub inny oczekujący klucz; komunikat o nieznanym wyniku nie twierdzi, że sukces w innej karcie rozlicza tę próbę, jeśli klucz był inny; ostrzeżenie przed ponownym importem mówi, że pochodzi z zapisu w tej przeglądarce (po odtworzeniu bazy z kopii sprawdź listę tankowań, docs/DEPLOYMENT.md).
 
 - Naprawione szablony edycji tankowania, edycji wpisu serwisowego i importu CSV:
   zepsute znaczniki Jinja powodowały błąd 500 przy każdym otwarciu tych stron.
