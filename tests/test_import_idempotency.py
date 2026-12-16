@@ -135,6 +135,25 @@ class TestImportKeyUseCase:
         )
 
         assert outcome == ImportFuelOutcome(2, 0, replayed=True)
+
+    def test_confirmed_replay_invalidates_dashboard_caches(self):
+        use_case, fuel_repo = _use_case(lambda *a, **k: 0)
+        fuel_repo.find_import_receipt.return_value = (
+            f"[klucz:{KEY}] Import CSV: 2 wpisów, pominięto 0. Pojazd ID: 1"
+        )
+
+        with (
+            patch("backend.application.fuel.invalidate_prefix") as prefix,
+            patch("backend.application.fuel.invalidate_tags") as tags,
+        ):
+            outcome = use_case.run(
+                ImportFuelCommand(rows=ROWS, added_by="jan", import_key=KEY, user_id=7)
+            )
+
+        assert outcome == ImportFuelOutcome(2, 0, replayed=True)
+        prefix.assert_called_once_with("dashboard:")
+        tags.assert_called_once_with(["dashboard"])
+        fuel_repo.add_many.assert_not_called()
         fuel_repo.find_import_receipt.assert_called_once_with(
             f"[klucz:{KEY}] ", 7, IMPORT_KEY_WINDOW_DAYS
         )
@@ -313,6 +332,9 @@ class TestUploadLimit:
         with app.app_context():
             app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
             assert csv_upload_limit_bytes() == 2 * 1024 * 1024 - MULTIPART_OVERHEAD_BYTES
+            assert csv_upload_limit_bytes() == 2_080_768
+            app.config["MAX_CONTENT_LENGTH"] = 1024
+            assert csv_upload_limit_bytes() == 1024 - 128
             app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
             assert csv_upload_limit_bytes() == MAX_CSV_BYTES
             app.config["MAX_CONTENT_LENGTH"] = None
@@ -332,7 +354,7 @@ class TestUploadLimit:
         app.config["MAX_CONTENT_LENGTH"] = 40 * 1024
         with authenticated_client.session_transaction() as sess:
             csrf = sess["_csrf_token"]
-        content = b"x" * (30 * 1024)  # under the request cap, over the CSV limit (24 KiB)
+        content = b"x" * (38 * 1024)  # under the request cap, over the CSV limit (35 KiB)
 
         response = authenticated_client.post(
             "/api/import/csv",
@@ -341,7 +363,28 @@ class TestUploadLimit:
         )
 
         assert response.status_code == 400
-        assert response.get_json()["message"] == "Plik CSV jest zbyt duży (limit 24 KB)."
+        assert response.get_json()["message"] == "Plik CSV jest zbyt duży (limit 35 KB)."
+
+    @patch("backend.routes.api.ImportFuelUseCase.execute_outcome")
+    def test_small_multipart_upload_under_a_1_kib_cap_succeeds(
+        self, mock_run, app, authenticated_client
+    ):
+        mock_run.return_value = ImportFuelOutcome(1, 0)
+        app.config["MAX_CONTENT_LENGTH"] = 1024
+        with authenticated_client.session_transaction() as sess:
+            csrf = sess["_csrf_token"]
+
+        response = authenticated_client.post(
+            "/api/import/csv",
+            data={
+                "_csrf_token": csrf,
+                "file": (io.BytesIO(b"vehicle_id,liters\n1,10\n"), "d.csv"),
+            },
+            content_type="multipart/form-data",
+        )
+
+        assert response.status_code == 200, response.get_data(as_text=True)
+        assert response.get_json()["success"] is True
 
     def test_request_over_content_length_returns_json_413(self, app, authenticated_client):
         app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024

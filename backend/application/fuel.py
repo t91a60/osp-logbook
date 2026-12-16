@@ -29,6 +29,7 @@ from backend.infrastructure.repositories.protocols import (
     VehicleRepositoryProtocol,
 )
 from backend.services.audit_service import AuditService
+from backend.services.cache_service import invalidate_prefix, invalidate_tags
 
 logger = logging.getLogger(__name__)
 
@@ -206,6 +207,17 @@ class ImportFuelUseCase:
     def run(self, cmd: ImportFuelCommand) -> ImportFuelOutcome:
         """Import the batch; a replayed import key returns the stored result."""
         key = cmd.import_key
+
+        def replay(imported: int, skipped: int) -> ImportFuelOutcome:
+            # The original request may have committed and then failed before it
+            # invalidated the dashboard caches; a replay clears them too.
+            try:
+                invalidate_prefix("dashboard:")
+                invalidate_tags(["dashboard"])
+            except Exception:
+                logger.warning("CSV import: cache invalidation after replay failed", exc_info=True)
+            return ImportFuelOutcome(imported, skipped, replayed=True)
+
         if key is not None and not IMPORT_KEY_PATTERN.fullmatch(key):
             raise ValidationError("Nieprawidłowy klucz importu.")
         if key and cmd.user_id is None:
@@ -220,7 +232,7 @@ class ImportFuelUseCase:
             details = self._fuel_repo.find_import_receipt(tag, cmd.user_id, IMPORT_KEY_WINDOW_DAYS)
             if details is not None:
                 imported, skipped = _receipt_counts(details)
-                return ImportFuelOutcome(imported, skipped, replayed=True)
+                return replay(imported, skipped)
 
         prepared: list[dict] = []
         errors = 0
@@ -327,7 +339,7 @@ class ImportFuelUseCase:
                 )
                 if details is not None:
                     imported, skipped = _receipt_counts(details)
-                    return ImportFuelOutcome(imported, skipped, replayed=True)
+                    return replay(imported, skipped)
                 return ImportFuelOutcome(0, errors, final=False)
             # Nothing written: not an "imported" result either.
             return ImportFuelOutcome(0, errors, final=False)
@@ -335,7 +347,7 @@ class ImportFuelUseCase:
             prepared, audit=_audit_import, guard=_guard if key else None
         )
         if replayed:
-            return ImportFuelOutcome(replayed[0][0], replayed[0][1], replayed=True)
+            return replay(replayed[0][0], replayed[0][1])
         return ImportFuelOutcome(inserted, errors)
 
     @classmethod

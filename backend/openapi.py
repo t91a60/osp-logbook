@@ -594,7 +594,10 @@ def build_openapi() -> dict[str, Any]:
                                 "JSON z `outcome: unknown` i "
                                 "`code: import_outcome_unknown`. Partia "
                                 "mogła zostać zapisana: nie zaczynaj nowego importu, sprawdź "
-                                "listę tankowań i ponów ten sam plik z tym samym `import_key`."
+                                "listę tankowań. Jeśli pierwotne żądanie miało `import_key`, "
+                                "ponów ten sam plik z tym samym kluczem. Bez klucza najpierw "
+                                "uzgodnij wpisy tankowań lub dziennik zdarzeń, zanim wyślesz "
+                                "plik ponownie."
                             )
                         },
                     },

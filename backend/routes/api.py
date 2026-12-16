@@ -47,7 +47,12 @@ def csv_upload_limit_bytes() -> int:
     """Largest CSV the importer accepts, never above what Flask lets through."""
     cap = current_app.config.get("MAX_CONTENT_LENGTH")
     if cap:
-        return max(1, min(MAX_CSV_BYTES, int(cap) - MULTIPART_OVERHEAD_BYTES))
+        cap = int(cap)
+        # The fixed reserve is meant for the production cap. For a small cap it
+        # would eat most of the space, so it shrinks with the cap; Flask's own
+        # MAX_CONTENT_LENGTH still rejects an oversized whole request.
+        reserve = min(MULTIPART_OVERHEAD_BYTES, cap // 8)
+        return max(1, min(MAX_CSV_BYTES, cap - reserve))
     return MAX_CSV_BYTES
 
 
