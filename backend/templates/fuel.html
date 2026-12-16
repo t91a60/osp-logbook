@@ -19,6 +19,7 @@ block content %}
           <select
             name="vehicle_id"
             id="fuel_vehicle_id"
+            aria-describedby="fuelLastKmHint"
             class="form-select"
             required
           >
@@ -27,7 +28,7 @@ block content %}
             <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>{{ v.name }}{% if v.plate %} ({{ v.plate }}){% endif %}</option>
             {% endfor %}
           </select>
-          <div class="form-hint" id="fuelLastKmHint"></div>
+          <div class="form-hint" id="fuelLastKmHint" aria-live="polite"></div>
         </div>
 
         <!-- Date -->
@@ -97,13 +98,14 @@ block content %}
             type="number"
             name="cost"
             id="fuel_cost"
+            aria-describedby="fuelHint"
             class="form-input"
             placeholder="np. 270.00"
             inputmode="decimal"
             step="0.01"
             min="0"
           />
-          <div class="form-hint" id="fuelHint"></div>
+          <div class="form-hint" id="fuelHint" aria-live="polite"></div>
         </div>
 
         <!-- Notes -->

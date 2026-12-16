@@ -34,6 +34,7 @@
           <select
             name="vehicle_id"
             id="vehicle_id"
+            aria-describedby="lastKmHint"
             class="form-select"
             required
           >
@@ -42,7 +43,7 @@
             <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>{{ v.name }}{% if v.plate %} ({{ v.plate }}){% endif %}</option>
             {% endfor %}
           </select>
-          <div class="form-hint" id="lastKmHint"></div>
+          <div class="form-hint" id="lastKmHint" aria-live="polite"></div>
         </div>
 
         <!-- Date -->
@@ -140,12 +141,13 @@
             type="number"
             name="odo_end"
             id="odo_end"
+            aria-describedby="kmHint"
             class="form-input"
             placeholder="np. 12 520"
             inputmode="numeric"
             min="0"
           />
-          <div class="form-hint" id="kmHint"></div>
+          <div class="form-hint" id="kmHint" aria-live="polite"></div>
         </div>
 
         <!-- Purpose combo -->
