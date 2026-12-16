@@ -2696,3 +2696,13 @@ body[data-endpoint="maintenance"] .page {
   white-space: nowrap;
   border: 0;
 }
+
+/* Buttons and controls: no text selection on long press. */
+button,
+[role="button"],
+.nav-link,
+.chip,
+.btn {
+  -webkit-user-select: none;
+  user-select: none;
+}
