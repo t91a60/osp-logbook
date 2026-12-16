@@ -234,6 +234,19 @@ textarea {
     background-color var(--transition);
 }
 
+/* Keep the 34 px circle, but extend the touch area to 44x44 px. */
+.nav-btn,
+.btn-close-sheet {
+  position: relative;
+}
+
+.nav-btn::before,
+.btn-close-sheet::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
 .nav-btn:active {
   transform: scale(0.9);
   background: rgba(120, 120, 128, 0.5);
