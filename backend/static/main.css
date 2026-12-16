@@ -21,6 +21,26 @@ textarea,
 label,
 [role="button"] {
   touch-action: manipulation;
+}
+
+a,
+button,
+[role="button"] {
+  cursor: pointer;
+}
+
+input,
+select,
+textarea,
+label {
+  cursor: auto;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="file"],
+input[type="submit"],
+input[type="button"] {
   cursor: pointer;
 }
 
