@@ -311,6 +311,8 @@
     dialog.replaceChildren();
     var title = document.createElement("h2");
     title.textContent = "Wyjazdy oczekujące na synchronizację";
+    title.id = "pendingOpsTitle";
+    dialog.setAttribute("aria-labelledby", "pendingOpsTitle");
     dialog.appendChild(title);
     var mine = rows.filter(owned);
     if (!mine.length) dialog.append("Brak oczekujących operacji tego konta.");
