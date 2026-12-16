@@ -41,6 +41,48 @@
     return topbarName ? String(topbarName.textContent || "").trim() : "";
   }
 
+  // Inline error inside the sheet: the toast sits behind the modal dialog,
+  // so the message in the sheet is the primary channel.
+  var errorField = null;
+
+  function clearQuickTripError() {
+    var box = document.getElementById("quickTripError");
+    if (box) {
+      box.textContent = "";
+      box.classList.add("hidden");
+    }
+    if (errorField) {
+      errorField.removeAttribute("aria-invalid");
+      var ids = String(errorField.getAttribute("aria-describedby") || "")
+        .split(/\s+/)
+        .filter(function (id) {
+          return id && id !== "quickTripError";
+        });
+      if (ids.length) errorField.setAttribute("aria-describedby", ids.join(" "));
+      else errorField.removeAttribute("aria-describedby");
+      errorField = null;
+    }
+  }
+
+  function showQuickTripError(message, fieldId) {
+    clearQuickTripError();
+    var box = document.getElementById("quickTripError");
+    if (box) {
+      box.textContent = message;
+      box.classList.remove("hidden");
+    }
+    var field = fieldId ? document.getElementById(fieldId) : null;
+    if (!field) return;
+    field.setAttribute("aria-invalid", "true");
+    var ids = String(field.getAttribute("aria-describedby") || "")
+      .split(/\s+/)
+      .filter(Boolean);
+    if (ids.indexOf("quickTripError") === -1) ids.push("quickTripError");
+    field.setAttribute("aria-describedby", ids.join(" "));
+    errorField = field;
+    field.focus();
+  }
+
   function getQuickTripPayload() {
     var sheet = document.getElementById("quickTripSheet");
     if (!sheet) return null;
@@ -52,6 +94,7 @@
     if (!purposeCustom) {
       if (typeof showToast === "function")
         showToast("Opisz cel wyjazdu.", "error", 3200);
+      showQuickTripError("Opisz cel wyjazdu.", "quickPurposeInput");
       if (window.Haptics && typeof window.Haptics.error === "function")
         window.Haptics.error();
       return null;
@@ -76,6 +119,7 @@
     if (!vehicleId) {
       if (typeof showToast === "function")
         showToast("Brak pojazdu do szybkiego wyjazdu.", "error", 3200);
+      showQuickTripError("Brak pojazdu do szybkiego wyjazdu.", "quickVehicleSelect");
       return null;
     }
 
@@ -83,6 +127,7 @@
     if (!driver) {
       if (typeof showToast === "function")
         showToast("Podaj kierowcę.", "error", 3200);
+      showQuickTripError("Podaj kierowcę.", "quickDriver");
       if (window.Haptics && typeof window.Haptics.error === "function")
         window.Haptics.error();
       return null;
@@ -96,6 +141,7 @@
     if (!odoStartValue || isNaN(odoStartNumber) || odoStartNumber <= 0) {
       if (typeof showToast === "function")
         showToast("Podaj licznik start (km).", "error", 3200);
+      showQuickTripError("Podaj licznik start (km).", "quickOdoStart");
       if (window.Haptics && typeof window.Haptics.error === "function")
         window.Haptics.error();
       return null;
@@ -229,10 +275,12 @@
     if (submitting) return;
     var activeData = getQuickTripPayload();
     if (!activeData) return;
+    clearQuickTripError();
     submitting = true;
     try {
       var result = await window.OfflineQueue.submit("/api/trips", Object.entries(toRequestBody(activeData)));
       if (result.state === "rejected") throw new Error(result.message);
+      clearQuickTripError();
       closeQuickSheet();
       if (result.state === "saved") {
         showToast("Szybki wyjazd zapisany.", "success");
@@ -242,6 +290,8 @@
       }
     } catch (error) {
       showToast(error.message || "Nie udało się zapisać wyjazdu.", "error");
+      // Save error: no single field is at fault, so only show the message.
+      showQuickTripError(error.message || "Nie udało się zapisać wyjazdu.", null);
     } finally {
       submitting = false;
     }
@@ -265,6 +315,24 @@
           window.closeQuickSheet();
         }
       });
+    }
+
+    var errorSheet = document.getElementById("quickTripSheet");
+    if (errorSheet) {
+      var onFieldEdit = function (event) {
+        if (errorField && event.target === errorField) clearQuickTripError();
+        else if (!errorField && event.target && event.target.id) {
+          // A save error has no field; any edit dismisses it.
+          var box = document.getElementById("quickTripError");
+          if (box && !box.classList.contains("hidden")) clearQuickTripError();
+        }
+      };
+      errorSheet.addEventListener("input", onFieldEdit);
+      errorSheet.addEventListener("change", onFieldEdit);
+      // Clear a stale error whenever the sheet is opened again.
+      new MutationObserver(function () {
+        if (errorSheet.open) clearQuickTripError();
+      }).observe(errorSheet, { attributes: true, attributeFilter: ["open"] });
     }
 
     var confirmBtn = document.getElementById("quickTripConfirmBtn");

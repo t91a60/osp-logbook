@@ -299,3 +299,45 @@ class TestListPages:
         html = _html(response)
         assert "Brak wpisów w dzienniku." in html
         assert 'class="back-link"' in html
+
+
+class TestQuickTripSheetMarkup:
+    @patch("backend.routes.main.GetDashboardUseCase.execute")
+    @patch("backend.routes.main.get_or_set")
+    def test_quick_trip_sheet_is_modal_dialog_with_inline_error(
+        self, mock_get_or_set, mock_execute, authenticated_client
+    ):
+        from backend.application.dashboard import (
+            DashboardResult,
+            DashboardStats,
+            VehicleCard,
+        )
+
+        mock_execute.return_value = DashboardResult(
+            vehicle_cards=[
+                VehicleCard(
+                    id=1,
+                    name="GBA",
+                    plate="KR1",
+                    type="gaśniczy",
+                    last_km=12345,
+                    last_trip_date=date.today().isoformat(),
+                    days_ago=0,
+                ),
+            ],
+            recent_trips=[],
+            recent_fuel=[],
+            stats=DashboardStats(trips=0, fuel=0, maintenance=0),
+            generated_on=date.today().isoformat(),
+        )
+        mock_get_or_set.side_effect = lambda _key, ttl_seconds, loader: loader()
+
+        response = authenticated_client.get("/")
+
+        assert response.status_code == 200
+        html = _html(response)
+        assert re.search(r'<dialog[^>]*id="quickTripSheet"', html)
+        assert 'id="quickTripBackdrop"' not in html
+        assert re.search(r'<p[^>]*id="quickTripError"[^>]*role="alert"', html) or re.search(
+            r'<p[^>]*role="alert"[^>]*id="quickTripError"', html
+        )
