@@ -285,11 +285,9 @@
     }
 
     function showResult(ok, message) {
-      result.classList.remove("hidden");
       result.textContent = "";
       var alertDiv = document.createElement("div");
       alertDiv.className = ok ? "alert alert-success" : "alert alert-warning";
-      alertDiv.setAttribute("role", ok ? "status" : "alert");
       alertDiv.textContent = message;
       result.appendChild(alertDiv);
     }
@@ -344,8 +342,14 @@
       );
     }
 
+    var refocusButton = false;
+
     function setBusy(busy) {
       // The file cannot change while a request is in flight.
+      if (busy) {
+        refocusButton =
+          document.activeElement === btn || document.activeElement === document.body;
+      }
       fileInput.disabled = busy;
       btn.disabled = busy;
       if (busy) {
@@ -354,6 +358,14 @@
       } else {
         btn.removeAttribute("aria-busy");
         btn.textContent = "Importuj";
+        // Disabling the button drops focus to <body>; give it back.
+        if (
+          refocusButton &&
+          (document.activeElement === document.body || document.activeElement === btn)
+        ) {
+          btn.focus();
+        }
+        refocusButton = false;
       }
     }
 
