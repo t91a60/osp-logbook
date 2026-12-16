@@ -157,7 +157,7 @@ body {
 }
 
 .login-input::placeholder {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 
 .login-hint {

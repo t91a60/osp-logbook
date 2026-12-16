@@ -292,7 +292,7 @@ textarea {
 .nav-link span {
   font-size: 11px;
   letter-spacing: 0.004em;
-  color: var(--label-3);
+  color: var(--label-2);
   transition: color 180ms var(--ease-out);
 }
 
@@ -506,7 +506,7 @@ textarea {
   font-size: var(--font-footnote);
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: var(--label-3);
+  color: var(--label-2);
   padding: 2px 16px 7px;
   font-weight: 500;
 }
@@ -517,7 +517,7 @@ textarea {
 
 .list-footer {
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   padding: 7px 16px 14px;
   line-height: 1.4;
 }
@@ -596,7 +596,7 @@ a.list-row:visited {
 
 .list-row-detail {
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   font-family: var(--mono);
 }
 
@@ -686,7 +686,7 @@ div[role="list"]:has(> .entry) {
 .entry-date {
   font-family: var(--mono);
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   white-space: nowrap;
 }
 
@@ -723,7 +723,7 @@ div[role="list"]:has(> .entry) {
 
 .entry-note {
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   padding-top: 2px;
   border-top: 0.5px solid var(--separator);
   margin-top: 4px;
@@ -860,7 +860,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: var(--label-3);
+  color: var(--label-2);
   margin: 24px 16px 7px;
 }
 
@@ -869,7 +869,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 }
 
 .title-count {
-  color: var(--label-3);
+  color: var(--label-2);
   font-weight: 400;
 }
 
@@ -1160,7 +1160,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: var(--label-3);
+  color: var(--label-2);
   margin: 2px 4px 14px;
 }
 
@@ -1226,7 +1226,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .form-input::placeholder,
 .form-textarea::placeholder {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 
 .form-input[type="number"],
@@ -1251,7 +1251,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .form-hint {
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   margin-top: 2px;
   min-height: 1.2em;
   padding: 0 4px;
@@ -1401,7 +1401,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 }
 
 .search-input::placeholder {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 
 .search-btn {
@@ -1493,7 +1493,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 }
 
 .text-muted {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -2110,7 +2110,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 .data-table thead th {
   text-align: left;
   padding: 8px;
-  color: var(--label-3);
+  color: var(--label-2);
   font-size: var(--font-caption2);
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -2321,7 +2321,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 
 .hint-muted {
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   display: none;
 }
 
@@ -2335,13 +2335,13 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
    Utilities
    ═══════════════════════════════════════════════════════════════════════════ */
 .text-mute {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 .text-dim {
   color: var(--label-2);
 }
 .text-dimmer {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 .text-accent {
   color: var(--accent);
@@ -2365,7 +2365,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
   margin-bottom: 2px;
 }
 .vehicle-type {
-  color: var(--label-3);
+  color: var(--label-2);
   font-weight: 400;
   font-size: var(--font-footnote);
 }
