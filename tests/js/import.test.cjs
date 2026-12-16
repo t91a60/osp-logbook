@@ -264,7 +264,7 @@ test("file input and button are disabled until the request settles", async () =>
   const done = p.submit();
   assert.equal(p.fileInput.disabled, true);
   assert.equal(p.btn.disabled, true);
-  while (!release) await new Promise((r) => setTimeout(r, 0));
+  await bounded(() => release, "the upload request");
   release();
   await done;
   assert.equal(p.fileInput.disabled, false);
@@ -426,7 +426,7 @@ test("tab B with an unknown result, reopened after tab A confirmed, is warned in
   const tabB = page(() => lost(), { storage });
   tabB.pick("a.csv");
   await tabB.submit(); // K1 unknown in tab B
-  assert.match(text(tabB), /innej karcie zobaczysz sukces/);
+  assert.match(text(tabB), /tego samego klucza importu/);
 
   const tabA = page(ok, { storage });
   tabA.pick("a.csv");
@@ -522,7 +522,8 @@ test("HTTP 413 is a definite size rejection of this attempt but keeps the key", 
     await p.submit();
     p.pick("a.csv");
     await p.submit();
-    assert.match(text(p), /za duży dla serwera.*W tej próbie nic nie zaimportowano/);
+    assert.match(text(p), /za duży.*W tej próbie nic nie zaimportowano/);
+    assert.doesNotMatch(text(p), /limit 1 KB/); // the page's own label is not quoted
     assert.doesNotMatch(text(p), /Nie wiadomo/);
     assert.equal(p.btn.disabled, false);
     p.pick("a.csv");
@@ -571,9 +572,15 @@ const delayed = () => {
   return control;
 };
 const confirmed = { success: true, message: "OK", outcome: "imported" };
-const until = async (cond) => {
-  while (!cond()) await new Promise((r) => setTimeout(r, 0));
+// Bounded wait: fails with an assertion naming what never happened.
+const bounded = async (cond, what) => {
+  for (let i = 0; i < 2000; i++) {
+    if (cond()) return;
+    await new Promise((r) => setTimeout(r, 1));
+  }
+  assert.fail("timed out waiting for " + what + " to start");
 };
+const until = (cond) => bounded(cond, "the delayed request");
 
 test("a delayed success for an old key does not delete a newer key from another tab", async () => {
   const storage = memoryStorage();
@@ -672,10 +679,14 @@ test("cleanup in one tab does not remove another tab's entry for a different fil
   await tabB.submit();
 
   const shared = racingStorage();
-  const tabA = page(sequence(lost, ok), { storage: shared });
+  const successAfterRetrySelected = () => {
+    // The retry key is already chosen: the next storage read is forget's.
+    shared.onNextRead(() => copyInto(tabBStorage, shared)); // B stores b.csv mid-cleanup
+    return ok();
+  };
+  const tabA = page(sequence(lost, successAfterRetrySelected), { storage: shared });
   tabA.pick("a.csv", "a,a\n");
   await tabA.submit(); // a.csv unresolved
-  shared.onNextRead(() => copyInto(tabBStorage, shared)); // B stores b.csv mid-cleanup
   tabA.pick("a.csv", "a,a\n");
   await tabA.submit(); // a.csv confirmed, its entry is removed
 
@@ -1230,4 +1241,60 @@ test("the in-memory copy of a settled result expires with the replay window", as
   }
   assert.equal(p.confirms.length, 0);
   assert.equal(p.posts.length, 2);
+});
+
+test("a selected File keeps its pending key when the signature method changes between attempts", async () => {
+  let calls = 0;
+  const flaky = {
+    digest: (...args) => {
+      calls++;
+      if (calls === 1) return Promise.reject(new Error("hashing failed once"));
+      return webcrypto.subtle.digest(...args);
+    },
+  };
+  const p = page(sequence(lost, lost), { subtle: flaky });
+  p.pick("a.csv");
+  const file = p.fileInput.files[0];
+  await p.submit(); // metadata fallback: key K1
+  p.fileInput.files = [file]; // same selection retried
+  await p.submit(); // hashing works now, but the File's pending key is reused
+  assert.equal(p.posts.length, 2);
+  assert.equal(p.posts[1].key, p.posts[0].key);
+});
+
+test("413: the server JSON message is shown, an HTML 413 shows no limit and suggests refreshing", async () => {
+  const p = page(
+    sequence(
+      json(413, { success: false, code: "payload_too_large", message: "Plik za duzy (limit 2 MB)." }),
+      html413,
+    ),
+  );
+  p.pick("a.csv");
+  await p.submit();
+  assert.match(text(p), /Plik za duzy \(limit 2 MB\)/);
+  p.pick("a.csv");
+  await p.submit();
+  assert.match(text(p), /Odśwież stronę/);
+  assert.doesNotMatch(text(p), /limit 1 KB/);
+});
+
+test("a confirmed replay is remembered when storage holds a settled version of the same key", async () => {
+  const ctl = controllableStorage();
+  const p = page(sequence(lost, json(200, { success: true, message: "stary", outcome: "replayed", imported: 2 })), {
+    storage: ctl.storage,
+    confirm: true,
+  });
+  p.pick("a.csv");
+  await p.submit(); // K1 pending
+  // Another tab already settled K1.
+  const [name] = pendingNames(ctl.inner);
+  const pending = JSON.parse(ctl.inner.getItem(name));
+  ctl.inner.setItem(name, JSON.stringify({ ...pending, settled: true, at: Date.now(), imported: 2, errors: 0 }));
+  p.pick("a.csv");
+  await p.submit(); // replay confirmed; storage left alone
+  ctl.unreadable = true;
+  p.pick("a.csv");
+  await p.submit();
+  assert.equal(p.confirms.length, 1); // remembered in memory
+  assert.equal(p.posts.length, 2); // confirmation refused while unreadable
 });

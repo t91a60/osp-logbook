@@ -43,6 +43,10 @@
     // file): one tab at a time. Without navigator.locks they stay best effort.
     // File objects seen so far, so the metadata fallback can tell selections apart.
     var selections = typeof WeakMap === "function" ? new WeakMap() : null;
+    // Signature a selected File was imported under while its outcome is
+    // unresolved, so a retry of the same File keeps its key even if the
+    // signature method changes (metadata one time, SHA-256 the next).
+    var fileSignatures = typeof WeakMap === "function" ? new WeakMap() : null;
     var selectionCount = 0;
 
     function storage() {
@@ -263,7 +267,14 @@
         // Storage unreadable now: the result is private to this page only if the
         // key itself was never published to or adopted from storage.
         if (current === undefined) return keepInMemory(!(own && own.durable));
-        if (current && (current.key !== key || current.settled)) return;
+        if (current && (current.key !== key || current.settled)) {
+          // Storage holds a settled version of this key or another operation's
+          // pending key: leave storage alone, but remember this confirmed
+          // result here, so this page still asks if storage later becomes
+          // unreadable. A settled record of a different key is not overridden.
+          if (current.key === key || !current.settled) keepInMemory(false);
+          return;
+        }
         record.ts = current ? current.ts : ts;
         writeStored(id, record);
         // Keep a copy in memory even after a durable save: if storage later
@@ -284,7 +295,9 @@
     }
 
     var OTHER_TAB =
-      " Jeśli w innej karcie zobaczysz sukces tego importu, wpisy są już zapisane.";
+      " Sukces w innej karcie potwierdza zapis tylko wtedy, gdy dotyczył tego samego " +
+      "klucza importu; w przeciwnym razie wynik tej próby pozostaje nieznany, więc " +
+      "sprawdź listę tankowań.";
 
     function showUnknown(sig) {
       if (sig && sig.persistent && !sig.durable) {
@@ -351,8 +364,9 @@
           ? " (" + rec.imported + " wpisów, " + (rec.errors || 0) + " błędów)"
           : "";
       return (
-        "Ten plik został już zaimportowany " + when + counts + ". " +
-        "Czy zaimportować go ponownie? Wpisy zostaną dodane drugi raz."
+        "Według zapisu w tej przeglądarce ten plik został już zaimportowany " +
+        when + counts + ". Jeśli baza była odtwarzana z kopii, sprawdź listę " +
+        "tankowań. Czy zaimportować go ponownie? Wpisy mogą zostać dodane drugi raz."
       );
     }
 
@@ -401,12 +415,31 @@
         // refused before any import ran. It says nothing about an earlier
         // attempt with the same key, so the key is kept.
         if (r.status === 413) {
-          showResult(
-            false,
-            "Plik jest za duży dla serwera (limit " + limitLabel + "). " +
-              "W tej próbie nic nie zaimportowano.",
+          // 413 comes from nginx (HTML) or Flask (JSON) and means this request
+          // was refused before any import ran. It says nothing about an earlier
+          // attempt with the same key, so the key is kept. The page's own limit
+          // label may be stale, so only the server's JSON message is quoted.
+          return r.json().then(
+            function (data) {
+              var serverMessage =
+                data && data.code === "payload_too_large" && typeof data.message === "string"
+                  ? data.message + " "
+                  : "";
+              showResult(
+                false,
+                (serverMessage ||
+                  "Serwer odrzucił plik jako za duży. Odśwież stronę, aby zobaczyć " +
+                    "aktualny limit. ") + "W tej próbie nic nie zaimportowano.",
+              );
+            },
+            function () {
+              showResult(
+                false,
+                "Serwer odrzucił plik jako za duży. Odśwież stronę, aby zobaczyć " +
+                  "aktualny limit. W tej próbie nic nie zaimportowano.",
+              );
+            },
           );
-          return;
         }
         return r.json().then(
           function (data) {
@@ -467,6 +500,13 @@
       setBusy(true);
       return signatureOf(file)
         .then(function (sig) {
+          var pinned = fileSignatures && fileSignatures.get(file);
+          if (pinned) {
+            var pinnedEntry = memory[registryId(pinned)];
+            if (fresh(pinnedEntry) && !pinnedEntry.settled) sig = pinned;
+            else fileSignatures.delete(file);
+          }
+          if (fileSignatures) fileSignatures.set(file, sig);
           return upload(file, sig).catch(function () {
             showUnknown(sig);
           });
