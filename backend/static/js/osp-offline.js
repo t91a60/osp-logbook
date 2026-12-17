@@ -306,6 +306,7 @@
     if (!dialog) {
       dialog = document.createElement("dialog");
       dialog.id = "pendingOpsDialog";
+      dialog.className = "pending-ops-dialog";
       document.body.appendChild(dialog);
     }
     dialog.replaceChildren();
@@ -371,6 +372,7 @@
       if (op.status === "failed") {
         var retry = document.createElement("button");
         retry.type = "button";
+        retry.className = "btn btn-secondary btn-sm";
         retry.textContent = "Ponów";
         retry.onclick = function () {
           locked(async function () {
@@ -388,6 +390,7 @@
         };
         var discard = document.createElement("button");
         discard.type = "button";
+        discard.className = "btn btn-danger btn-sm";
         discard.textContent = "Usuń lokalny wpis";
         discard.onclick = function () {
           if (
@@ -411,19 +414,24 @@
       }
       dialog.append(line, details);
     });
+    var actions = document.createElement("div");
+    actions.className = "pending-ops-actions";
     var refresh = document.createElement("button");
     refresh.type = "button";
+    refresh.className = "btn btn-primary";
     refresh.textContent = "Synchronizuj";
     refresh.onclick = function () {
       flush().then(showPending);
     };
     var close = document.createElement("button");
     close.type = "button";
+    close.className = "btn btn-secondary";
     close.textContent = "Zamknij";
     close.onclick = function () {
       dialog.close();
     };
-    dialog.append(refresh, " ", close);
+    actions.append(refresh, close);
+    dialog.appendChild(actions);
     if (!dialog.open) dialog.showModal();
   }
 
