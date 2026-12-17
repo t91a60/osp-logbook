@@ -2786,3 +2786,10 @@ button,
   flex: 1;
   min-height: 44px;
 }
+
+/* Keep a focused field (e.g. after native validation) below the sticky header. */
+.form-input,
+.form-select,
+textarea {
+  scroll-margin-top: calc(var(--safe-area-top) + 96px);
+}
