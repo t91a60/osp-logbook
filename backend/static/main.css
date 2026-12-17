@@ -2649,7 +2649,7 @@ body[data-endpoint="maintenance"] .page {
   display: none;
 }
 .sync-status.sync-pending {
-  background: #b26a00;
+  background: #8a5200;
 }
 .sync-status.sync-error {
   background: #b00020;
