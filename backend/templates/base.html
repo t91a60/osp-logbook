@@ -91,7 +91,7 @@
     {% endwith %}
 
     <!-- Main Content -->
-    <main class="container" id="main-content">
+    <main class="container" id="main-content" tabindex="-1">
       {# Flash messages stay visible as inline alerts; the toast is an extra. #}
       {% with flashes = get_flashed_messages(with_categories=true) %}
       {% if flashes %}

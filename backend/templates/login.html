@@ -39,7 +39,7 @@
     <link rel="stylesheet" href="{{ asset_url('login.css') }}" />
   </head>
   <body>
-    <div class="login-split">
+    <main class="login-split">
       <div class="login-brand">
         <div class="login-brand-icon">
           <svg
@@ -114,6 +114,7 @@
           <button type="submit" class="login-btn">
             Zweryfikuj
             <svg
+              aria-hidden="true"
               width="18"
               height="18"
               viewBox="0 0 24 24"
@@ -159,6 +160,7 @@
           <button type="submit" class="login-btn">
             Zaloguj
             <svg
+              aria-hidden="true"
               width="18"
               height="18"
               viewBox="0 0 24 24"
@@ -174,6 +176,6 @@
           {% endif %}
         </form>
       </div>
-    </div>
+    </main>
   </body>
 </html>
