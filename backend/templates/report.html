@@ -88,8 +88,7 @@ endblock %} {% block content %}
             class="form-input"
             min="2000"
             max="2100"
-            value="{{ report_year or month_str[:4] or '' }}"
-          />
+            value="{{ report_year or month_str[:4] or '' }}" enterkeyhint="done" />
         </div>
         <div class="form-field" style="min-width: 120px; flex: 1">
           <label class="form-label" for="print_quarter">Kwartał</label>

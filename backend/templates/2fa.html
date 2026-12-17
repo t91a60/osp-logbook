@@ -36,7 +36,7 @@
       <div class="form-grid full">
         <div class="form-field">
           <label class="form-label" for="totp-enable-code">Kod weryfikacyjny *</label>
-          <input type="text" id="totp-enable-code" name="twofa_code" class="form-input" placeholder="6 cyfr" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required />
+          <input type="text" id="totp-enable-code" name="twofa_code" class="form-input" placeholder="6 cyfr" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required enterkeyhint="go" />
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Włącz 2FA</button>
@@ -48,12 +48,12 @@
       <div class="form-grid full">
         <div class="form-field">
           <label class="form-label" for="totp-disable-password">Hasło (potwierdzenie) *</label>
-          <input type="password" id="totp-disable-password" name="password" class="form-input" autocomplete="current-password" required />
+          <input type="password" id="totp-disable-password" name="password" class="form-input" autocomplete="current-password" required enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="totp-disable-code">Kod z aplikacji *</label>
           <input type="text" id="totp-disable-code" name="totp_code" class="form-input"
-            inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required />
+            inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required enterkeyhint="go" />
         </div>
       </div>
       <button type="submit" class="btn btn-secondary">Wyłącz 2FA</button>

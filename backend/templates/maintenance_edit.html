@@ -34,7 +34,7 @@
         </div>
         <div class="form-field full">
           <label class="form-label" for="me-description">Opis czynności *</label>
-          <input id="me-description" type="text" name="description" class="form-input" value="{{ entry.description or '' }}" required />
+          <input id="me-description" type="text" name="description" class="form-input" value="{{ entry.description or '' }}" required enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="me-date">Data *</label>
@@ -61,15 +61,15 @@
         </div>
         <div class="form-field">
           <label class="form-label" for="me-odometer">Stan km</label>
-          <input id="me-odometer" type="number" name="odometer" class="form-input" value="{{ entry.odometer if entry.odometer is not none else '' }}" min="0" inputmode="numeric" />
+          <input id="me-odometer" type="number" name="odometer" class="form-input" value="{{ entry.odometer if entry.odometer is not none else '' }}" min="0" inputmode="numeric" enterkeyhint="next" />
         </div>
         <div class="form-field">
           <label class="form-label" for="me-cost">Koszt (zł)</label>
-          <input id="me-cost" type="number" name="cost" class="form-input" value="{{ entry.cost if entry.cost is not none else '' }}" step="any" min="0" inputmode="decimal" />
+          <input id="me-cost" type="number" name="cost" class="form-input" value="{{ entry.cost if entry.cost is not none else '' }}" step="any" min="0" inputmode="decimal" enterkeyhint="next" />
         </div>
         <div class="form-field full">
           <label class="form-label" for="me-notes">Uwagi</label>
-          <input id="me-notes" type="text" name="notes" class="form-input" value="{{ entry.notes or '' }}" />
+          <input id="me-notes" type="text" name="notes" class="form-input" value="{{ entry.notes or '' }}" enterkeyhint="done" />
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Zapisz zmiany</button>

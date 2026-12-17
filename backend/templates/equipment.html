@@ -24,7 +24,7 @@
       <div class="form-grid">
         <div class="form-field full">
           <label class="form-label" for="eq-name">Nazwa *</label>
-          <input id="eq-name" type="text" name="name" class="form-input" required placeholder="np. Defibrylator AED">
+          <input id="eq-name" type="text" name="name" class="form-input" required placeholder="np. Defibrylator AED" enterkeyhint="next">
         </div>
         <div class="form-field">
           <label class="form-label" for="eq-category">Kategoria</label>
@@ -36,15 +36,15 @@
         </div>
         <div class="form-field">
           <label class="form-label" for="eq-quantity">Ilość</label>
-          <input id="eq-quantity" type="number" name="quantity" class="form-input" value="1" min="1" inputmode="numeric">
+          <input id="eq-quantity" type="number" name="quantity" class="form-input" value="1" min="1" inputmode="numeric" enterkeyhint="next">
         </div>
         <div class="form-field">
           <label class="form-label" for="eq-unit">Jednostka</label>
-          <input id="eq-unit" type="text" name="unit" class="form-input" value="szt" placeholder="szt / m / l">
+          <input id="eq-unit" type="text" name="unit" class="form-input" value="szt" placeholder="szt / m / l" enterkeyhint="next">
         </div>
         <div class="form-field full">
           <label class="form-label" for="eq-notes">Notatki</label>
-          <input id="eq-notes" type="text" name="notes" class="form-input" placeholder="opcjonalnie">
+          <input id="eq-notes" type="text" name="notes" class="form-input" placeholder="opcjonalnie" enterkeyhint="done">
         </div>
       </div>
       <button type="submit" class="btn btn-primary">Dodaj sprzęt</button>

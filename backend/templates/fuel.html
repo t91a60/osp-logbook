@@ -56,8 +56,7 @@ block content %}
             placeholder="Imię i nazwisko"
             autocomplete="name"
             list="fuelDriversList"
-            required
-          />
+            required enterkeyhint="next" />
           <datalist id="fuelDriversList"></datalist>
         </div>
 
@@ -71,8 +70,7 @@ block content %}
             class="form-input"
             placeholder="np. 12 520"
             inputmode="numeric"
-            min="0"
-          />
+            min="0" enterkeyhint="next" />
         </div>
 
         <!-- Liters -->
@@ -87,8 +85,7 @@ block content %}
             inputmode="decimal"
             step="0.1"
             min="0.1"
-            required
-          />
+            required enterkeyhint="next" />
         </div>
 
         <!-- Cost -->
@@ -103,8 +100,7 @@ block content %}
             placeholder="np. 270.00"
             inputmode="decimal"
             step="0.01"
-            min="0"
-          />
+            min="0" enterkeyhint="done" />
           <div class="form-hint" id="fuelHint" aria-live="polite"></div>
         </div>
 
@@ -115,8 +111,7 @@ block content %}
             name="notes"
             id="fuel_notes"
             class="form-textarea"
-            placeholder="Stacja, rodzaj paliwa..."
-          ></textarea>
+            placeholder="Stacja, rodzaj paliwa..." enterkeyhint="enter"></textarea>
         </div>
       </div>
 
