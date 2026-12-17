@@ -187,16 +187,19 @@ block content %}
     <a
       href="{{ url_for('maintenance', vehicle_id=selected_vehicle, status=selected_status, okres='ten') }}"
       class="chip {% if okres == 'ten' %}active{% endif %}"
+      {% if okres == 'ten' %}aria-current="page"{% endif %}
       >Ten miesiąc</a
     >
     <a
       href="{{ url_for('maintenance', vehicle_id=selected_vehicle, status=selected_status, okres='poprzedni') }}"
       class="chip {% if okres == 'poprzedni' %}active{% endif %}"
+      {% if okres == 'poprzedni' %}aria-current="page"{% endif %}
       >Poprzedni miesiąc</a
     >
     <a
       href="{{ url_for('maintenance', vehicle_id=selected_vehicle, status=selected_status) }}"
       class="chip {% if not okres and not od and not do_ %}active{% endif %}"
+      {% if not okres and not od and not do_ %}aria-current="page"{% endif %}
       >Wszystkie</a
     >
   </div>
