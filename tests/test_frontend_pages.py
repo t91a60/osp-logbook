@@ -368,3 +368,31 @@ class TestQuickTripSheetMarkup:
         assert re.search(r'<p[^>]*id="quickTripError"[^>]*role="alert"', html) or re.search(
             r'<p[^>]*role="alert"[^>]*id="quickTripError"', html
         )
+
+
+class TestPrintVehicleLogPage:
+    def test_print_vehicle_log_splits_colgroups_for_header_scopes(self, app):
+        with app.test_request_context("/report/print/1/2026-12"):
+            from flask import render_template
+
+            html = render_template(
+                "print_vehicle_log.html",
+                vehicle={"id": 1, "name": "GBA 2,5/16 Jelcz", "plate": "ST 12345", "type": "GBA"},
+                period="2026-12",
+                period_label="Grudzień 2026",
+                first_day="2026-12-01",
+                last_day="2026-12-31",
+                generated_on="2026-12-18",
+                rows=[],
+                folio_sum=0,
+                carry_over=0,
+                period_total=0,
+            )
+
+        assert html.count("<colgroup>") == 2
+        left_group = html.split("<colgroup>")[1].split("</colgroup>")[0]
+        right_group = html.split("<colgroup>")[2].split("</colgroup>")[0]
+        assert left_group.count("<col>") == 4
+        assert right_group.count("<col>") == 5
+        assert 'scope="colgroup" class="group-head" colspan="4">Lewa strona<' in html
+        assert 'scope="colgroup" class="group-head" colspan="5">Prawa strona<' in html
