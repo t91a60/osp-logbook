@@ -266,10 +266,17 @@
     });
   }
 
-  function flush() {
+  function syncToast(message, type) {
+    if (typeof window.showToast === "function") window.showToast(message, type);
+  }
+
+  function flush(options) {
+    var announce = !!(options && options.announce);
     if (!navigator.onLine || !currentActor()) return Promise.resolve();
     return locked(async function () {
       var changed = false;
+      var saved = 0;
+      var rejected = 0;
       try {
         var pending = (await all())
           .filter(function (op) {
@@ -284,13 +291,30 @@
         for (var op of pending) {
           var result = await send(op, auth);
           if (result.state === "queued") break;
-          if (result.state === "saved") changed = true;
+          if (result.state === "saved") {
+            changed = true;
+            saved += 1;
+          }
+          if (result.state === "rejected") rejected += 1;
         }
       } catch (_) {
         // Preserve the outbox and retry when the next network/page event fires.
       } finally {
         await notify();
         if (changed && window.ActiveTrip) window.ActiveTrip.syncFromServer();
+        if (announce && rejected) {
+          syncToast(
+            "Część zapisanych wyjazdów została odrzucona przez serwer. Sprawdź kolejkę synchronizacji.",
+            "error",
+          );
+        } else if (announce && saved) {
+          syncToast(
+            saved === 1
+              ? "Zsynchronizowano zapisany wyjazd."
+              : "Zsynchronizowano zapisane wyjazdy: " + saved + ".",
+            "success",
+          );
+        }
       }
     });
   }
@@ -421,7 +445,14 @@
     refresh.className = "btn btn-primary";
     refresh.textContent = "Synchronizuj";
     refresh.onclick = function () {
-      flush().then(showPending);
+      if (!navigator.onLine) {
+        syncToast(
+          "Brak połączenia. Wyjazdy zostaną wysłane po ponownym połączeniu.",
+          "info",
+        );
+        return;
+      }
+      flush({ announce: true }).then(showPending);
     };
     var close = document.createElement("button");
     close.type = "button";
@@ -436,7 +467,9 @@
   }
 
   window.OfflineQueue = { submit: submit, flush: flush, notify: notify };
-  window.addEventListener("online", flush);
+  window.addEventListener("online", function () {
+    flush({ announce: true });
+  });
   window.addEventListener("offline", notify);
   document.addEventListener("DOMContentLoaded", function () {
     var status = document.getElementById("syncStatus");
