@@ -377,6 +377,11 @@ block nav_actions %} {% if vehicle_cards %}
         </button>
       </div>
       <div class="bottom-sheet-body">
+        <p
+          id="quickTripError"
+          role="alert"
+          class="alert alert-warning hidden"
+        ></p>
         <div class="form-field mt-4">
           <label class="form-label" for="quickVehicleSelect">Pojazd</label>
           <select
