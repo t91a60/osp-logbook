@@ -239,7 +239,12 @@ endblock %} {% block content %}
   <!-- Summary Table -->
   {% if trip_summary %}
   <div class="section-title no-print">Podsumowanie pojazdów</div>
-  <div class="no-print table-wrap">
+  <div
+    class="no-print table-wrap"
+    tabindex="0"
+    role="region"
+    aria-label="Podsumowanie pojazdów (przewijane)"
+  >
     <table
       id="summaryTable"
       class="data-table report-summary"
@@ -288,7 +293,13 @@ endblock %} {% block content %}
   <!-- Trip List -->
   {% if trip_entries %}
   <div class="section-title no-print">Lista wyjazdów</div>
-  <div class="no-print" style="overflow-x: auto; margin-bottom: 24px">
+  <div
+    class="no-print table-wrap"
+    style="overflow-x: auto; margin-bottom: 24px"
+    tabindex="0"
+    role="region"
+    aria-label="Lista wyjazdów (przewijana)"
+  >
     <table id="tripListTable" class="data-table" aria-label="Lista wyjazdów">
       <thead>
         <tr>
@@ -320,7 +331,13 @@ endblock %} {% block content %}
   <!-- Equipment usage -->
   {% if equipment_usage %}
   <div class="section-title no-print">Uzycie sprzetu</div>
-  <div class="no-print" style="overflow-x: auto; margin-bottom: 24px">
+  <div
+    class="no-print table-wrap"
+    style="overflow-x: auto; margin-bottom: 24px"
+    tabindex="0"
+    role="region"
+    aria-label="Użycie sprzętu (przewijane)"
+  >
     <table class="data-table" aria-label="Uzycie sprzetu">
       <thead>
         <tr>
