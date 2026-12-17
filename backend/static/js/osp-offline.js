@@ -266,8 +266,16 @@
     });
   }
 
+  var pendingBody = null;
+  var pendingStatus = null;
+
   function syncToast(message, type) {
     if (typeof window.showToast === "function") window.showToast(message, type);
+    var dialog = document.getElementById("pendingOpsDialog");
+    if (dialog && dialog.open && pendingStatus) {
+      pendingStatus.textContent = "";
+      pendingStatus.textContent = message;
+    }
   }
 
   function flush(options) {
@@ -331,21 +339,29 @@
       dialog = document.createElement("dialog");
       dialog.id = "pendingOpsDialog";
       dialog.className = "pending-ops-dialog";
+      pendingBody = document.createElement("div");
+      pendingStatus = document.createElement("p");
+      pendingStatus.id = "pendingOpsStatus";
+      pendingStatus.className = "sr-only";
+      pendingStatus.setAttribute("role", "status");
+      pendingStatus.setAttribute("aria-live", "polite");
+      dialog.append(pendingBody, pendingStatus);
       document.body.appendChild(dialog);
     }
-    dialog.replaceChildren();
+    if (!dialog.open && pendingStatus) pendingStatus.textContent = "";
+    pendingBody.replaceChildren();
     var title = document.createElement("h2");
     title.textContent = "Wyjazdy oczekujące na synchronizację";
     title.id = "pendingOpsTitle";
     dialog.setAttribute("aria-labelledby", "pendingOpsTitle");
-    dialog.appendChild(title);
+    pendingBody.appendChild(title);
     var mine = rows.filter(owned);
-    if (!mine.length) dialog.append("Brak oczekujących operacji tego konta.");
+    if (!mine.length) pendingBody.append("Brak oczekujących operacji tego konta.");
     if (hasLegacy(rows)) {
       var warning = document.createElement("p");
       warning.textContent =
         "Starsze wpisy pozostają na urządzeniu. Nie będą wysłane automatycznie; skontaktuj się z administratorem.";
-      dialog.appendChild(warning);
+      pendingBody.appendChild(warning);
     }
     mine.forEach(function (op) {
       var line = document.createElement("p");
@@ -436,7 +452,7 @@
         };
         details.append(retry, " ", discard);
       }
-      dialog.append(line, details);
+      pendingBody.append(line, details);
     });
     var actions = document.createElement("div");
     actions.className = "pending-ops-actions";
@@ -462,7 +478,7 @@
       dialog.close();
     };
     actions.append(refresh, close);
-    dialog.appendChild(actions);
+    pendingBody.appendChild(actions);
     if (!dialog.open) dialog.showModal();
   }
 

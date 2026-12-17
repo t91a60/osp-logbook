@@ -93,10 +93,14 @@ function harness() {
       return open;
     },
   };
+  const toasts = [];
   const window = {
     crypto: { randomUUID },
     addEventListener() {},
     confirm: () => state.confirm,
+    showToast(message, type) {
+      toasts.push({ message, type });
+    },
   };
   const document = {
     body,
@@ -133,7 +137,7 @@ function harness() {
     clearTimeout,
     setInterval: () => {},
   });
-  return { queue: window.OfflineQueue, rows, navigator, state, body, handlers };
+  return { queue: window.OfflineQueue, rows, navigator, state, body, handlers, toasts, status };
 }
 
 test("a rejected record is inspectable by its owner and requires confirmation to discard", async () => {
@@ -335,4 +339,37 @@ test("worker handles static and navigation only, never retaining a private respo
   offline = true;
   assert.equal(await request("/raport", "GET", "navigate"), "static");
   assert.deepEqual(match, ["/static/offline.html"]);
+});
+
+test("synchronization feedback is announced inside pendingOpsDialog live region", async () => {
+  const { queue, navigator, body, handlers, toasts } = harness();
+  await queue.submit("/api/trips", [["vehicle_id", "1"]]);
+  handlers.DOMContentLoaded();
+  function findText(node, text) {
+    if (node.textContent === text) return node;
+    return node.children?.map((child) => findText(child, text)).find(Boolean);
+  }
+  function findId(node, id) {
+    if (node.id === id) return node;
+    return node.children?.map((child) => findId(child, id)).find(Boolean);
+  }
+  await handlers.click();
+  const dialog = findId(body, "pendingOpsDialog");
+  const live = findId(dialog, "pendingOpsStatus");
+  assert.ok(live);
+  assert.equal(live.attributes.role, "status");
+  assert.equal(live.attributes["aria-live"], "polite");
+
+  // Offline click on "Synchronizuj" announces inside the modal dialog and via toast
+  const syncBtn = findText(dialog, "Synchronizuj");
+  syncBtn.onclick();
+  assert.match(live.textContent, /Brak połączenia/);
+  assert.equal(toasts.at(-1).type, "info");
+
+  // Online sync announces result inside the modal dialog and survives showPending() rebuild
+  navigator.onLine = true;
+  await findText(dialog, "Synchronizuj").onclick();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(live.textContent, "Zsynchronizowano zapisany wyjazd.");
+  assert.equal(toasts.at(-1).type, "success");
 });
