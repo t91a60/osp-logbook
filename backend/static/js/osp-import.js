@@ -417,8 +417,11 @@
     }
 
     // Refreshing is safe for the retry only if the key survives a reload.
-    function tooLargeAdvice(sig) {
-      if (sig && sig.persistent && sig.durable) {
+    // Checked when the 413 arrives, not only at upload start: the stored key
+    // may have been removed or replaced by another tab meanwhile.
+    function tooLargeAdvice(sig, key) {
+      var stored = sig && sig.persistent ? readStored(registryId(sig)) : undefined;
+      if (sig && sig.persistent && sig.durable && stored && stored.key === key) {
         return "Odśwież stronę, aby zobaczyć aktualny limit. ";
       }
       return (
@@ -457,7 +460,7 @@
               showResult(
                 false,
                 (serverMessage || "Serwer odrzucił plik jako za duży. ") +
-                  tooLargeAdvice(sig) +
+                  tooLargeAdvice(sig, key) +
                   "W tej próbie nic nie zaimportowano.",
               );
             },
@@ -465,7 +468,7 @@
               showResult(
                 false,
                 "Serwer odrzucił plik jako za duży. " +
-                  tooLargeAdvice(sig) +
+                  tooLargeAdvice(sig, key) +
                   "W tej próbie nic nie zaimportowano.",
               );
             },

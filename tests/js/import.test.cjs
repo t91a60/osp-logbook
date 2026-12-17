@@ -1331,3 +1331,21 @@ test("413 fallback advises refreshing only when the retry key survives a reload"
   await meta.submit();
   assert.match(text(meta), /tylko w pamięci tej strony/);
 });
+
+test("413 advice re-checks storage: a key removed while the upload was in flight gets the reconcile advice", async () => {
+  const storage = memoryStorage();
+  let release;
+  const p = page(
+    () => new Promise((resolve) => (release = () => resolve({ status: 413, json: () => Promise.reject(new SyntaxError("not json")) }))),
+    { storage },
+  );
+  p.pick("a.csv");
+  const done = p.submit();
+  await bounded(() => release, "the upload request");
+  assert.equal(pendingNames(storage).length, 1); // key stored durably at start
+  for (const name of pendingNames(storage)) storage.removeItem(name); // another tab removed it
+  release();
+  await done;
+  assert.doesNotMatch(text(p), /Odśwież stronę, aby/);
+  assert.match(text(p), /tylko w pamięci tej strony/);
+});
