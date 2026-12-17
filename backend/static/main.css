@@ -1884,6 +1884,21 @@ dialog.bottom-sheet:not([open]) {
   pointer-events: none;
 }
 
+/* Popover UA styles would center the container and add a border/background. */
+.toast-container[popover] {
+  inset: auto;
+  top: auto;
+  right: auto;
+  left: 50%;
+  bottom: calc(74px + var(--safe-area-bottom));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
 .toast {
   pointer-events: auto;
   position: relative;

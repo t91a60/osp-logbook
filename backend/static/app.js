@@ -67,6 +67,53 @@ function _drainToastQueue() {
   }
 }
 
+// Toasts live in the top layer (Popover API) so they stay visible above a
+// showModal() dialog. Without popover support the container keeps its
+// fixed positioning and z-index.
+function _toastPopoverSupported(container) {
+  return (
+    typeof container.showPopover === "function" &&
+    container.hasAttribute("popover")
+  );
+}
+
+function _raiseToastLayer() {
+  var container = document.getElementById("toastContainer");
+  if (!container || !_toastPopoverSupported(container)) return;
+  try {
+    // Re-showing moves the popover to the top of the top layer.
+    if (container.matches(":popover-open")) container.hidePopover();
+    container.showPopover();
+  } catch (_) {
+    // Fall back to the plain fixed container instead of hiding the toasts.
+    container.removeAttribute("popover");
+  }
+}
+
+function _hideToastLayer(container) {
+  if (!container || !_toastPopoverSupported(container)) return;
+  try {
+    if (container.matches(":popover-open")) container.hidePopover();
+  } catch (_) {}
+}
+
+// A dialog opened after a toast would cover it; move the toasts back on top.
+document.addEventListener(
+  "toggle",
+  function (event) {
+    var target = event.target;
+    if (
+      target &&
+      target.tagName === "DIALOG" &&
+      target.open &&
+      document.querySelector("#toastContainer .toast")
+    ) {
+      _raiseToastLayer();
+    }
+  },
+  true,
+);
+
 function _showToastItem(container, message, type, duration) {
   _toastActive += 1;
   var toast = document.createElement("div");
@@ -86,6 +133,12 @@ function _showToastItem(container, message, type, duration) {
   toast.appendChild(progress);
 
   container.appendChild(toast);
+  if (
+    !_toastPopoverSupported(container) ||
+    !container.matches(":popover-open")
+  ) {
+    _raiseToastLayer();
+  }
 
   var progress = toast.querySelector(".toast-progress");
   if (progress && duration) {
@@ -143,9 +196,13 @@ function _removeToast(toast) {
   toast.__dismissing = true;
   toast.classList.add("dismiss");
   setTimeout(function () {
-    if (toast.parentElement) toast.parentElement.removeChild(toast);
+    var container = toast.parentElement;
+    if (container) container.removeChild(toast);
     _toastActive = Math.max(0, _toastActive - 1);
     _drainToastQueue();
+    if (_toastActive === 0 && _toastQueue.length === 0) {
+      _hideToastLayer(container || document.getElementById("toastContainer"));
+    }
   }, _TOAST_DISMISS_MS);
 }
 
