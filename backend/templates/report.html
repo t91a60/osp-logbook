@@ -130,6 +130,7 @@ endblock %} {% block content %}
       <button type="button" class="btn btn-primary" id="copyShareLinkBtn">
         Kopiuj
       </button>
+      <span class="sr-only" role="status" id="copyStatus"></span>
     </div>
     <p class="form-hint">Skopiuj link, aby udostępnić podgląd tego raportu.</p>
   </div>
@@ -144,8 +145,11 @@ endblock %} {% block content %}
         if (navigator.clipboard) navigator.clipboard.writeText(input.value);
         var old = btn.textContent;
         btn.textContent = "Skopiowano";
+        var status = document.getElementById("copyStatus");
+        if (status) status.textContent = "Skopiowano";
         setTimeout(function () {
           btn.textContent = old;
+          if (status) status.textContent = "";
         }, 1500);
       });
     })();
