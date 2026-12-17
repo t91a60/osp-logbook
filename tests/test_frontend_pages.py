@@ -104,6 +104,33 @@ class TestEditPages:
         assert "Przegląd techniczny" in html
         _assert_balanced_divs(html)
 
+    @patch("backend.routes.maintenance.get_vehicles_cached", return_value=VEHICLES)
+    @patch("backend.routes.maintenance.GetMaintenanceByIdUseCase.execute")
+    def test_maintenance_edit_preserves_zero_odometer(
+        self, mock_get, _vehicles, authenticated_client
+    ):
+        mock_get.return_value = {
+            "id": 6,
+            "vehicle_id": 1,
+            "date": "2026-12-01",
+            "description": "Przegląd zerowy",
+            "odometer": 0,
+            "cost": 0.0,
+            "notes": "",
+            "status": "pending",
+            "priority": "medium",
+            "due_date": None,
+            "added_by": "testuser",
+        }
+
+        response = authenticated_client.get("/serwis/6/edytuj")
+
+        assert response.status_code == 200
+        html = _html(response)
+        assert 'id="me-odometer"' in html
+        assert 'name="odometer" class="form-input" value="0"' in html
+        _assert_balanced_divs(html)
+
 
 class TestImportPage:
     @patch("backend.routes.main.get_vehicles_cached", return_value=VEHICLES)

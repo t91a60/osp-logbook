@@ -383,6 +383,18 @@ def parse_positive_int_field(value: str | int | None, field_name: str) -> int | 
     return parsed
 
 
+def parse_nonnegative_int_field(value: str | int | None, field_name: str) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field_name} musi być liczbą całkowitą.") from None
+    if parsed < 0:
+        raise ValueError(f"{field_name} nie może być ujemny.")
+    return parsed
+
+
 def parse_positive_float_field(value: str | float | None, field_name: str) -> float | None:
     if value is None or value == "":
         return None

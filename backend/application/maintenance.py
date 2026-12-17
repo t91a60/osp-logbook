@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
 from backend.helpers import (
     ensure_non_empty_text,
-    parse_positive_int_field,
+    parse_nonnegative_int_field,
     validate_iso_date,
 )
 from backend.infrastructure.repositories.protocols import (
@@ -84,7 +84,7 @@ class AddMaintenanceUseCase:
             raise ValidationError(str(exc)) from exc
 
         try:
-            odometer = parse_positive_int_field(cmd.odometer, "Stan km")
+            odometer = parse_nonnegative_int_field(cmd.odometer, "Stan km")
             cost = _to_float_field(cmd.cost, "Koszt")
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
@@ -176,7 +176,7 @@ class EditMaintenanceUseCase:
             raise ValidationError(str(exc)) from exc
 
         try:
-            odometer = parse_positive_int_field(cmd.odometer, "Stan km")
+            odometer = parse_nonnegative_int_field(cmd.odometer, "Stan km")
             cost = _to_float_field(cmd.cost, "Koszt")
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc

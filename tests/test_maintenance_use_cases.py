@@ -97,6 +97,22 @@ class TestAddMaintenanceUseCase:
         with pytest.raises(ValidationError):
             uc.execute_instance(_valid_add_cmd(odometer="bad"))
 
+    def test_add_maintenance_accepts_zero_odometer(self, mock_maintenance_repo, mock_vehicle_repo):
+        uc = AddMaintenanceUseCase(
+            maintenance_repo=mock_maintenance_repo, vehicle_repo=mock_vehicle_repo
+        )
+        uc.execute_instance(_valid_add_cmd(odometer="0"))
+        assert mock_maintenance_repo.add.call_args.kwargs["odometer"] == 0
+
+    def test_add_maintenance_rejects_negative_odometer(
+        self, mock_maintenance_repo, mock_vehicle_repo
+    ):
+        uc = AddMaintenanceUseCase(
+            maintenance_repo=mock_maintenance_repo, vehicle_repo=mock_vehicle_repo
+        )
+        with pytest.raises(ValidationError):
+            uc.execute_instance(_valid_add_cmd(odometer="-1"))
+
     def test_add_maintenance_non_numeric_cost_raises(
         self, mock_maintenance_repo, mock_vehicle_repo
     ):
@@ -360,6 +376,40 @@ class TestEditMaintenanceUseCase:
         )
         with pytest.raises(ValidationError):
             uc.execute_instance(_valid_edit_cmd(odometer="bad"))
+
+    def test_edit_accepts_zero_odometer(self, mock_maintenance_repo, mock_vehicle_repo):
+        mock_maintenance_repo.get_by_id.return_value = {
+            "id": 10,
+            "added_by": "jan",
+            "odometer": 0,
+        }
+        uc = EditMaintenanceUseCase(
+            maintenance_repo=mock_maintenance_repo, vehicle_repo=mock_vehicle_repo
+        )
+        uc.execute_instance(_valid_edit_cmd(odometer="0"))
+        assert mock_maintenance_repo.update.call_args.kwargs["odometer"] == 0
+
+    def test_edit_accepts_blank_odometer(self, mock_maintenance_repo, mock_vehicle_repo):
+        mock_maintenance_repo.get_by_id.return_value = {
+            "id": 10,
+            "added_by": "jan",
+        }
+        uc = EditMaintenanceUseCase(
+            maintenance_repo=mock_maintenance_repo, vehicle_repo=mock_vehicle_repo
+        )
+        uc.execute_instance(_valid_edit_cmd(odometer=""))
+        assert mock_maintenance_repo.update.call_args.kwargs["odometer"] is None
+
+    def test_edit_rejects_negative_odometer(self, mock_maintenance_repo, mock_vehicle_repo):
+        mock_maintenance_repo.get_by_id.return_value = {
+            "id": 10,
+            "added_by": "jan",
+        }
+        uc = EditMaintenanceUseCase(
+            maintenance_repo=mock_maintenance_repo, vehicle_repo=mock_vehicle_repo
+        )
+        with pytest.raises(ValidationError):
+            uc.execute_instance(_valid_edit_cmd(odometer="-5"))
 
     def test_edit_invalid_vehicle_raises_validation_error(
         self, mock_maintenance_repo, mock_vehicle_repo
