@@ -600,7 +600,10 @@
       var selected = tripEquipmentOptions.find(function(eq) { return String(eq.id) === select.value; });
       minutesInput.hidden = !selected || !selected.track_runtime;
       minutesInput.required = !!selected && !!selected.track_runtime;
-      if (minutesInput.hidden) minutesInput.value = '';
+      if (minutesInput.hidden) {
+        minutesInput.value = '';
+        if (typeof clearFieldError === 'function') clearFieldError(minutesInput);
+      }
       if (selected && selected.quantity > 0) qtyInput.max = String(selected.quantity);
       else qtyInput.removeAttribute('max');
     }

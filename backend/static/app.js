@@ -600,6 +600,7 @@ function onPurposeChange(sel) {
   } else {
     wrap.classList.add("hidden");
     if (input) {
+      clearFieldError(input);
       input.required = false;
       input.value = "";
     }
