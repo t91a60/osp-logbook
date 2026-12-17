@@ -138,18 +138,43 @@ endblock %} {% block content %}
       var btn = document.getElementById("copyShareLinkBtn");
       var input = document.getElementById("reportShareUrl");
       if (!btn || !input) return;
+      var defaultLabel = btn.textContent;
+      var resetTimer = null;
+      function announce(label, statusText, delayMs) {
+        if (resetTimer) clearTimeout(resetTimer);
+        btn.textContent = label;
+        var status = document.getElementById("copyStatus");
+        if (status) status.textContent = statusText;
+        resetTimer = setTimeout(function () {
+          btn.textContent = defaultLabel;
+          if (status) status.textContent = "";
+          resetTimer = null;
+        }, delayMs);
+      }
+      function announceFailure() {
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+        announce(
+          "Skopiuj ręcznie",
+          "Nie udało się skopiować linku. Zaznaczono adres do ręcznego skopiowania.",
+          3000
+        );
+      }
       btn.addEventListener("click", function () {
         input.select();
         input.setSelectionRange(0, input.value.length);
-        if (navigator.clipboard) navigator.clipboard.writeText(input.value);
-        var old = btn.textContent;
-        btn.textContent = "Skopiowano";
-        var status = document.getElementById("copyStatus");
-        if (status) status.textContent = "Skopiowano";
-        setTimeout(function () {
-          btn.textContent = old;
-          if (status) status.textContent = "";
-        }, 1500);
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+          announceFailure();
+          return;
+        }
+        Promise.resolve(navigator.clipboard.writeText(input.value)).then(
+          function () {
+            announce("Skopiowano", "Skopiowano", 1500);
+          },
+          function () {
+            announceFailure();
+          }
+        );
       });
     })();
   </script>
