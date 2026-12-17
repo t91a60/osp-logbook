@@ -267,15 +267,6 @@
       });
     }
 
-    var backdrop = document.getElementById("quickTripBackdrop");
-    if (backdrop) {
-      backdrop.addEventListener("click", function () {
-        if (typeof window.closeQuickSheet === "function") {
-          window.closeQuickSheet();
-        }
-      });
-    }
-
     var confirmBtn = document.getElementById("quickTripConfirmBtn");
     if (confirmBtn) {
       confirmBtn.addEventListener("click", handleQuickTripConfirm);
@@ -284,7 +275,7 @@
     document.addEventListener("keydown", function (event) {
       if (event.key !== "Escape") return;
       var sheet = document.getElementById("quickTripSheet");
-      if (!sheet || sheet.classList.contains("hidden")) return;
+      if (!sheet || !sheet.open) return;
       if (typeof window.closeQuickSheet === "function") {
         window.closeQuickSheet();
       }

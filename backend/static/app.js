@@ -958,8 +958,7 @@ function startQuickTrip(btn) {
   var vehicleId = btn && btn.dataset ? btn.dataset.vehicleId : "";
   var vehicleName = btn && btn.dataset ? btn.dataset.vehicleName : "";
   var sheet = document.getElementById("quickTripSheet");
-  var backdrop = document.getElementById("quickTripBackdrop");
-  if (!sheet || !backdrop) return;
+  if (!sheet) return;
 
   var vehicleSelect = document.getElementById("quickVehicleSelect");
   if (vehicleSelect) {
@@ -1008,8 +1007,27 @@ function startQuickTrip(btn) {
   }
   if (purposeInput) purposeInput.value = "";
 
-  backdrop.classList.remove("hidden");
-  sheet.classList.remove("hidden");
+  if (sheet.open && quickSheetClosing) {
+    // Reopened while the close animation was still running: keep it open.
+    clearTimeout(quickSheetCloseTimer);
+    quickSheetClosing = false;
+  }
+  if (!sheet.open) {
+    // Remember the opener so focus can return to it after the dialog closes.
+    var active = document.activeElement;
+    quickSheetOpener =
+      active && active !== document.body && typeof active.focus === "function"
+        ? active
+        : btn && typeof btn.focus === "function"
+          ? btn
+          : null;
+    quickSheetClosing = false;
+    clearTimeout(quickSheetCloseTimer);
+    sheet.classList.remove("open");
+    sheet.showModal();
+    var firstField = document.getElementById("quickVehicleSelect");
+    if (firstField) firstField.focus();
+  }
   requestAnimationFrame(function () {
     sheet.classList.add("open");
   });
@@ -1018,15 +1036,45 @@ function startQuickTrip(btn) {
   }
 }
 
+var quickSheetOpener = null;
+var quickSheetClosing = false;
+var quickSheetCloseTimer = null;
+
 function closeQuickSheet() {
   var sheet = document.getElementById("quickTripSheet");
-  var backdrop = document.getElementById("quickTripBackdrop");
-  if (!sheet || !backdrop) return;
+  if (!sheet || !sheet.open || quickSheetClosing) return;
+  quickSheetClosing = true;
   sheet.classList.remove("open");
-  setTimeout(function () {
-    sheet.classList.add("hidden");
-    backdrop.classList.add("hidden");
+  // Let the slide-down transition finish before the dialog leaves the top layer.
+  quickSheetCloseTimer = setTimeout(function () {
+    quickSheetClosing = false;
+    if (sheet.open) sheet.close();
+    var opener = quickSheetOpener;
+    quickSheetOpener = null;
+    if (opener && opener.isConnected) opener.focus();
   }, 420);
+}
+
+function _setupSheetDialog() {
+  var sheet = document.getElementById("quickTripSheet");
+  if (!sheet || sheet.tagName !== "DIALOG") return;
+  // Esc fires "cancel", which would close the dialog instantly; route it
+  // through the animated close instead.
+  sheet.addEventListener("cancel", function (e) {
+    e.preventDefault();
+    closeQuickSheet();
+  });
+  // A click on ::backdrop targets the dialog itself, outside its box.
+  sheet.addEventListener("click", function (e) {
+    if (e.target !== sheet) return;
+    var rect = sheet.getBoundingClientRect();
+    var inside =
+      e.clientX >= rect.left &&
+      e.clientX <= rect.right &&
+      e.clientY >= rect.top &&
+      e.clientY <= rect.bottom;
+    if (!inside) closeQuickSheet();
+  });
 }
 window.startQuickTrip = startQuickTrip;
 window.closeQuickSheet = closeQuickSheet;
@@ -1170,6 +1218,7 @@ document.addEventListener("DOMContentLoaded", function () {
   _setupSwipeToDelete();
   ActiveTrip.bootstrap();
   _setupSheetDrag();
+  _setupSheetDialog();
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && typeof closeQuickSheet === "function")
       closeQuickSheet();
