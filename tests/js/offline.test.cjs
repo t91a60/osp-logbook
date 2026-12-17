@@ -28,6 +28,10 @@ function harness() {
     return {
       tag,
       children: [],
+      attributes: {},
+      setAttribute(name, value) {
+        this.attributes[name] = value;
+      },
       append(...nodes) {
         this.children.push(...nodes);
       },
