@@ -48,6 +48,9 @@ textarea:disabled,
   --separator-opaque: #38383a;
   --accent: #e65100;
   --accent-dim: #c44500;
+  /* Filled primary buttons: #c44500 gives white text 5.0:1; pressed is darker. */
+  --accent-strong: #c44500;
+  --accent-strong-dim: #a33900;
   --accent-fill: rgba(230, 81, 0, 0.15);
   --accent-focus: rgba(230, 81, 0, 0.3);
   --success: #30d158;
@@ -357,18 +360,18 @@ textarea {
 
 .btn-primary {
   width: 100%;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: #fff;
   box-shadow: 0 4px 18px rgba(255, 94, 0, 0.22);
 }
 
 .btn-primary:active {
-  background: var(--accent-dim);
+  background: var(--accent-strong-dim);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover {
-    background: var(--accent-dim);
+    background: var(--accent-strong-dim);
   }
 }
 
@@ -1419,7 +1422,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .search-btn {
   padding: 0 20px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: #fff;
   border: none;
   border-radius: 12px;
@@ -1953,7 +1956,7 @@ dialog.bottom-sheet:not([open]) {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: #fff;
   border: none;
   cursor: pointer;
@@ -1969,7 +1972,7 @@ dialog.bottom-sheet:not([open]) {
 
 .fab:active {
   transform: scale(0.9);
-  background: var(--accent-dim);
+  background: var(--accent-strong-dim);
 }
 
 .fab svg {
