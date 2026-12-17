@@ -174,15 +174,15 @@ endblock %} {% block content %}
     >
       <thead>
         <tr>
-          <th style="width: 5%">Kolejny numer wpisu</th>
-          <th style="width: 10%">Data wyjazdu</th>
-          <th style="width: 15%">Imię i nazwisko osoby kierującej pojazdem</th>
-          <th style="width: 30%">Cel wyjazdu / Opis trasy (skąd - dokąd)</th>
-          <th style="width: 10%">Liczba przejechanych kilometrów</th>
-          <th style="width: 20%">
+          <th scope="col" style="width: 5%">Kolejny numer wpisu</th>
+          <th scope="col" style="width: 10%">Data wyjazdu</th>
+          <th scope="col" style="width: 15%">Imię i nazwisko osoby kierującej pojazdem</th>
+          <th scope="col" style="width: 30%">Cel wyjazdu / Opis trasy (skąd - dokąd)</th>
+          <th scope="col" style="width: 10%">Liczba przejechanych kilometrów</th>
+          <th scope="col" style="width: 20%">
             Stan licznika na dzień wyjazdu / powrotu pojazdu
           </th>
-          <th style="width: 10%">Uwagi</th>
+          <th scope="col" style="width: 10%">Uwagi</th>
         </tr>
       </thead>
       <tbody>
@@ -252,11 +252,11 @@ endblock %} {% block content %}
     >
       <thead>
         <tr>
-          <th>Pojazd</th>
-          <th class="right">Wyjazdy</th>
-          <th class="right">Km</th>
-          <th class="right">Paliwo L</th>
-          <th class="right">Serwis zl</th>
+          <th scope="col">Pojazd</th>
+          <th scope="col" class="right">Wyjazdy</th>
+          <th scope="col" class="right">Km</th>
+          <th scope="col" class="right">Paliwo L</th>
+          <th scope="col" class="right">Serwis zl</th>
         </tr>
       </thead>
       <tbody>
@@ -303,11 +303,11 @@ endblock %} {% block content %}
     <table id="tripListTable" class="data-table" aria-label="Lista wyjazdów">
       <thead>
         <tr>
-          <th style="white-space: nowrap">Data</th>
-          <th>Pojazd</th>
-          <th>Kierowca</th>
-          <th class="right">Km</th>
-          <th>Cel</th>
+          <th scope="col" style="white-space: nowrap">Data</th>
+          <th scope="col">Pojazd</th>
+          <th scope="col">Kierowca</th>
+          <th scope="col" class="right">Km</th>
+          <th scope="col">Cel</th>
         </tr>
       </thead>
       <tbody>
@@ -341,11 +341,11 @@ endblock %} {% block content %}
     <table class="data-table" aria-label="Uzycie sprzetu">
       <thead>
         <tr>
-          <th>Data</th>
-          <th>Sprzęt</th>
-          <th>Kategoria</th>
-          <th>Ilość</th>
-          <th>Minuty</th>
+          <th scope="col">Data</th>
+          <th scope="col">Sprzęt</th>
+          <th scope="col">Kategoria</th>
+          <th scope="col">Ilość</th>
+          <th scope="col">Minuty</th>
         </tr>
       </thead>
       <tbody>
