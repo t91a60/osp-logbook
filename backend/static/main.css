@@ -2799,3 +2799,13 @@ body:has(#syncStatus:not(.sync-ok)) .toast-container,
 body:has(#syncStatus:not(.sync-ok)) .toast-container[popover] {
   bottom: calc(74px + 48px + var(--safe-area-bottom));
 }
+
+/* Quick trip: keep START reachable on short screens and with the keyboard open. */
+#quickTripSheet .bottom-sheet-footer {
+  position: sticky;
+  bottom: calc(-1 * (var(--safe-area-bottom) + 16px));
+  z-index: 1;
+  margin: 0 -16px;
+  padding: 8px 16px calc(var(--safe-area-bottom) + 16px);
+  background: var(--elevated);
+}
