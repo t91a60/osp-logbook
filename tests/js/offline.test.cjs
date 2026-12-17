@@ -102,8 +102,15 @@ function harness() {
       toasts.push({ message, type });
     },
   };
+  const cssVars = new Map();
   const document = {
     body,
+    documentElement: {
+      style: {
+        setProperty: (k, v) => cssVars.set(k, v),
+        removeProperty: (k) => cssVars.delete(k),
+      },
+    },
     createElement: element,
     addEventListener(name, callback) {
       handlers[name] = callback;
@@ -137,7 +144,7 @@ function harness() {
     clearTimeout,
     setInterval: () => {},
   });
-  return { queue: window.OfflineQueue, rows, navigator, state, body, handlers, toasts, status };
+  return { queue: window.OfflineQueue, rows, navigator, state, body, handlers, toasts, status, cssVars };
 }
 
 test("a rejected record is inspectable by its owner and requires confirmation to discard", async () => {
@@ -372,4 +379,15 @@ test("synchronization feedback is announced inside pendingOpsDialog live region"
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.equal(live.textContent, "Zsynchronizowano zapisany wyjazd.");
   assert.equal(toasts.at(-1).type, "success");
+});
+
+test("tall wrapped sync status updates --sync-status-offset and clears when sync-ok", async () => {
+  const { queue, navigator, status, cssVars } = harness();
+  status.getBoundingClientRect = () => ({ height: 68 });
+  await queue.submit("/api/trips", [["vehicle_id", "1"]]);
+  assert.equal(cssVars.get("--sync-status-offset"), "84px");
+
+  navigator.onLine = true;
+  await queue.flush();
+  assert.equal(cssVars.has("--sync-status-offset"), false);
 });

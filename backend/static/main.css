@@ -2668,11 +2668,14 @@ body[data-endpoint="maintenance"] .page {
   bottom: calc(var(--tab-total) + 10px);
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: min(calc(100vw - 24px), 420px);
   z-index: 9999;
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
+  text-align: center;
   color: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   pointer-events: auto;
@@ -2797,7 +2800,7 @@ textarea {
 /* The sync pill sits just above the tab bar; lift toasts so it does not cover them. */
 body:has(#syncStatus:not(.sync-ok)) .toast-container,
 body:has(#syncStatus:not(.sync-ok)) .toast-container[popover] {
-  bottom: calc(74px + 48px + var(--safe-area-bottom));
+  bottom: calc(74px + var(--sync-status-offset, 48px) + var(--safe-area-bottom));
 }
 
 /* Quick trip: keep START reachable on short screens and with the keyboard open. */

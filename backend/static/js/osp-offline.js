@@ -117,6 +117,24 @@
       status.textContent = "Pamięć offline niedostępna.";
       status.className = "sync-status sync-error";
     }
+    updateSyncOffset(status);
+  }
+
+  function updateSyncOffset(status) {
+    var root = document.documentElement;
+    if (!root || !root.style) return;
+    if (!status || String(status.className || "").indexOf("sync-ok") !== -1) {
+      root.style.removeProperty("--sync-status-offset");
+      return;
+    }
+    if (typeof status.getBoundingClientRect !== "function") return;
+    var height = Math.ceil(status.getBoundingClientRect().height);
+    if (height > 0) {
+      root.style.setProperty(
+        "--sync-status-offset",
+        Math.max(48, height + 16) + "px",
+      );
+    }
   }
 
   async function jsonFetch(path, options) {
@@ -487,6 +505,9 @@
     flush({ announce: true });
   });
   window.addEventListener("offline", notify);
+  window.addEventListener("resize", function () {
+    updateSyncOffset(document.getElementById("syncStatus"));
+  });
   document.addEventListener("DOMContentLoaded", function () {
     var status = document.getElementById("syncStatus");
     if (status && currentActor()) {
