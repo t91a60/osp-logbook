@@ -92,6 +92,21 @@
 
     <!-- Main Content -->
     <main class="container" id="main-content">
+      {# Flash messages stay visible as inline alerts; the toast is an extra. #}
+      {% with flashes = get_flashed_messages(with_categories=true) %}
+      {% if flashes %}
+      <div class="flash-alerts">
+        {% for cat, msg in flashes %}
+        <div
+          class="alert {{ 'alert-success' if cat == 'success' else 'alert-warning' }}"
+          role="{{ 'status' if cat == 'success' else 'alert' }}"
+        >
+          {{ msg }}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endwith %}
       {% block content %}{% endblock %}
     </main>
 
