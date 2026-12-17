@@ -2793,3 +2793,9 @@ button,
 textarea {
   scroll-margin-top: calc(var(--safe-area-top) + 96px);
 }
+
+/* The sync pill sits just above the tab bar; lift toasts so it does not cover them. */
+body:has(#syncStatus:not(.sync-ok)) .toast-container,
+body:has(#syncStatus:not(.sync-ok)) .toast-container[popover] {
+  bottom: calc(74px + 48px + var(--safe-area-bottom));
+}
