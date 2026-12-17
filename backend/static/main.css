@@ -1316,7 +1316,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   border: none;
   color: var(--label-2);
   background: transparent;
-  min-height: 36px;
+  min-height: 44px;
   white-space: nowrap;
   transition:
     background-color 180ms var(--ease-out),
