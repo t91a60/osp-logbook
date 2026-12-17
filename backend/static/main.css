@@ -2654,3 +2654,12 @@ body[data-endpoint="maintenance"] .page {
 .sync-status.sync-error {
   background: #b00020;
 }
+
+/* Form fields clear the outline on :focus, so restore a visible keyboard focus. */
+.form-input:focus-visible,
+.form-select:focus-visible,
+.form-textarea:focus-visible,
+.search-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
