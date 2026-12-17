@@ -271,17 +271,22 @@
   }
 
   var submitting = false;
+  var sheetSession = 0;
   async function handleQuickTripConfirm() {
     if (submitting) return;
     var activeData = getQuickTripPayload();
     if (!activeData) return;
+    var sheet = document.getElementById("quickTripSheet");
+    var session = sheetSession;
     clearQuickTripError();
     submitting = true;
     try {
       var result = await window.OfflineQueue.submit("/api/trips", Object.entries(toRequestBody(activeData)));
       if (result.state === "rejected") throw new Error(result.message);
-      clearQuickTripError();
-      closeQuickSheet();
+      if (session === sheetSession) {
+        clearQuickTripError();
+        if (!sheet || sheet.open) closeQuickSheet();
+      }
       if (result.state === "saved") {
         showToast("Szybki wyjazd zapisany.", "success");
         window.ActiveTrip.syncFromServer();
@@ -289,9 +294,13 @@
         showToast("Zapisano na urządzeniu. Wyjazd czeka na potwierdzenie serwera.", "info");
       }
     } catch (error) {
-      showToast(error.message || "Nie udało się zapisać wyjazdu.", "error");
-      // Save error: no single field is at fault, so only show the message.
-      showQuickTripError(error.message || "Nie udało się zapisać wyjazdu.", null);
+      var message = error.message || "Nie udało się zapisać wyjazdu.";
+      showToast(message, "error");
+      // Save error: no single field is at fault, so only show the message
+      // while the same sheet opening is still active.
+      if (session === sheetSession && (!sheet || sheet.open)) {
+        showQuickTripError(message, null);
+      }
     } finally {
       submitting = false;
     }
@@ -329,8 +338,10 @@
       };
       errorSheet.addEventListener("input", onFieldEdit);
       errorSheet.addEventListener("change", onFieldEdit);
-      // Clear a stale error whenever the sheet is opened again.
+      // Clear a stale error whenever the sheet is opened again and
+      // invalidate any in-flight save from a previous opening.
       new MutationObserver(function () {
+        sheetSession += 1;
         if (errorSheet.open) clearQuickTripError();
       }).observe(errorSheet, { attributes: true, attributeFilter: ["open"] });
     }
