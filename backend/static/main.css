@@ -1649,7 +1649,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 .btn-complete-trip {
   background: var(--error-fill);
   border: 1px solid rgba(255, 69, 58, 0.4);
-  color: var(--error);
+  color: var(--error-badge-text);
   border-radius: 12px;
   padding: 14px;
   font-weight: 600;
