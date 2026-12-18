@@ -1864,7 +1864,7 @@ dialog.bottom-sheet:not([open]) {
 }
 
 .pagination span {
-  color: var(--label-3);
+  color: var(--label-2);
   background: none;
 }
 
