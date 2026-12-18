@@ -71,7 +71,7 @@ block nav_actions %} {% if vehicle_cards %}
     <div class="alert alert-warning mt-16" role="alert">
       <strong>{{ total_overdue }} zaległych serwisów</strong>
       {% if overdue_vehicles %}
-      <span class="text-muted"> — {{ overdue_vehicles|join(', ') }}</span>
+      <span class="text-muted">: {{ overdue_vehicles|join(', ') }}</span>
       {% endif %}
       <a
         href="{{ url_for('maintenance', status='overdue') }}"
@@ -414,7 +414,7 @@ block nav_actions %} {% if vehicle_cards %}
             <option value="{{ session.display_name }}" selected>
               {{ session.display_name }}
             </option>
-            <option value="__manual__">Inny — wpisz ręcznie</option>
+            <option value="__manual__">Inny, wpisz ręcznie</option>
           </select>
         </div>
 
