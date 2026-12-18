@@ -540,8 +540,6 @@ textarea {
 
 .list-header {
   font-size: var(--font-footnote);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   color: var(--label-2);
   padding: 2px 16px 7px;
   font-weight: 500;
@@ -894,8 +892,6 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 .section-title {
   font-size: var(--font-footnote);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   color: var(--label-2);
   margin: 24px 16px 7px;
 }
@@ -1194,8 +1190,6 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 .form-section-title {
   font-size: var(--font-footnote);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   color: var(--label-2);
   margin: 2px 4px 14px;
 }
@@ -1579,9 +1573,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 .active-trip-label {
   font-size: var(--font-caption2);
   font-weight: 700;
-  letter-spacing: 0.08em;
   color: var(--error);
-  text-transform: uppercase;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2169,8 +2161,6 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
   padding: 8px;
   color: var(--label-2);
   font-size: var(--font-caption2);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   border-bottom: 1px solid var(--separator-opaque);
   white-space: nowrap;
 }
