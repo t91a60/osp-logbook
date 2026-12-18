@@ -1557,20 +1557,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   inset: 0;
   border-radius: inherit;
   border: 1.5px solid rgba(255, 69, 58, 0.5);
-  animation: tripPulse 2.2s ease-in-out infinite;
   pointer-events: none;
-}
-
-@keyframes tripPulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.35;
-    transform: scale(1.012);
-  }
 }
 
 .active-trip-label {
@@ -1588,17 +1575,6 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   height: 8px;
   border-radius: 50%;
   background: var(--error);
-  animation: blink 1.4s ease-in-out infinite;
-}
-
-@keyframes blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.25;
-  }
 }
 
 .active-trip-vehicle {
