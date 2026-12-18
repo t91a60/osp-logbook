@@ -255,7 +255,7 @@
 
         var manualOpt = document.createElement("option");
         manualOpt.value = "__manual__";
-        manualOpt.textContent = "Inny — wpisz ręcznie";
+        manualOpt.textContent = "Inny, wpisz ręcznie";
         fragment.appendChild(manualOpt);
 
         // Replace children, keeping the select otherwise intact

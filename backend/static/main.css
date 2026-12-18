@@ -92,8 +92,6 @@ textarea:disabled,
   --font:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  --mono:
-    "SF Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
 
   /* iOS type scale */
   --font-large-title: 32px;
@@ -341,9 +339,6 @@ textarea {
   color: var(--accent);
 }
 
-.nav-link.active svg {
-  filter: drop-shadow(0 0 10px rgba(255, 94, 0, 0.35));
-}
 
 .nav-link:active svg {
   transform: scale(0.86);
@@ -386,7 +381,6 @@ textarea {
   width: 100%;
   background: var(--accent-strong);
   color: #fff;
-  box-shadow: 0 4px 18px rgba(255, 94, 0, 0.22);
 }
 
 .btn-primary:active {
@@ -413,7 +407,7 @@ textarea {
 
 .btn-danger {
   background: var(--error-fill);
-  color: var(--error);
+  color: var(--error-badge-text);
   border: none;
   padding: 10px 14px;
   min-height: 44px;
@@ -544,8 +538,6 @@ textarea {
 
 .list-header {
   font-size: var(--font-footnote);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   color: var(--label-2);
   padding: 2px 16px 7px;
   font-weight: 500;
@@ -591,8 +583,8 @@ a.list-row:visited {
   content: "";
   width: 9px;
   height: 9px;
-  border-right: 2px solid var(--label-4);
-  border-top: 2px solid var(--label-4);
+  border-right: 2px solid var(--label-2);
+  border-top: 2px solid var(--label-2);
   transform: rotate(45deg);
   margin-left: auto;
   flex-shrink: 0;
@@ -637,7 +629,8 @@ a.list-row:visited {
 .list-row-detail {
   font-size: var(--font-footnote);
   color: var(--label-2);
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
 }
 
 .list-row-text-right {
@@ -724,7 +717,8 @@ div[role="list"]:has(> .entry) {
 }
 
 .entry-date {
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   font-size: var(--font-footnote);
   color: var(--label-2);
   white-space: nowrap;
@@ -794,7 +788,8 @@ div[role="list"]:has(> .entry) {
 
 .entry-plate {
   font-size: var(--font-footnote);
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--label-2);
   margin-top: 4px;
   letter-spacing: 0.02em;
@@ -898,8 +893,6 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 .section-title {
   font-size: var(--font-footnote);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   color: var(--label-2);
   margin: 24px 16px 7px;
 }
@@ -1007,7 +1000,8 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .vehicle-cell-plate {
   font-size: var(--font-footnote);
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--label-2);
   letter-spacing: 0.02em;
 }
@@ -1030,8 +1024,8 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   display: block;
   width: 9px;
   height: 9px;
-  border-right: 2px solid var(--label-4);
-  border-top: 2px solid var(--label-4);
+  border-right: 2px solid var(--label-2);
+  border-top: 2px solid var(--label-2);
   transform: rotate(45deg);
   flex-shrink: 0;
   margin-right: 2px;
@@ -1085,7 +1079,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .vehicle-cell-btn.primary {
   background: var(--accent-fill);
-  color: var(--accent);
+  color: var(--accent-badge-text);
 }
 
 .vehicle-cell-btn.primary:active {
@@ -1123,7 +1117,8 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .vehicle-card-plate {
   font-size: var(--font-footnote);
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--label-2);
   margin-bottom: 8px;
 }
@@ -1198,8 +1193,6 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 .form-section-title {
   font-size: var(--font-footnote);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   color: var(--label-2);
   margin: 2px 4px 14px;
 }
@@ -1272,7 +1265,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 .form-input[type="number"],
 .form-input[type="date"],
 .form-input[type="time"] {
-  font-family: var(--mono);
+  font-family: var(--font);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1564,28 +1557,13 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   inset: 0;
   border-radius: inherit;
   border: 1.5px solid rgba(255, 69, 58, 0.5);
-  animation: tripPulse 2.2s ease-in-out infinite;
   pointer-events: none;
-}
-
-@keyframes tripPulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.35;
-    transform: scale(1.012);
-  }
 }
 
 .active-trip-label {
   font-size: var(--font-caption2);
   font-weight: 700;
-  letter-spacing: 0.08em;
   color: var(--error);
-  text-transform: uppercase;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1597,17 +1575,6 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   height: 8px;
   border-radius: 50%;
   background: var(--error);
-  animation: blink 1.4s ease-in-out infinite;
-}
-
-@keyframes blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.25;
-  }
 }
 
 .active-trip-vehicle {
@@ -1634,7 +1601,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   font-size: 38px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  font-family: var(--mono);
+  font-family: var(--font);
   color: var(--error);
   line-height: 1;
   letter-spacing: -0.02em;
@@ -1649,7 +1616,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 .btn-complete-trip {
   background: var(--error-fill);
   border: 1px solid rgba(255, 69, 58, 0.4);
-  color: var(--error);
+  color: var(--error-badge-text);
   border-radius: 12px;
   padding: 14px;
   font-weight: 600;
@@ -1667,7 +1634,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 .btn-complete-trip.secondary {
   background: var(--accent-fill);
   border-color: rgba(255, 94, 0, 0.4);
-  color: var(--accent);
+  color: var(--accent-badge-text);
 }
 
 .btn-complete-trip:active {
@@ -1864,7 +1831,7 @@ dialog.bottom-sheet:not([open]) {
 }
 
 .pagination span {
-  color: var(--label-3);
+  color: var(--label-2);
   background: none;
 }
 
@@ -2002,7 +1969,7 @@ dialog.bottom-sheet:not([open]) {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 22px rgba(255, 94, 0, 0.35);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
   z-index: 60;
   transition:
     transform 160ms var(--ease-smooth),
@@ -2173,8 +2140,6 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
   padding: 8px;
   color: var(--label-2);
   font-size: var(--font-caption2);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   border-bottom: 1px solid var(--separator-opaque);
   white-space: nowrap;
 }
@@ -2194,7 +2159,8 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 }
 
 .data-table tbody td.mono {
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--label-2);
 }
@@ -2270,7 +2236,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 .info-card-title {
   font-size: var(--font-footnote);
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-badge-text);
   margin-bottom: 6px;
 }
 
@@ -2351,7 +2317,8 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 
 .report-plate {
   font-size: var(--font-footnote);
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--label-2);
 }
 
@@ -2368,7 +2335,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 }
 
 .mono {
-  font-family: var(--mono);
+  font-family: var(--font);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2633,7 +2600,7 @@ body[data-endpoint="maintenance"] .page {
 }
 .otp-link {
   font-size: 0.85rem;
-  color: var(--accent);
+  color: var(--accent-badge-text);
   word-break: break-all;
 }
 
@@ -2765,7 +2732,7 @@ button,
   display: flex;
   align-items: center;
   cursor: pointer;
-  color: var(--accent);
+  color: var(--accent-badge-text);
 }
 
 .pending-ops-dialog ul {

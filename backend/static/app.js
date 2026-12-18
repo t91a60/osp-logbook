@@ -509,7 +509,7 @@ function calculateKm() {
   var hint = document.getElementById("kmHint");
   if (hint && start > 0 && end > 0) {
     if (end < start) {
-      hint.textContent = "⚠ Km końcowy mniejszy niż startowy";
+      hint.textContent = "Uwaga: km końcowy mniejszy niż startowy";
       hint.className = "form-hint error";
     } else if (end === start) {
       hint.textContent = "0 km";
@@ -1244,9 +1244,7 @@ function _setupSheetDialog() {
 window.startQuickTrip = startQuickTrip;
 window.closeQuickSheet = closeQuickSheet;
 
-// confirmQuickTrip is provided by osp-quicktrip.js (loaded via extra_js block).
-// A stub is defined here so the onclick attribute never throws a ReferenceError
-// on pages where the dedicated script has not yet executed.
+// Forward to osp-quicktrip.js once it loads via extra_js.
 function confirmQuickTrip() {
   if (typeof window._ospQuickTripConfirm === "function") {
     window._ospQuickTripConfirm();

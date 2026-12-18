@@ -18,8 +18,8 @@
   --label: #ffffff;
   --label-2: rgba(235, 235, 245, 0.6);
   --label-3: rgba(235, 235, 245, 0.3);
-  --accent: #ff5e00;
-  --accent-dim: #e65500;
+  --accent: #e65100;
+  --accent-dim: #c44500;
   /* Same primary button fill as main.css: white text 5.0:1; pressed darker. */
   --accent-strong: #c44500;
   --accent-strong-dim: #a33900;
@@ -40,13 +40,7 @@ html {
 
 body {
   font-family: var(--font);
-  background:
-    radial-gradient(
-      120% 60% at 50% 0%,
-      rgba(255, 94, 0, 0.07),
-      transparent 60%
-    ),
-    var(--bg);
+  background: var(--bg);
   color: var(--label);
   line-height: 1.5;
   min-height: 100vh;
@@ -156,7 +150,7 @@ body {
 .login-input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255, 94, 0, 0.3);
+  box-shadow: 0 0 0 3px rgba(230, 81, 0, 0.3);
 }
 
 .login-input::placeholder {
@@ -188,7 +182,6 @@ body {
   min-height: 54px;
   cursor: pointer;
   margin-top: 6px;
-  box-shadow: 0 6px 22px rgba(255, 94, 0, 0.28);
   transition:
     background-color var(--transition),
     transform 100ms var(--ease-out);

@@ -283,7 +283,7 @@ block content %}
               value="{{ csrf_token() }}"
             />
             <button type="submit" class="btn btn-secondary btn-sm">
-              ✓ Oznacz jako wykonane
+              Oznacz jako wykonane
             </button>
           </form>
           {% endif %}
@@ -363,7 +363,8 @@ block content %}
           />
         </svg>
       </div>
-      <p>Brak wpisów</p>
+      <p>Brak wpisów.</p>
+      <p class="empty-state-text">Dodaj pierwszy wpis serwisowy w formularzu powyżej lub zmień filtr.</p>
     </div>
     {% endif %}
   </section>
@@ -379,7 +380,7 @@ block content %}
     restoreVehicle('maint_vehicle_id', 'maintenance');
 
     {% if add_open %}
-    document.getElementById('maintenanceForm')?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('maintenanceForm')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     document.getElementById('maint_vehicle_id')?.focus();
     {% endif %}
 

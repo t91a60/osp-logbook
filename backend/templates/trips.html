@@ -450,7 +450,8 @@
           <rect x="16" y="16" width="2" height="3" rx="1" />
         </svg>
       </div>
-      <p>Brak wpisów</p>
+      <p>Brak wpisów.</p>
+      <p class="empty-state-text">Dodaj pierwszy wyjazd w formularzu powyżej lub zmień filtr.</p>
     </div>
     {% endif %}
   </section>
@@ -476,7 +477,7 @@
 
     {% if add_open %}
     // Scroll to form
-    document.getElementById('tripForm')?.scrollIntoView({behavior:'smooth'});
+    document.getElementById('tripForm')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     {% if selected_vehicle %}
     // Pre-select vehicle from query param
     const vs = document.getElementById('vehicle_id');
