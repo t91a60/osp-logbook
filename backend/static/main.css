@@ -583,8 +583,8 @@ a.list-row:visited {
   content: "";
   width: 9px;
   height: 9px;
-  border-right: 2px solid var(--label-4);
-  border-top: 2px solid var(--label-4);
+  border-right: 2px solid var(--label-2);
+  border-top: 2px solid var(--label-2);
   transform: rotate(45deg);
   margin-left: auto;
   flex-shrink: 0;
@@ -1024,8 +1024,8 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   display: block;
   width: 9px;
   height: 9px;
-  border-right: 2px solid var(--label-4);
-  border-top: 2px solid var(--label-4);
+  border-right: 2px solid var(--label-2);
+  border-top: 2px solid var(--label-2);
   transform: rotate(45deg);
   flex-shrink: 0;
   margin-right: 2px;
