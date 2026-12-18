@@ -18,8 +18,8 @@
   --label: #ffffff;
   --label-2: rgba(235, 235, 245, 0.6);
   --label-3: rgba(235, 235, 245, 0.3);
-  --accent: #ff5e00;
-  --accent-dim: #e65500;
+  --accent: #e65100;
+  --accent-dim: #c44500;
   /* Same primary button fill as main.css: white text 5.0:1; pressed darker. */
   --accent-strong: #c44500;
   --accent-strong-dim: #a33900;
@@ -150,7 +150,7 @@ body {
 .login-input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255, 94, 0, 0.3);
+  box-shadow: 0 0 0 3px rgba(230, 81, 0, 0.3);
 }
 
 .login-input::placeholder {
