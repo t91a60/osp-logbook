@@ -40,13 +40,7 @@ html {
 
 body {
   font-family: var(--font);
-  background:
-    radial-gradient(
-      120% 60% at 50% 0%,
-      rgba(255, 94, 0, 0.07),
-      transparent 60%
-    ),
-    var(--bg);
+  background: var(--bg);
   color: var(--label);
   line-height: 1.5;
   min-height: 100vh;
