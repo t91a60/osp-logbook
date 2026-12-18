@@ -341,9 +341,6 @@ textarea {
   color: var(--accent);
 }
 
-.nav-link.active svg {
-  filter: drop-shadow(0 0 10px rgba(255, 94, 0, 0.35));
-}
 
 .nav-link:active svg {
   transform: scale(0.86);
@@ -386,7 +383,6 @@ textarea {
   width: 100%;
   background: var(--accent-strong);
   color: #fff;
-  box-shadow: 0 4px 18px rgba(255, 94, 0, 0.22);
 }
 
 .btn-primary:active {
@@ -2002,7 +1998,7 @@ dialog.bottom-sheet:not([open]) {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 22px rgba(255, 94, 0, 0.35);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
   z-index: 60;
   transition:
     transform 160ms var(--ease-smooth),

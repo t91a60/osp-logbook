@@ -182,7 +182,6 @@ body {
   min-height: 54px;
   cursor: pointer;
   margin-top: 6px;
-  box-shadow: 0 6px 22px rgba(255, 94, 0, 0.28);
   transition:
     background-color var(--transition),
     transform 100ms var(--ease-out);
