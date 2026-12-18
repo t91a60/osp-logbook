@@ -413,7 +413,7 @@ textarea {
 
 .btn-danger {
   background: var(--error-fill);
-  color: var(--error);
+  color: var(--error-badge-text);
   border: none;
   padding: 10px 14px;
   min-height: 44px;
