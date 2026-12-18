@@ -509,7 +509,7 @@ function calculateKm() {
   var hint = document.getElementById("kmHint");
   if (hint && start > 0 && end > 0) {
     if (end < start) {
-      hint.textContent = "⚠ Km końcowy mniejszy niż startowy";
+      hint.textContent = "Uwaga: km końcowy mniejszy niż startowy";
       hint.className = "form-hint error";
     } else if (end === start) {
       hint.textContent = "0 km";
