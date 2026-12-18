@@ -92,8 +92,6 @@ textarea:disabled,
   --font:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  --mono:
-    "SF Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
 
   /* iOS type scale */
   --font-large-title: 32px;
@@ -631,7 +629,8 @@ a.list-row:visited {
 .list-row-detail {
   font-size: var(--font-footnote);
   color: var(--label-2);
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
 }
 
 .list-row-text-right {
@@ -718,7 +717,8 @@ div[role="list"]:has(> .entry) {
 }
 
 .entry-date {
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   font-size: var(--font-footnote);
   color: var(--label-2);
   white-space: nowrap;
@@ -788,7 +788,8 @@ div[role="list"]:has(> .entry) {
 
 .entry-plate {
   font-size: var(--font-footnote);
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--label-2);
   margin-top: 4px;
   letter-spacing: 0.02em;
@@ -999,7 +1000,8 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .vehicle-cell-plate {
   font-size: var(--font-footnote);
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--label-2);
   letter-spacing: 0.02em;
 }
@@ -1115,7 +1117,8 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .vehicle-card-plate {
   font-size: var(--font-footnote);
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--label-2);
   margin-bottom: 8px;
 }
@@ -1262,7 +1265,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 .form-input[type="number"],
 .form-input[type="date"],
 .form-input[type="time"] {
-  font-family: var(--mono);
+  font-family: var(--font);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1622,7 +1625,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   font-size: 38px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  font-family: var(--mono);
+  font-family: var(--font);
   color: var(--error);
   line-height: 1;
   letter-spacing: -0.02em;
@@ -2180,7 +2183,8 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 }
 
 .data-table tbody td.mono {
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--label-2);
 }
@@ -2337,7 +2341,8 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 
 .report-plate {
   font-size: var(--font-footnote);
-  font-family: var(--mono);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   color: var(--label-2);
 }
 
@@ -2354,7 +2359,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 }
 
 .mono {
-  font-family: var(--mono);
+  font-family: var(--font);
   font-variant-numeric: tabular-nums;
 }
 
