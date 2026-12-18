@@ -476,7 +476,7 @@
 
     {% if add_open %}
     // Scroll to form
-    document.getElementById('tripForm')?.scrollIntoView({behavior:'smooth'});
+    document.getElementById('tripForm')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     {% if selected_vehicle %}
     // Pre-select vehicle from query param
     const vs = document.getElementById('vehicle_id');

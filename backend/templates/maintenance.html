@@ -379,7 +379,7 @@ block content %}
     restoreVehicle('maint_vehicle_id', 'maintenance');
 
     {% if add_open %}
-    document.getElementById('maintenanceForm')?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('maintenanceForm')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     document.getElementById('maint_vehicle_id')?.focus();
     {% endif %}
 
