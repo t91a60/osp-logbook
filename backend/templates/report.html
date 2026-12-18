@@ -12,7 +12,7 @@ endblock %} {% block content %}
       aria-label="Filtry raportu"
     >
       <div class="filter-field" style="min-width: 160px">
-        <label class="form-label" for="report_month">Miesiac</label>
+        <label class="form-label" for="report_month">Miesiąc</label>
         <input
           type="month"
           name="month"
@@ -88,8 +88,7 @@ endblock %} {% block content %}
             class="form-input"
             min="2000"
             max="2100"
-            value="{{ report_year or month_str[:4] or '' }}"
-          />
+            value="{{ report_year or month_str[:4] or '' }}" enterkeyhint="done" />
         </div>
         <div class="form-field" style="min-width: 120px; flex: 1">
           <label class="form-label" for="print_quarter">Kwartał</label>
@@ -122,6 +121,7 @@ endblock %} {% block content %}
       <input
         id="reportShareUrl"
         class="form-input"
+        aria-label="Link do raportu"
         type="text"
         value="{{ request.url }}"
         readonly
@@ -129,6 +129,7 @@ endblock %} {% block content %}
       <button type="button" class="btn btn-primary" id="copyShareLinkBtn">
         Kopiuj
       </button>
+      <span class="sr-only" role="status" id="copyStatus"></span>
     </div>
     <p class="form-hint">Skopiuj link, aby udostępnić podgląd tego raportu.</p>
   </div>
@@ -137,15 +138,43 @@ endblock %} {% block content %}
       var btn = document.getElementById("copyShareLinkBtn");
       var input = document.getElementById("reportShareUrl");
       if (!btn || !input) return;
+      var defaultLabel = btn.textContent;
+      var resetTimer = null;
+      function announce(label, statusText, delayMs) {
+        if (resetTimer) clearTimeout(resetTimer);
+        btn.textContent = label;
+        var status = document.getElementById("copyStatus");
+        if (status) status.textContent = statusText;
+        resetTimer = setTimeout(function () {
+          btn.textContent = defaultLabel;
+          if (status) status.textContent = "";
+          resetTimer = null;
+        }, delayMs);
+      }
+      function announceFailure() {
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+        announce(
+          "Skopiuj ręcznie",
+          "Nie udało się skopiować linku. Zaznaczono adres do ręcznego skopiowania.",
+          3000
+        );
+      }
       btn.addEventListener("click", function () {
         input.select();
         input.setSelectionRange(0, input.value.length);
-        if (navigator.clipboard) navigator.clipboard.writeText(input.value);
-        var old = btn.textContent;
-        btn.textContent = "Skopiowano";
-        setTimeout(function () {
-          btn.textContent = old;
-        }, 1500);
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+          announceFailure();
+          return;
+        }
+        Promise.resolve(navigator.clipboard.writeText(input.value)).then(
+          function () {
+            announce("Skopiowano", "Skopiowano", 1500);
+          },
+          function () {
+            announceFailure();
+          }
+        );
       });
     })();
   </script>
@@ -174,15 +203,15 @@ endblock %} {% block content %}
     >
       <thead>
         <tr>
-          <th style="width: 5%">Kolejny numer wpisu</th>
-          <th style="width: 10%">Data wyjazdu</th>
-          <th style="width: 15%">Imię i nazwisko osoby kierującej pojazdem</th>
-          <th style="width: 30%">Cel wyjazdu / Opis trasy (skąd - dokąd)</th>
-          <th style="width: 10%">Liczba przejechanych kilometrów</th>
-          <th style="width: 20%">
+          <th scope="col" style="width: 5%">Kolejny numer wpisu</th>
+          <th scope="col" style="width: 10%">Data wyjazdu</th>
+          <th scope="col" style="width: 15%">Imię i nazwisko osoby kierującej pojazdem</th>
+          <th scope="col" style="width: 30%">Cel wyjazdu / Opis trasy (skąd - dokąd)</th>
+          <th scope="col" style="width: 10%">Liczba przejechanych kilometrów</th>
+          <th scope="col" style="width: 20%">
             Stan licznika na dzień wyjazdu / powrotu pojazdu
           </th>
-          <th style="width: 10%">Uwagi</th>
+          <th scope="col" style="width: 10%">Uwagi</th>
         </tr>
       </thead>
       <tbody>
@@ -238,8 +267,13 @@ endblock %} {% block content %}
 
   <!-- Summary Table -->
   {% if trip_summary %}
-  <div class="section-title no-print">Podsumowanie pojazdow</div>
-  <div class="no-print table-wrap">
+  <div class="section-title no-print">Podsumowanie pojazdów</div>
+  <div
+    class="no-print table-wrap"
+    tabindex="0"
+    role="region"
+    aria-label="Podsumowanie pojazdów (przewijane)"
+  >
     <table
       id="summaryTable"
       class="data-table report-summary"
@@ -247,11 +281,11 @@ endblock %} {% block content %}
     >
       <thead>
         <tr>
-          <th>Pojazd</th>
-          <th class="right">Wyjazdy</th>
-          <th class="right">Km</th>
-          <th class="right">Paliwo L</th>
-          <th class="right">Serwis zl</th>
+          <th scope="col">Pojazd</th>
+          <th scope="col" class="right">Wyjazdy</th>
+          <th scope="col" class="right">Km</th>
+          <th scope="col" class="right">Paliwo L</th>
+          <th scope="col" class="right">Serwis zl</th>
         </tr>
       </thead>
       <tbody>
@@ -280,23 +314,29 @@ endblock %} {% block content %}
   </div>
   {% else %}
   <div class="empty-state no-print">
-    <div class="empty-state-emoji">NODATA</div>
+    <div class="empty-state-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18" /><path d="M7 15v2" /><path d="M12 11v6" /><path d="M17 7v10" /></svg></div>
     <p>Brak danych za wybrany okres</p>
   </div>
   {% endif %}
 
   <!-- Trip List -->
   {% if trip_entries %}
-  <div class="section-title no-print">Lista wyjazdow</div>
-  <div class="no-print" style="overflow-x: auto; margin-bottom: 24px">
+  <div class="section-title no-print">Lista wyjazdów</div>
+  <div
+    class="no-print table-wrap"
+    style="overflow-x: auto; margin-bottom: 24px"
+    tabindex="0"
+    role="region"
+    aria-label="Lista wyjazdów (przewijana)"
+  >
     <table id="tripListTable" class="data-table" aria-label="Lista wyjazdów">
       <thead>
         <tr>
-          <th style="white-space: nowrap">Data</th>
-          <th>Pojazd</th>
-          <th>Kierowca</th>
-          <th class="right">Km</th>
-          <th>Cel</th>
+          <th scope="col" style="white-space: nowrap">Data</th>
+          <th scope="col">Pojazd</th>
+          <th scope="col">Kierowca</th>
+          <th scope="col" class="right">Km</th>
+          <th scope="col">Cel</th>
         </tr>
       </thead>
       <tbody>
@@ -319,16 +359,22 @@ endblock %} {% block content %}
 
   <!-- Equipment usage -->
   {% if equipment_usage %}
-  <div class="section-title no-print">Uzycie sprzetu</div>
-  <div class="no-print" style="overflow-x: auto; margin-bottom: 24px">
-    <table class="data-table" aria-label="Uzycie sprzetu">
+  <div class="section-title no-print">Użycie sprzętu</div>
+  <div
+    class="no-print table-wrap"
+    style="overflow-x: auto; margin-bottom: 24px"
+    tabindex="0"
+    role="region"
+    aria-label="Użycie sprzętu (przewijane)"
+  >
+    <table class="data-table" aria-label="Użycie sprzętu">
       <thead>
         <tr>
-          <th>Data</th>
-          <th>Sprzet</th>
-          <th>Kategoria</th>
-          <th>Ilosc</th>
-          <th>Minuty</th>
+          <th scope="col">Data</th>
+          <th scope="col">Sprzęt</th>
+          <th scope="col">Kategoria</th>
+          <th scope="col">Ilość</th>
+          <th scope="col">Minuty</th>
         </tr>
       </thead>
       <tbody>

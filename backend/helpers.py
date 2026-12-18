@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import math
 import re
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
@@ -382,6 +383,18 @@ def parse_positive_int_field(value: str | int | None, field_name: str) -> int | 
     return parsed
 
 
+def parse_nonnegative_int_field(value: str | int | None, field_name: str) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field_name} musi być liczbą całkowitą.") from None
+    if parsed < 0:
+        raise ValueError(f"{field_name} nie może być ujemny.")
+    return parsed
+
+
 def parse_positive_float_field(value: str | float | None, field_name: str) -> float | None:
     if value is None or value == "":
         return None
@@ -450,3 +463,12 @@ def validate_text_length(value: str, field_name: str, max_length: int | None = N
             f"Pole '{field_name}' nie może przekraczać {max_length} znaków (podano {len(value)})."
         )
     return value
+
+
+def format_size(num_bytes: int) -> str:
+    """Human size (1 MB = 1 MiB), rounded down so a limit is never overstated."""
+    if num_bytes < 1024 * 1024:
+        return f"{max(num_bytes // 1024, 0)} KB"
+    tenths = math.floor(num_bytes / (1024 * 1024) * 10) / 10
+    text = f"{tenths:.1f}".rstrip("0").rstrip(".")
+    return f"{text.replace('.', ',')} MB"

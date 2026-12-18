@@ -66,8 +66,7 @@ block content %}
             class="form-input"
             placeholder="np. 12 520"
             inputmode="numeric"
-            min="0"
-          />
+            min="0" enterkeyhint="next" />
         </div>
 
         <!-- Priority -->
@@ -98,8 +97,7 @@ block content %}
             id="maint_desc"
             class="form-input"
             placeholder="Wymiana oleju, przegląd..."
-            required
-          />
+            required enterkeyhint="next" />
         </div>
 
         <!-- Cost -->
@@ -113,8 +111,7 @@ block content %}
             placeholder="np. 450.00"
             inputmode="decimal"
             step="0.01"
-            min="0"
-          />
+            min="0" enterkeyhint="done" />
         </div>
 
         <!-- Notes -->
@@ -124,8 +121,7 @@ block content %}
             name="notes"
             id="maint_notes"
             class="form-textarea"
-            placeholder="Warsztat, części, informacje dodatkowe..."
-          ></textarea>
+            placeholder="Warsztat, części, informacje dodatkowe..." enterkeyhint="enter"></textarea>
         </div>
       </div>
 
@@ -187,16 +183,19 @@ block content %}
     <a
       href="{{ url_for('maintenance', vehicle_id=selected_vehicle, status=selected_status, okres='ten') }}"
       class="chip {% if okres == 'ten' %}active{% endif %}"
+      {% if okres == 'ten' %}aria-current="page"{% endif %}
       >Ten miesiąc</a
     >
     <a
       href="{{ url_for('maintenance', vehicle_id=selected_vehicle, status=selected_status, okres='poprzedni') }}"
       class="chip {% if okres == 'poprzedni' %}active{% endif %}"
+      {% if okres == 'poprzedni' %}aria-current="page"{% endif %}
       >Poprzedni miesiąc</a
     >
     <a
       href="{{ url_for('maintenance', vehicle_id=selected_vehicle, status=selected_status) }}"
       class="chip {% if not okres and not od and not do_ %}active{% endif %}"
+      {% if not okres and not od and not do_ %}aria-current="page"{% endif %}
       >Wszystkie</a
     >
   </div>
@@ -301,6 +300,14 @@ block content %}
               + Utwórz następny
             </button>
           </form>
+          {% if session.get('is_admin') or m.added_by == session.get('username') %}
+          <a
+            href="{{ url_for('maintenance_edit', eid=m.id) }}"
+            class="btn btn-secondary btn-sm"
+            aria-label="Edytuj wpis: {{ m.description }}"
+            >Edytuj</a
+          >
+          {% endif %}
           <form
             method="POST"
             action="{{ url_for('maintenance_delete', eid=m.id) }}"

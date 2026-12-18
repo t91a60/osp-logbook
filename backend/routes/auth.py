@@ -326,10 +326,27 @@ def register_routes(app: Flask) -> None:
                     conn = get_db()
                     cur = get_cursor(conn)
                     try:
-                        cur.execute("UPDATE users SET totp_enabled = TRUE WHERE id = %s", (uid,))
-                        conn.commit()
+                        # Enable only the exact pending secret that was just verified:
+                        # an administrator may have invalidated it in the meantime.
+                        cur.execute(
+                            "UPDATE users SET totp_enabled = TRUE"
+                            " WHERE id = %s AND totp_secret = %s AND NOT totp_enabled",
+                            (uid, totp_secret),
+                        )
+                        enabled_now = cur.rowcount == 1
+                        if enabled_now:
+                            conn.commit()
+                        else:
+                            conn.rollback()
                     finally:
                         cur.close()
+                    if not enabled_now:
+                        flash(
+                            "Konfiguracja weryfikacji dwuetapowej zmieniła się lub została "
+                            "unieważniona. Odśwież stronę i zeskanuj nowy kod.",
+                            "error",
+                        )
+                        return redirect(url_for("two_fa"))
                     AuditService.log(
                         "Włączenie 2FA",
                         "Użytkownik",

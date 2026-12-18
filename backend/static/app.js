@@ -67,6 +67,53 @@ function _drainToastQueue() {
   }
 }
 
+// Toasts live in the top layer (Popover API) so they stay visible above a
+// showModal() dialog. Without popover support the container keeps its
+// fixed positioning and z-index.
+function _toastPopoverSupported(container) {
+  return (
+    typeof container.showPopover === "function" &&
+    container.hasAttribute("popover")
+  );
+}
+
+function _raiseToastLayer() {
+  var container = document.getElementById("toastContainer");
+  if (!container || !_toastPopoverSupported(container)) return;
+  try {
+    // Re-showing moves the popover to the top of the top layer.
+    if (container.matches(":popover-open")) container.hidePopover();
+    container.showPopover();
+  } catch (_) {
+    // Fall back to the plain fixed container instead of hiding the toasts.
+    container.removeAttribute("popover");
+  }
+}
+
+function _hideToastLayer(container) {
+  if (!container || !_toastPopoverSupported(container)) return;
+  try {
+    if (container.matches(":popover-open")) container.hidePopover();
+  } catch (_) {}
+}
+
+// A dialog opened after a toast would cover it; move the toasts back on top.
+document.addEventListener(
+  "toggle",
+  function (event) {
+    var target = event.target;
+    if (
+      target &&
+      target.tagName === "DIALOG" &&
+      target.open &&
+      document.querySelector("#toastContainer .toast")
+    ) {
+      _raiseToastLayer();
+    }
+  },
+  true,
+);
+
 function _showToastItem(container, message, type, duration) {
   _toastActive += 1;
   var toast = document.createElement("div");
@@ -86,6 +133,12 @@ function _showToastItem(container, message, type, duration) {
   toast.appendChild(progress);
 
   container.appendChild(toast);
+  if (
+    !_toastPopoverSupported(container) ||
+    !container.matches(":popover-open")
+  ) {
+    _raiseToastLayer();
+  }
 
   var progress = toast.querySelector(".toast-progress");
   if (progress && duration) {
@@ -143,11 +196,111 @@ function _removeToast(toast) {
   toast.__dismissing = true;
   toast.classList.add("dismiss");
   setTimeout(function () {
-    if (toast.parentElement) toast.parentElement.removeChild(toast);
+    var container = toast.parentElement;
+    if (container) container.removeChild(toast);
     _toastActive = Math.max(0, _toastActive - 1);
     _drainToastQueue();
+    if (_toastActive === 0 && _toastQueue.length === 0) {
+      _hideToastLayer(container || document.getElementById("toastContainer"));
+    }
   }, _TOAST_DISMISS_MS);
 }
+
+// Inline form errors (audit #5): toasts disappear, so the message stays next
+// to the field (or above the submit button for save errors) and the field
+// gets aria-invalid + aria-describedby.
+var _inlineErrorFields = [];
+
+function _describedByIds(field) {
+  return String(field.getAttribute("aria-describedby") || "")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function clearFieldError(field) {
+  if (!field || !field.hasAttribute("data-inline-error")) return;
+  var hintId = field.getAttribute("data-inline-error");
+  field.removeAttribute("data-inline-error");
+  field.removeAttribute("aria-invalid");
+  var ids = _describedByIds(field).filter(function (id) {
+    return id !== hintId;
+  });
+  if (ids.length) field.setAttribute("aria-describedby", ids.join(" "));
+  else field.removeAttribute("aria-describedby");
+  var hint = document.getElementById(hintId);
+  if (hint) hint.remove();
+  _inlineErrorFields = _inlineErrorFields.filter(function (f) {
+    return f !== field;
+  });
+}
+
+function setFieldError(field, message, moveFocus) {
+  if (!field) return;
+  clearFieldError(field);
+  if (!field.id) field.id = "field-" + Math.random().toString(36).slice(2, 9);
+  var hintId = field.id + "-error";
+  var hint = document.createElement("div");
+  hint.id = hintId;
+  hint.className = "form-hint error";
+  hint.textContent = message;
+  var anchor = field.closest(".form-field") || field;
+  var existing = anchor.parentNode && anchor.parentNode.querySelector("#" + CSS.escape(hintId));
+  if (existing) existing.remove();
+  anchor.insertAdjacentElement("afterend", hint);
+  field.setAttribute("data-inline-error", hintId);
+  field.setAttribute("aria-invalid", "true");
+  var ids = _describedByIds(field);
+  if (ids.indexOf(hintId) === -1) ids.push(hintId);
+  field.setAttribute("aria-describedby", ids.join(" "));
+  _inlineErrorFields.push(field);
+  if (moveFocus !== false) field.focus();
+}
+
+function clearFormErrors(form) {
+  if (!form) return;
+  _inlineErrorFields.slice().forEach(function (field) {
+    if (form.contains(field)) clearFieldError(field);
+  });
+  var alert = form.querySelector(".form-save-error");
+  if (alert) {
+    alert.textContent = "";
+    alert.classList.add("hidden");
+  }
+}
+
+function showFormSaveError(form, message) {
+  if (!form) return;
+  var alert = form.querySelector(".form-save-error");
+  if (!alert) {
+    alert = document.createElement("div");
+    alert.className = "alert alert-warning form-save-error";
+    alert.setAttribute("role", "alert");
+    var button = form.querySelector('button[type="submit"]');
+    if (button) button.insertAdjacentElement("beforebegin", alert);
+    else form.appendChild(alert);
+  }
+  alert.textContent = message;
+  alert.classList.remove("hidden");
+}
+
+document.addEventListener("input", function (event) {
+  clearFieldError(event.target);
+});
+document.addEventListener("change", function (event) {
+  clearFieldError(event.target);
+});
+// Native constraint validation (required fields etc.): keep the browser
+// bubble, but also mark the field and leave a persistent inline message.
+document.addEventListener(
+  "invalid",
+  function (event) {
+    var field = event.target;
+    if (field && field.form && field.validationMessage) {
+      setFieldError(field, field.validationMessage, false);
+    }
+  },
+  true,
+);
 
 function _setButtonLoading(btn) {
   if (!btn) return "";
@@ -189,6 +342,7 @@ var _submitFormLocks = {};
 function submitForm(formId, endpoint, onSuccess) {
   var form = document.getElementById(formId);
   if (!form || _submitFormLocks[formId]) return false;
+  clearFormErrors(form);
   var button = form.querySelector('button[type="submit"]');
   var original = _setButtonLoading(button);
   var fields = new FormData(form);
@@ -229,6 +383,7 @@ function submitForm(formId, endpoint, onSuccess) {
     } catch (err) {
       _hapticError();
       showToast(err.message || "Nie udało się zapisać.", "error");
+      showFormSaveError(form, err.message || "Nie udało się zapisać.");
     } finally {
       _resetSubmitButton(button, original);
       _submitFormLocks[formId] = false;
@@ -244,11 +399,19 @@ async function submitTripCompletion(formId) {
   var form = document.getElementById(formId);
   if (!form || !active || !active.tripId || (selectedVehicle && selectedVehicle !== active.vehicleId)) {
     showToast("Brak potwierdzonego aktywnego wyjazdu dla tego pojazdu.", "error");
+    showFormSaveError(form, "Brak potwierdzonego aktywnego wyjazdu dla tego pojazdu.");
     return false;
   }
+  clearFormErrors(form);
   var fields = new FormData(form);
   if (!/^[1-9]\d*$/.test(fields.get("odo_end") || "") || !fields.get("time_end")) {
     showToast("Podaj licznik końcowy i godzinę powrotu.", "error");
+    var odoEnd = document.getElementById("odo_end");
+    var timeEnd = document.getElementById("trip_time_end");
+    var badOdo = !/^[1-9]\d*$/.test(fields.get("odo_end") || "");
+    var badTime = !fields.get("time_end");
+    if (badTime && timeEnd) setFieldError(timeEnd, "Podaj godzinę powrotu.", !badOdo);
+    if (badOdo && odoEnd) setFieldError(odoEnd, "Podaj licznik końcowy (km).", true);
     return false;
   }
   var payload = Array.from(fields).filter(function (item) {
@@ -273,6 +436,7 @@ async function submitTripCompletion(formId) {
     return true;
   } catch (err) {
     showToast(err.message || "Nie udało się zapisać powrotu.", "error");
+    showFormSaveError(form, err.message || "Nie udało się zapisać powrotu.");
     return false;
   } finally {
     _resetSubmitButton(button, original);
@@ -436,6 +600,7 @@ function onPurposeChange(sel) {
   } else {
     wrap.classList.add("hidden");
     if (input) {
+      clearFieldError(input);
       input.required = false;
       input.value = "";
     }
@@ -958,8 +1123,7 @@ function startQuickTrip(btn) {
   var vehicleId = btn && btn.dataset ? btn.dataset.vehicleId : "";
   var vehicleName = btn && btn.dataset ? btn.dataset.vehicleName : "";
   var sheet = document.getElementById("quickTripSheet");
-  var backdrop = document.getElementById("quickTripBackdrop");
-  if (!sheet || !backdrop) return;
+  if (!sheet) return;
 
   var vehicleSelect = document.getElementById("quickVehicleSelect");
   if (vehicleSelect) {
@@ -1008,8 +1172,27 @@ function startQuickTrip(btn) {
   }
   if (purposeInput) purposeInput.value = "";
 
-  backdrop.classList.remove("hidden");
-  sheet.classList.remove("hidden");
+  if (sheet.open && quickSheetClosing) {
+    // Reopened while the close animation was still running: keep it open.
+    clearTimeout(quickSheetCloseTimer);
+    quickSheetClosing = false;
+  }
+  if (!sheet.open) {
+    // Remember the opener so focus can return to it after the dialog closes.
+    var active = document.activeElement;
+    quickSheetOpener =
+      active && active !== document.body && typeof active.focus === "function"
+        ? active
+        : btn && typeof btn.focus === "function"
+          ? btn
+          : null;
+    quickSheetClosing = false;
+    clearTimeout(quickSheetCloseTimer);
+    sheet.classList.remove("open");
+    sheet.showModal();
+    var firstField = document.getElementById("quickVehicleSelect");
+    if (firstField) firstField.focus();
+  }
   requestAnimationFrame(function () {
     sheet.classList.add("open");
   });
@@ -1018,15 +1201,45 @@ function startQuickTrip(btn) {
   }
 }
 
+var quickSheetOpener = null;
+var quickSheetClosing = false;
+var quickSheetCloseTimer = null;
+
 function closeQuickSheet() {
   var sheet = document.getElementById("quickTripSheet");
-  var backdrop = document.getElementById("quickTripBackdrop");
-  if (!sheet || !backdrop) return;
+  if (!sheet || !sheet.open || quickSheetClosing) return;
+  quickSheetClosing = true;
   sheet.classList.remove("open");
-  setTimeout(function () {
-    sheet.classList.add("hidden");
-    backdrop.classList.add("hidden");
+  // Let the slide-down transition finish before the dialog leaves the top layer.
+  quickSheetCloseTimer = setTimeout(function () {
+    quickSheetClosing = false;
+    if (sheet.open) sheet.close();
+    var opener = quickSheetOpener;
+    quickSheetOpener = null;
+    if (opener && opener.isConnected) opener.focus();
   }, 420);
+}
+
+function _setupSheetDialog() {
+  var sheet = document.getElementById("quickTripSheet");
+  if (!sheet || sheet.tagName !== "DIALOG") return;
+  // Esc fires "cancel", which would close the dialog instantly; route it
+  // through the animated close instead.
+  sheet.addEventListener("cancel", function (e) {
+    e.preventDefault();
+    closeQuickSheet();
+  });
+  // A click on ::backdrop targets the dialog itself, outside its box.
+  sheet.addEventListener("click", function (e) {
+    if (e.target !== sheet) return;
+    var rect = sheet.getBoundingClientRect();
+    var inside =
+      e.clientX >= rect.left &&
+      e.clientX <= rect.right &&
+      e.clientY >= rect.top &&
+      e.clientY <= rect.bottom;
+    if (!inside) closeQuickSheet();
+  });
 }
 window.startQuickTrip = startQuickTrip;
 window.closeQuickSheet = closeQuickSheet;
@@ -1170,6 +1383,7 @@ document.addEventListener("DOMContentLoaded", function () {
   _setupSwipeToDelete();
   ActiveTrip.bootstrap();
   _setupSheetDrag();
+  _setupSheetDialog();
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && typeof closeQuickSheet === "function")
       closeQuickSheet();

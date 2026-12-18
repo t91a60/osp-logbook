@@ -13,6 +13,7 @@ No Flask imports anywhere in this module.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -28,6 +29,7 @@ from backend.infrastructure.repositories.protocols import (
     VehicleRepositoryProtocol,
 )
 from backend.services.audit_service import AuditService
+from backend.services.cache_service import invalidate_prefix, invalidate_tags
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +159,33 @@ class ImportFuelCommand:
 
     rows: list[dict[str, str]]
     added_by: str
+    # Client-chosen key for one selected file. A repeat with the same key and
+    # account (user_id, not the reusable username) within IMPORT_KEY_WINDOW_DAYS
+    # returns the original result instead of inserting the rows again (safe
+    # retry after a lost response). A key requires user_id.
+    import_key: str | None = None
+    user_id: int | None = None
+
+
+@dataclass(slots=True, frozen=True)
+class ImportFuelOutcome:
+    imported: int
+    skipped: int
+    replayed: bool = False
+    # False when a keyed batch wrote nothing and no receipt exists: the result
+    # describes this request only, not a settled outcome for the key.
+    final: bool = True
+
+
+IMPORT_KEY_WINDOW_DAYS = 7
+IMPORT_KEY_PATTERN = re.compile(r"[A-Za-z0-9-]{8,64}")
+_IMPORT_SUMMARY = re.compile(r"Import CSV: (\d+) wpisów, pominięto (\d+)\.")
+
+
+def _receipt_counts(details: str) -> tuple[int, int]:
+    """(imported, skipped) as recorded in an import audit entry."""
+    match = _IMPORT_SUMMARY.search(details)
+    return (int(match.group(1)), int(match.group(2))) if match else (0, 0)
 
 
 class ImportFuelUseCase:
@@ -171,7 +200,40 @@ class ImportFuelUseCase:
         self._vehicle_repo = vehicle_repo
 
     def execute_instance(self, cmd: ImportFuelCommand) -> tuple[int, int]:
-        """Return ``(imported, skipped)``."""
+        """Return (imported, skipped)."""
+        outcome = self.run(cmd)
+        return outcome.imported, outcome.skipped
+
+    def run(self, cmd: ImportFuelCommand) -> ImportFuelOutcome:
+        """Import the batch; a replayed import key returns the stored result."""
+        key = cmd.import_key
+
+        def replay(imported: int, skipped: int) -> ImportFuelOutcome:
+            # The original request may have committed and then failed before it
+            # invalidated the dashboard caches; a replay clears them too.
+            try:
+                invalidate_prefix("dashboard:")
+                invalidate_tags(["dashboard"])
+            except Exception:
+                logger.warning("CSV import: cache invalidation after replay failed", exc_info=True)
+            return ImportFuelOutcome(imported, skipped, replayed=True)
+
+        if key is not None and not IMPORT_KEY_PATTERN.fullmatch(key):
+            raise ValidationError("Nieprawidłowy klucz importu.")
+        if key and cmd.user_id is None:
+            raise ValidationError("Klucz importu wymaga zalogowanego konta.")
+        tag = f"[klucz:{key}] " if key else ""
+
+        # A committed receipt wins over today's validation: the vehicles may have
+        # been deactivated since, and the retry must still report the original
+        # outcome. (A batch with zero valid rows commits nothing, so it leaves no
+        # receipt and a corrected retry under the same key is allowed.)
+        if key:
+            details = self._fuel_repo.find_import_receipt(tag, cmd.user_id, IMPORT_KEY_WINDOW_DAYS)
+            if details is not None:
+                imported, skipped = _receipt_counts(details)
+                return replay(imported, skipped)
+
         prepared: list[dict] = []
         errors = 0
         vehicles: dict[int, dict | None] = {}
@@ -244,19 +306,61 @@ class ImportFuelUseCase:
             AuditService.log(
                 "Import",
                 "Tankowanie",
-                f"Import CSV: {len(prepared)} wpisów, pominięto {errors}. {recorded}",
+                f"{tag}Import CSV: {len(prepared)} wpisów, pominięto {errors}. {recorded}",
                 username=cmd.added_by,
+                user_id=cmd.user_id,
                 cur=cur,
             )
 
-        inserted = self._fuel_repo.add_many(prepared, audit=_audit_import) if prepared else 0
-        return inserted, errors
+        replayed: list[tuple[int, int]] = []
+
+        def _guard(cur: Any) -> bool:
+            # Serialize concurrent requests with the same key, then look for an
+            # import that already committed under it (its audit entry is written
+            # in the same transaction as the rows, so it is the proof).
+            # Scoped like the receipt: same account and same key, nobody else.
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                (f"fuel-import:{cmd.user_id}:{key}",),
+            )
+            details = self._fuel_repo.import_receipt(cur, tag, cmd.user_id, IMPORT_KEY_WINDOW_DAYS)
+            if details is None:
+                return False
+            replayed.append(_receipt_counts(details))
+            return True
+
+        if not prepared:
+            if key:
+                # A concurrent request with the same key may have committed
+                # while this one found no eligible rows. Look again under the
+                # same lock before reporting that nothing was written.
+                details = self._fuel_repo.locked_import_receipt(
+                    tag, cmd.user_id, key, IMPORT_KEY_WINDOW_DAYS
+                )
+                if details is not None:
+                    imported, skipped = _receipt_counts(details)
+                    return replay(imported, skipped)
+                return ImportFuelOutcome(0, errors, final=False)
+            # Nothing written: not an "imported" result either.
+            return ImportFuelOutcome(0, errors, final=False)
+        inserted = self._fuel_repo.add_many(
+            prepared, audit=_audit_import, guard=_guard if key else None
+        )
+        if replayed:
+            return replay(replayed[0][0], replayed[0][1])
+        return ImportFuelOutcome(inserted, errors)
 
     @classmethod
     def execute(cls, cmd: ImportFuelCommand) -> tuple[int, int]:
         from backend.application import UseCaseFactory
 
         return UseCaseFactory.get_import_fuel_use_case().execute_instance(cmd)
+
+    @classmethod
+    def execute_outcome(cls, cmd: ImportFuelCommand) -> ImportFuelOutcome:
+        from backend.application import UseCaseFactory
+
+        return UseCaseFactory.get_import_fuel_use_case().run(cmd)
 
 
 # ---------------------------------------------------------------------------
@@ -312,6 +416,10 @@ class EditFuelUseCase:
             raise ValidationError(str(exc)) from exc
         if liters is None:
             raise ValidationError("Podaj ilość paliwa.")
+        # Same rule as new entries and the DB check (liters > 0); any positive
+        # value is allowed, however small.
+        if not liters > 0:
+            raise ValidationError("Litry muszą być większe od zera.")
 
         try:
             cost = _to_float_field(cmd.cost, "Koszt")

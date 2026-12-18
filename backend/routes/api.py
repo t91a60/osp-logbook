@@ -23,8 +23,10 @@ from backend.application import (
     StartTripUseCase,
     UseCaseFactory,
 )
+from backend.application.fuel import IMPORT_KEY_PATTERN
 from backend.domain.exceptions import DomainError
 from backend.helpers import (
+    format_size,
     is_current_user_admin,
     login_required,
     normalize_iso_date,
@@ -36,6 +38,22 @@ from backend.services.cache_service import get_or_set
 # Limity importu CSV: chronią pamięć procesu i czas przetwarzania żądania.
 MAX_CSV_BYTES = 5 * 1024 * 1024
 MAX_CSV_ROWS = 5000
+# Reserve for multipart framing (boundaries, headers, the CSRF field) when the
+# whole request is capped by MAX_CONTENT_LENGTH.
+MULTIPART_OVERHEAD_BYTES = 16 * 1024
+
+
+def csv_upload_limit_bytes() -> int:
+    """Largest CSV the importer accepts, never above what Flask lets through."""
+    cap = current_app.config.get("MAX_CONTENT_LENGTH")
+    if cap:
+        cap = int(cap)
+        # The fixed reserve is meant for the production cap. For a small cap it
+        # would eat most of the space, so it shrinks with the cap; Flask's own
+        # MAX_CONTENT_LENGTH still rejects an oversized whole request.
+        reserve = min(MULTIPART_OVERHEAD_BYTES, cap // 8)
+        return max(1, min(MAX_CSV_BYTES, cap - reserve))
+    return MAX_CSV_BYTES
 
 
 def _json_error(message: str, status_code: int) -> tuple[Response, int]:
@@ -453,6 +471,9 @@ def register_routes(app: Flask) -> None:
     @limiter.limit("10 per minute")
     def api_import_csv() -> ResponseReturnValue:
         """Import fuel entries from CSV file."""
+        # Answers produced before the import ran say nothing about an earlier
+        # attempt with the same key, so they carry no outcome marker and the
+        # browser keeps its pending key.
         if "file" not in request.files:
             return _json_error("Brak pliku CSV.", 400)
 
@@ -461,9 +482,10 @@ def register_routes(app: Flask) -> None:
             return _json_error("Plik musi mieć rozszerzenie .csv.", 400)
 
         try:
-            raw = file.read(MAX_CSV_BYTES + 1)
-            if len(raw) > MAX_CSV_BYTES:
-                return _json_error("Plik CSV jest zbyt duży (limit 5 MB).", 400)
+            limit = csv_upload_limit_bytes()
+            raw = file.read(limit + 1)
+            if len(raw) > limit:
+                return _json_error(f"Plik CSV jest zbyt duży (limit {format_size(limit)}).", 400)
             content = raw.decode("utf-8-sig")
             reader = csv.DictReader(io.StringIO(content))
             rows: list[dict[str, str]] = []
@@ -476,25 +498,81 @@ def register_routes(app: Flask) -> None:
 
             # One validated batch → one bulk insert, one cache invalidation,
             # one audit entry (see ImportFuelUseCase).
-            imported, errors = ImportFuelUseCase.execute(
-                ImportFuelCommand(rows=rows, added_by=session.get("username", ""))
-            )
+            import_key = (request.form.get("import_key") or "").strip() or None
+            if import_key is not None and not IMPORT_KEY_PATTERN.fullmatch(import_key):
+                return _json_error("Nieprawidłowy klucz importu.", 400)
+            try:
+                outcome = ImportFuelUseCase.execute_outcome(
+                    ImportFuelCommand(
+                        rows=rows,
+                        added_by=session.get("username", ""),
+                        import_key=import_key,
+                        user_id=session.get("user_id"),
+                    )
+                )
+            except DomainError:
+                raise
+            except Exception:
+                # A failure while writing (e.g. the connection dropped around the
+                # commit) does not say whether the batch was stored: report an
+                # indeterminate write, not a file rejection, so callers keep the
+                # key and reconcile before starting a new import.
+                current_app.logger.exception("CSV import: unknown write outcome")
+                return (
+                    jsonify(
+                        {
+                            "success": False,
+                            "outcome": "unknown",
+                            "code": "import_outcome_unknown",
+                            "message": (
+                                "Nie wiadomo, czy import został zapisany. Sprawdź listę "
+                                "tankowań albo logi systemowe i ponów ten sam plik "
+                                "z tym samym kluczem importu."
+                            ),
+                        }
+                    ),
+                    500,
+                )
+            imported, errors = outcome.imported, outcome.skipped
 
             message = f"Zaimportowano {imported} wpisów, {errors} błędów."
+            if outcome.replayed:
+                message = (
+                    "Ten plik został już zaimportowany: "
+                    f"{imported} wpisów, {errors} błędów. Nic nie dodano ponownie."
+                )
             if truncated:
                 message += f" Przetworzono tylko pierwsze {MAX_CSV_ROWS} wierszy."
+            if outcome.replayed:
+                marker = "replayed"
+            elif not outcome.final:
+                # Batch without valid rows (keyed and without a receipt, or
+                # unkeyed): nothing was written. The client keeps its key.
+                marker = "no_rows"
+            else:
+                marker = "imported"
             return jsonify(
                 {
                     "success": True,
                     "imported": imported,
                     "errors": errors,
                     "message": message,
+                    "replayed": outcome.replayed,
+                    # "imported"/"replayed": the outcome of this key is known.
+                    # "no_rows": nothing was written by this request and the
+                    # outcome of the key is not established.
+                    "outcome": marker,
                 }
             )
         except UnicodeDecodeError:
             current_app.logger.warning("CSV import: plik nie jest zakodowany w UTF-8")
             return _json_error("Plik CSV musi być zakodowany w UTF-8.", 400)
+        except DomainError:
+            # Raised by the use case before it writes: nothing was committed.
+            raise
         except Exception:
             # Szczegóły wyjątku tylko do logów — klient dostaje komunikat ogólny.
+            # The commit outcome is unknown here (e.g. the connection dropped
+            # while committing), so no outcome marker: the browser keeps the key.
             current_app.logger.exception("CSV import error")
             return _json_error("Błąd odczytu pliku CSV.", 400)

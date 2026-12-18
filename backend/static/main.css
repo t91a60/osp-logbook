@@ -21,6 +21,26 @@ textarea,
 label,
 [role="button"] {
   touch-action: manipulation;
+}
+
+a,
+button,
+[role="button"] {
+  cursor: pointer;
+}
+
+input,
+select,
+textarea,
+label {
+  cursor: auto;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="file"],
+input[type="submit"],
+input[type="button"] {
   cursor: pointer;
 }
 
@@ -48,6 +68,9 @@ textarea:disabled,
   --separator-opaque: #38383a;
   --accent: #e65100;
   --accent-dim: #c44500;
+  /* Filled primary buttons: #c44500 gives white text 5.0:1; pressed is darker. */
+  --accent-strong: #c44500;
+  --accent-strong-dim: #a33900;
   --accent-fill: rgba(230, 81, 0, 0.15);
   --accent-focus: rgba(230, 81, 0, 0.3);
   --success: #30d158;
@@ -58,6 +81,10 @@ textarea:disabled,
   --warning-fill: rgba(255, 214, 10, 0.18);
   --info: #0a84ff;
   --info-fill: rgba(10, 132, 255, 0.16);
+  /* Lighter badge text: >= 4.5:1 on tinted fills over #1c1c1e (audit #10). */
+  --accent-badge-text: #ff8a4d;
+  --error-badge-text: #ff8a84;
+  --info-badge-text: #5aaaff;
   --seg-bg: rgba(118, 118, 128, 0.24);
   --seg-selected: #636366;
   --nav-btn-fill: rgba(120, 120, 128, 0.32);
@@ -234,6 +261,19 @@ textarea {
     background-color var(--transition);
 }
 
+/* Keep the 34 px circle, but extend the touch area to 44x44 px. */
+.nav-btn,
+.btn-close-sheet {
+  position: relative;
+}
+
+.nav-btn::before,
+.btn-close-sheet::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
 .nav-btn:active {
   transform: scale(0.9);
   background: rgba(120, 120, 128, 0.5);
@@ -292,7 +332,7 @@ textarea {
 .nav-link span {
   font-size: 11px;
   letter-spacing: 0.004em;
-  color: var(--label-3);
+  color: var(--label-2);
   transition: color 180ms var(--ease-out);
 }
 
@@ -344,18 +384,18 @@ textarea {
 
 .btn-primary {
   width: 100%;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: #fff;
   box-shadow: 0 4px 18px rgba(255, 94, 0, 0.22);
 }
 
 .btn-primary:active {
-  background: var(--accent-dim);
+  background: var(--accent-strong-dim);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover {
-    background: var(--accent-dim);
+    background: var(--accent-strong-dim);
   }
 }
 
@@ -506,7 +546,7 @@ textarea {
   font-size: var(--font-footnote);
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: var(--label-3);
+  color: var(--label-2);
   padding: 2px 16px 7px;
   font-weight: 500;
 }
@@ -517,7 +557,7 @@ textarea {
 
 .list-footer {
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   padding: 7px 16px 14px;
   line-height: 1.4;
 }
@@ -596,7 +636,7 @@ a.list-row:visited {
 
 .list-row-detail {
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   font-family: var(--mono);
 }
 
@@ -686,7 +726,7 @@ div[role="list"]:has(> .entry) {
 .entry-date {
   font-family: var(--mono);
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   white-space: nowrap;
 }
 
@@ -723,7 +763,7 @@ div[role="list"]:has(> .entry) {
 
 .entry-note {
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   padding-top: 2px;
   border-top: 0.5px solid var(--separator);
   margin-top: 4px;
@@ -734,6 +774,22 @@ div[role="list"]:has(> .entry) {
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
+}
+
+.list-row-actions .btn-secondary,
+.entry-actions .btn-secondary {
+  width: auto;
+  margin-top: 0;
+  background: var(--fill-2);
+}
+
+/* Secondary action ("Anuluj") stacked under the primary submit. */
+.btn-primary + .btn-secondary {
+  margin-top: 10px;
+}
+
+.form-section code {
+  overflow-wrap: anywhere;
 }
 
 .entry-plate {
@@ -775,7 +831,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   font-weight: 600;
   font-family: var(--font);
   background: var(--accent-fill);
-  color: var(--accent);
+  color: var(--accent-badge-text);
   letter-spacing: 0.01em;
   white-space: nowrap;
 }
@@ -787,7 +843,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .badge-error {
   background: var(--error-fill);
-  color: var(--error);
+  color: var(--error-badge-text);
   font-size: var(--font-caption);
   font-weight: 600;
   padding: 3px 8px;
@@ -844,7 +900,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: var(--label-3);
+  color: var(--label-2);
   margin: 24px 16px 7px;
 }
 
@@ -853,7 +909,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 }
 
 .title-count {
-  color: var(--label-3);
+  color: var(--label-2);
   font-weight: 400;
 }
 
@@ -899,22 +955,23 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 /* ═══════════════════════════════════════════════════════════════════════════
    Vehicle cells (dashboard)
    ═══════════════════════════════════════════════════════════════════════════ */
+/* The cell stacks a tappable summary row over a row of action buttons. */
+.vehicle-cell {
+  display: block;
+  background: var(--fill);
+}
+
 .vehicle-cell-link {
   text-decoration: none;
   color: inherit;
-  display: block;
-}
-
-.vehicle-cell {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 13px 16px;
-  background: var(--fill);
   transition: background-color 120ms var(--ease-out);
 }
 
-.vehicle-cell:active {
+.vehicle-cell-link:active {
   background: var(--fill-2);
 }
 
@@ -962,8 +1019,15 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   line-height: 1.4;
 }
 
+.vehicle-cell-chevron {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .vehicle-cell-chevron::after {
   content: "";
+  display: block;
   width: 9px;
   height: 9px;
   border-right: 2px solid var(--label-4);
@@ -974,8 +1038,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 }
 
 .vehicle-cell-actions {
-  margin-top: -1px;
-  padding: 0 0 16px;
+  padding: 0 16px 16px;
   background: var(--fill);
 }
 
@@ -995,6 +1058,8 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .vehicle-cell-btn {
   flex: 1;
+  text-align: center;
+  line-height: 1.2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1135,13 +1200,15 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: var(--label-3);
+  color: var(--label-2);
   margin: 2px 4px 14px;
 }
 
 .form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, 1fr): date/number inputs have an intrinsic min width that
+     otherwise pushes the second column past the card edge on phones. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -1154,6 +1221,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .form-field.full {
@@ -1198,7 +1266,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .form-input::placeholder,
 .form-textarea::placeholder {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 
 .form-input[type="number"],
@@ -1223,7 +1291,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .form-hint {
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   margin-top: 2px;
   min-height: 1.2em;
   padding: 0 4px;
@@ -1275,7 +1343,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   border: none;
   color: var(--label-2);
   background: transparent;
-  min-height: 36px;
+  min-height: 44px;
   white-space: nowrap;
   transition:
     background-color 180ms var(--ease-out),
@@ -1373,12 +1441,12 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 }
 
 .search-input::placeholder {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 
 .search-btn {
   padding: 0 20px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: #fff;
   border: none;
   border-radius: 12px;
@@ -1433,6 +1501,12 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 /* ═══════════════════════════════════════════════════════════════════════════
    Alerts
    ═══════════════════════════════════════════════════════════════════════════ */
+.flash-alerts {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
 .alert {
   padding: 12px 14px;
   border-radius: 12px;
@@ -1465,7 +1539,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 }
 
 .text-muted {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1664,10 +1738,23 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   padding-top: 8px;
 }
 
-.bottom-sheet-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 390;
+/* Native modal dialog: reset the UA dialog box so it keeps the sheet geometry. */
+dialog.bottom-sheet {
+  top: auto;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  color: var(--label);
+}
+
+dialog.bottom-sheet:not([open]) {
+  display: none;
+}
+
+.bottom-sheet::backdrop {
   background: rgba(0, 0, 0, 0.5);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
@@ -1797,6 +1884,21 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   pointer-events: none;
 }
 
+/* Popover UA styles would center the container and add a border/background. */
+.toast-container[popover] {
+  inset: auto;
+  top: auto;
+  right: auto;
+  left: 50%;
+  bottom: calc(74px + var(--safe-area-bottom));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
 .toast {
   pointer-events: auto;
   position: relative;
@@ -1893,7 +1995,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: #fff;
   border: none;
   cursor: pointer;
@@ -1909,7 +2011,7 @@ div[role="list"]:has(> .entry-overdue) > .entry-overdue {
 
 .fab:active {
   transform: scale(0.9);
-  background: var(--accent-dim);
+  background: var(--accent-strong-dim);
 }
 
 .fab svg {
@@ -2069,7 +2171,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 .data-table thead th {
   text-align: left;
   padding: 8px;
-  color: var(--label-3);
+  color: var(--label-2);
   font-size: var(--font-caption2);
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -2114,11 +2216,11 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
   background: var(--success-fill);
 }
 .status-overdue {
-  color: var(--error);
+  color: var(--error-badge-text);
   background: var(--error-fill);
 }
 .priority-low {
-  color: var(--info);
+  color: var(--info-badge-text);
   background: var(--info-fill);
 }
 .priority-medium {
@@ -2126,7 +2228,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
   background: var(--warning-fill);
 }
 .priority-high {
-  color: var(--error);
+  color: var(--error-badge-text);
   background: var(--error-fill);
 }
 
@@ -2191,7 +2293,41 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 .user-summary {
   list-style: none;
   cursor: pointer;
-  display: inline-block;
+  display: inline-flex;
+}
+
+.user-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Checkbox row inside grouped forms (label wraps the input). */
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: var(--font-subheadline);
+  color: var(--label);
+  cursor: pointer;
+}
+
+.checkbox-row input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.badge-muted {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: var(--font-caption);
+  font-weight: 600;
+  background: var(--fill-2);
+  color: var(--label-2);
+  white-space: nowrap;
 }
 
 .user-pw-wrap {
@@ -2246,7 +2382,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
 
 .hint-muted {
   font-size: var(--font-footnote);
-  color: var(--label-3);
+  color: var(--label-2);
   display: none;
 }
 
@@ -2260,13 +2396,13 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
    Utilities
    ═══════════════════════════════════════════════════════════════════════════ */
 .text-mute {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 .text-dim {
   color: var(--label-2);
 }
 .text-dimmer {
-  color: var(--label-3);
+  color: var(--label-2);
 }
 .text-accent {
   color: var(--accent);
@@ -2290,7 +2426,7 @@ body[data-history-loading="true"][data-endpoint="maintenance"]
   margin-bottom: 2px;
 }
 .vehicle-type {
-  color: var(--label-3);
+  color: var(--label-2);
   font-weight: 400;
   font-size: var(--font-footnote);
 }
@@ -2529,26 +2665,150 @@ body[data-endpoint="maintenance"] .page {
 /* Sync status indicator (P1.6) */
 .sync-status {
   position: fixed;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--tab-total) + 10px);
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: min(calc(100vw - 24px), 420px);
   z-index: 9999;
   padding: 6px 14px;
-  border-radius: 999px;
+  border-radius: 20px;
   font-size: 12px;
   font-weight: 600;
+  text-align: center;
   color: #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   pointer-events: auto;
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
+/* Nothing queued: stay out of the way instead of covering the tab bar. */
 .sync-status.sync-ok {
-  background: #1f7a3d;
+  display: none;
 }
 .sync-status.sync-pending {
-  background: #b26a00;
+  background: #8a5200;
 }
 .sync-status.sync-error {
   background: #b00020;
+}
+
+/* Form fields clear the outline on :focus, so restore a visible keyboard focus. */
+.form-input:focus-visible,
+.form-select:focus-visible,
+.form-textarea:focus-visible,
+.search-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Visually hidden, still announced by screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Buttons and controls: no text selection on long press. */
+button,
+[role="button"],
+.nav-link,
+.chip,
+.btn {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Pending sync dialog (created by osp-offline.js) */
+.pending-ops-dialog {
+  margin: auto;
+  width: min(calc(100% - 32px), 420px);
+  max-width: calc(100% - 32px);
+  max-height: min(85dvh, 640px);
+  padding: 20px;
+  border: 0.5px solid var(--separator);
+  border-radius: 16px;
+  background: var(--elevated);
+  color: var(--label);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+}
+
+.pending-ops-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.pending-ops-dialog h2 {
+  margin: 0 0 12px;
+  font-size: var(--font-title3);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  color: var(--label);
+}
+
+.pending-ops-dialog p {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.pending-ops-dialog summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.pending-ops-dialog ul {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+  color: var(--label);
+}
+
+.pending-ops-dialog .btn-sm {
+  min-height: 44px;
+  margin: 4px 8px 4px 0;
+}
+
+.pending-ops-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.pending-ops-actions .btn {
+  flex: 1;
+  min-height: 44px;
+}
+
+/* Keep a focused field (e.g. after native validation) below the sticky header. */
+.form-input,
+.form-select,
+textarea {
+  scroll-margin-top: calc(var(--safe-area-top) + 96px);
+}
+
+/* The sync pill sits just above the tab bar; lift toasts so it does not cover them. */
+body:has(#syncStatus:not(.sync-ok)) .toast-container,
+body:has(#syncStatus:not(.sync-ok)) .toast-container[popover] {
+  bottom: calc(74px + var(--sync-status-offset, 48px) + var(--safe-area-bottom));
+}
+
+/* Quick trip: keep START reachable on short screens and with the keyboard open. */
+#quickTripSheet .bottom-sheet-footer {
+  position: sticky;
+  bottom: calc(-1 * (var(--safe-area-bottom) + 16px));
+  z-index: 1;
+  margin: 0 -16px;
+  padding: 8px 16px calc(var(--safe-area-bottom) + 16px);
+  background: var(--elevated);
 }

@@ -117,6 +117,24 @@
       status.textContent = "Pamięć offline niedostępna.";
       status.className = "sync-status sync-error";
     }
+    updateSyncOffset(status);
+  }
+
+  function updateSyncOffset(status) {
+    var root = document.documentElement;
+    if (!root || !root.style) return;
+    if (!status || String(status.className || "").indexOf("sync-ok") !== -1) {
+      root.style.removeProperty("--sync-status-offset");
+      return;
+    }
+    if (typeof status.getBoundingClientRect !== "function") return;
+    var height = Math.ceil(status.getBoundingClientRect().height);
+    if (height > 0) {
+      root.style.setProperty(
+        "--sync-status-offset",
+        Math.max(48, height + 16) + "px",
+      );
+    }
   }
 
   async function jsonFetch(path, options) {
@@ -266,10 +284,25 @@
     });
   }
 
-  function flush() {
+  var pendingBody = null;
+  var pendingStatus = null;
+
+  function syncToast(message, type) {
+    if (typeof window.showToast === "function") window.showToast(message, type);
+    var dialog = document.getElementById("pendingOpsDialog");
+    if (dialog && dialog.open && pendingStatus) {
+      pendingStatus.textContent = "";
+      pendingStatus.textContent = message;
+    }
+  }
+
+  function flush(options) {
+    var announce = !!(options && options.announce);
     if (!navigator.onLine || !currentActor()) return Promise.resolve();
     return locked(async function () {
       var changed = false;
+      var saved = 0;
+      var rejected = 0;
       try {
         var pending = (await all())
           .filter(function (op) {
@@ -284,13 +317,30 @@
         for (var op of pending) {
           var result = await send(op, auth);
           if (result.state === "queued") break;
-          if (result.state === "saved") changed = true;
+          if (result.state === "saved") {
+            changed = true;
+            saved += 1;
+          }
+          if (result.state === "rejected") rejected += 1;
         }
       } catch (_) {
         // Preserve the outbox and retry when the next network/page event fires.
       } finally {
         await notify();
         if (changed && window.ActiveTrip) window.ActiveTrip.syncFromServer();
+        if (announce && rejected) {
+          syncToast(
+            "Część zapisanych wyjazdów została odrzucona przez serwer. Sprawdź kolejkę synchronizacji.",
+            "error",
+          );
+        } else if (announce && saved) {
+          syncToast(
+            saved === 1
+              ? "Zsynchronizowano zapisany wyjazd."
+              : "Zsynchronizowano zapisane wyjazdy: " + saved + ".",
+            "success",
+          );
+        }
       }
     });
   }
@@ -306,19 +356,30 @@
     if (!dialog) {
       dialog = document.createElement("dialog");
       dialog.id = "pendingOpsDialog";
+      dialog.className = "pending-ops-dialog";
+      pendingBody = document.createElement("div");
+      pendingStatus = document.createElement("p");
+      pendingStatus.id = "pendingOpsStatus";
+      pendingStatus.className = "sr-only";
+      pendingStatus.setAttribute("role", "status");
+      pendingStatus.setAttribute("aria-live", "polite");
+      dialog.append(pendingBody, pendingStatus);
       document.body.appendChild(dialog);
     }
-    dialog.replaceChildren();
+    if (!dialog.open && pendingStatus) pendingStatus.textContent = "";
+    pendingBody.replaceChildren();
     var title = document.createElement("h2");
     title.textContent = "Wyjazdy oczekujące na synchronizację";
-    dialog.appendChild(title);
+    title.id = "pendingOpsTitle";
+    dialog.setAttribute("aria-labelledby", "pendingOpsTitle");
+    pendingBody.appendChild(title);
     var mine = rows.filter(owned);
-    if (!mine.length) dialog.append("Brak oczekujących operacji tego konta.");
+    if (!mine.length) pendingBody.append("Brak oczekujących operacji tego konta.");
     if (hasLegacy(rows)) {
       var warning = document.createElement("p");
       warning.textContent =
         "Starsze wpisy pozostają na urządzeniu. Nie będą wysłane automatycznie; skontaktuj się z administratorem.";
-      dialog.appendChild(warning);
+      pendingBody.appendChild(warning);
     }
     mine.forEach(function (op) {
       var line = document.createElement("p");
@@ -369,6 +430,7 @@
       if (op.status === "failed") {
         var retry = document.createElement("button");
         retry.type = "button";
+        retry.className = "btn btn-secondary btn-sm";
         retry.textContent = "Ponów";
         retry.onclick = function () {
           locked(async function () {
@@ -386,6 +448,7 @@
         };
         var discard = document.createElement("button");
         discard.type = "button";
+        discard.className = "btn btn-danger btn-sm";
         discard.textContent = "Usuń lokalny wpis";
         discard.onclick = function () {
           if (
@@ -407,27 +470,44 @@
         };
         details.append(retry, " ", discard);
       }
-      dialog.append(line, details);
+      pendingBody.append(line, details);
     });
+    var actions = document.createElement("div");
+    actions.className = "pending-ops-actions";
     var refresh = document.createElement("button");
     refresh.type = "button";
+    refresh.className = "btn btn-primary";
     refresh.textContent = "Synchronizuj";
     refresh.onclick = function () {
-      flush().then(showPending);
+      if (!navigator.onLine) {
+        syncToast(
+          "Brak połączenia. Wyjazdy zostaną wysłane po ponownym połączeniu.",
+          "info",
+        );
+        return;
+      }
+      flush({ announce: true }).then(showPending);
     };
     var close = document.createElement("button");
     close.type = "button";
+    close.className = "btn btn-secondary";
     close.textContent = "Zamknij";
     close.onclick = function () {
       dialog.close();
     };
-    dialog.append(refresh, " ", close);
+    actions.append(refresh, close);
+    pendingBody.appendChild(actions);
     if (!dialog.open) dialog.showModal();
   }
 
   window.OfflineQueue = { submit: submit, flush: flush, notify: notify };
-  window.addEventListener("online", flush);
+  window.addEventListener("online", function () {
+    flush({ announce: true });
+  });
   window.addEventListener("offline", notify);
+  window.addEventListener("resize", function () {
+    updateSyncOffset(document.getElementById("syncStatus"));
+  });
   document.addEventListener("DOMContentLoaded", function () {
     var status = document.getElementById("syncStatus");
     if (status && currentActor()) {

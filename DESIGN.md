@@ -22,6 +22,8 @@
 - Separators: `rgba(84,84,88,.6)`.
 - Accent (the fire identity): `#e65100`, reserved for the primary action only
   (darkened from `#ff5e00` for WCAG AA contrast on black).
+- Filled primary buttons (`.btn-primary`, `.search-btn`, `.fab`, `.login-btn`):
+  `#c44500` background with white text (5.0:1); pressed/hover `#a33900`.
 - System colors used strictly for meaning: red `#ff453a` (error/overdue),
   green `#30d158` (success/completed), yellow `#ffd60a` (warning).
 - Neutrals do not count toward the core palette. Active palette: black + greys +

@@ -1,16 +1,35 @@
-{% extends "base.html" %} {% block title %}Historia Zmian – OSP Logbook{%
-endblock %} {% block content %}
+{% extends "base.html" %}
+{% block title %}Logi systemowe – OSP Logbook{% endblock %}
+{% block content %}
 <div class="page">
+  <a href="{{ url_for('more.more') }}" class="back-link">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+    Więcej
+  </a>
+
   {% if logs %}
-  <div class="table-wrap mb-24">
-    <table class="data-table" role="table" aria-label="Logi zdarzeń">
+  <p class="text-muted mb-12">Wpisów w dzienniku: {{ total }}</p>
+  <div class="table-wrap mb-24" tabindex="0" role="region" aria-label="Dziennik zdarzeń (przewijany)">
+    <table class="data-table" aria-label="Logi zdarzeń">
       <thead>
         <tr>
-          <th>Data i godzina</th>
-          <th>Uzytkownik</th>
-          <th>Akcja</th>
-          <th>Obiekt</th>
-          <th>Szczególy</th>
+          <th scope="col">Data i godzina</th>
+          <th scope="col">Użytkownik</th>
+          <th scope="col">Akcja</th>
+          <th scope="col">Obiekt</th>
+          <th scope="col">Szczegóły</th>
         </tr>
       </thead>
       <tbody>
@@ -30,28 +49,23 @@ endblock %} {% block content %}
   {% if total_pages is defined and total_pages > 1 %}
   <nav class="pagination" aria-label="Stronicowanie logów">
     {% if page > 1 %}
-    <a
-      href="{{ url_for('logs.logs_list', page=page-1) }}"
-      aria-label="Poprzednia strona"
-      >← Wczesniejsze</a
-    >
+    <a href="{{ url_for('logs.logs_list', page=page-1) }}" aria-label="Poprzednia strona">← Nowsze</a>
     {% else %}
-    <span aria-disabled="true">← Wczesniejsze</span>
+    <span aria-disabled="true">← Nowsze</span>
     {% endif %}
     <span aria-current="true">Strona {{ page }} z {{ total_pages }}</span>
     {% if page < total_pages %}
-    <a
-      href="{{ url_for('logs.logs_list', page=page+1) }}"
-      aria-label="Nastepna strona"
-      >Nastepne →</a
-    >
+    <a href="{{ url_for('logs.logs_list', page=page+1) }}" aria-label="Następna strona">Starsze →</a>
     {% else %}
-    <span aria-disabled="true">Nastepne →</span>
+    <span aria-disabled="true">Starsze →</span>
     {% endif %}
   </nav>
-  {% endif %} {% else %}
+  {% endif %}
+  {% else %}
   <div class="empty-state">
-    <p>Brak historii zmian.</p>
+    <div class="empty-state-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" /></svg></div>
+    <p>Brak wpisów w dzienniku.</p>
+    <p class="empty-state-text">Tu pojawią się zmiany w pojazdach, kontach i wpisach.</p>
   </div>
   {% endif %}
 </div>

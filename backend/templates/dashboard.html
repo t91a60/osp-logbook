@@ -30,14 +30,16 @@ block nav_actions %} {% if vehicle_cards %}
 
   <div class="dashboard-content">
     <!-- Active Trip Banner — shown via JS when localStorage has active trip -->
-    <div id="activeTripCard" class="active-trip-card hidden" aria-live="polite">
+    <div id="activeTripCard" class="active-trip-card hidden">
       <div class="active-trip-pulse"></div>
       <div class="active-trip-content">
         <div class="active-trip-label">Wyjazd w toku</div>
         <div class="active-trip-vehicle" id="activeTripVehicle">—</div>
         <div class="active-trip-driver" id="activeTripDriver">—</div>
         <div class="active-trip-purpose" id="activeTripPurpose">—</div>
-        <div class="active-trip-timer" id="activeTripTimer">00:00:00</div>
+        <div class="active-trip-timer" id="activeTripTimer" aria-hidden="true">
+          00:00:00
+        </div>
       </div>
       <div class="active-trip-actions">
         <a
@@ -109,8 +111,7 @@ block nav_actions %} {% if vehicle_cards %}
         placeholder="Szukaj w wyjazdach, tankowaniach, serwisie..."
         aria-label="Wyszukiwanie"
         class="search-input"
-        autocomplete="off"
-      />
+        autocomplete="off" enterkeyhint="search" />
       <button type="submit" class="search-btn" aria-label="Szukaj">
         Szukaj
       </button>
@@ -196,7 +197,7 @@ block nav_actions %} {% if vehicle_cards %}
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
-            Szybki Wyjazd
+            Szybki wyjazd
           </button>
           <a
             href="{{ url_for('trips', vehicle_id=vc.id, add=1) }}"
@@ -359,16 +360,14 @@ block nav_actions %} {% if vehicle_cards %}
     </div>
     {% endif %}
 
-    <div
+    <dialog
       id="quickTripSheet"
-      class="bottom-sheet hidden"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Szybki Wyjazd"
+      class="bottom-sheet"
+      aria-labelledby="quickTripTitle"
     >
       <div class="bottom-sheet-handle"></div>
       <div class="bottom-sheet-header">
-        <span class="bottom-sheet-title">Szybki Wyjazd</span>
+        <span class="bottom-sheet-title" id="quickTripTitle">Szybki wyjazd</span>
         <button
           id="quickTripCloseBtn"
           class="btn-close-sheet"
@@ -379,6 +378,11 @@ block nav_actions %} {% if vehicle_cards %}
         </button>
       </div>
       <div class="bottom-sheet-body">
+        <p
+          id="quickTripError"
+          role="alert"
+          class="alert alert-warning hidden"
+        ></p>
         <div class="form-field mt-4">
           <label class="form-label" for="quickVehicleSelect">Pojazd</label>
           <select
@@ -422,8 +426,7 @@ block nav_actions %} {% if vehicle_cards %}
             class="form-input xl"
             value="{{ session.display_name }}"
             autocomplete="name"
-            placeholder="Imię i nazwisko"
-          />
+            placeholder="Imię i nazwisko" enterkeyhint="next" />
         </div>
 
         <div class="form-field mt-12">
@@ -438,8 +441,7 @@ block nav_actions %} {% if vehicle_cards %}
             min="1"
             required
             aria-required="true"
-            aria-label="Licznik przy wyjeździe"
-          />
+            aria-label="Licznik przy wyjeździe" enterkeyhint="next" />
         </div>
 
         <div class="form-field mt-12">
@@ -464,8 +466,7 @@ block nav_actions %} {% if vehicle_cards %}
             class="form-input xl"
             placeholder="Np. Akcja ratownicza"
             required
-            aria-required="true"
-          />
+            aria-required="true" enterkeyhint="done" />
         </div>
       </div>
       <div class="bottom-sheet-footer">
@@ -477,8 +478,7 @@ block nav_actions %} {% if vehicle_cards %}
           START — Wyjezdzam!
         </button>
       </div>
-    </div>
-    <div class="bottom-sheet-backdrop hidden" id="quickTripBackdrop"></div>
+    </dialog>
   </div>
 </div>
 {% endblock %} {% block extra_js %}

@@ -21,7 +21,7 @@ from flask.typing import ResponseReturnValue
 from backend.application.dashboard import GetDashboardUseCase
 from backend.helpers import login_required
 from backend.infrastructure.repositories.search import search_all
-from backend.services.cache_service import get_or_set
+from backend.services.cache_service import get_or_set, get_vehicles_cached
 
 
 def register_routes(app: Flask) -> None:
@@ -130,4 +130,16 @@ def register_routes(app: Flask) -> None:
     @app.route("/import", endpoint="import_csv")
     @login_required
     def import_csv_page() -> ResponseReturnValue:
-        return render_template("import.html")
+        # The CSV format needs numeric vehicle IDs; list them on the page.
+        from backend.application.fuel import IMPORT_KEY_WINDOW_DAYS
+        from backend.helpers import format_size
+        from backend.routes.api import csv_upload_limit_bytes
+
+        limit = csv_upload_limit_bytes()
+        return render_template(
+            "import.html",
+            vehicles=get_vehicles_cached(),
+            csv_limit_bytes=limit,
+            csv_limit_label=format_size(limit),
+            replay_window_days=IMPORT_KEY_WINDOW_DAYS,
+        )

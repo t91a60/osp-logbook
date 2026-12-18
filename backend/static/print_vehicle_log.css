@@ -86,15 +86,15 @@ body {
   word-wrap: break-word;
 }
 
-.log-table col:nth-child(1) { width: 5%; }
-.log-table col:nth-child(2) { width: 9%; }
-.log-table col:nth-child(3) { width: 15%; }
-.log-table col:nth-child(4) { width: 16%; }
-.log-table col:nth-child(5) { width: 8%; }
-.log-table col:nth-child(6) { width: 8%; }
-.log-table col:nth-child(7) { width: 8%; }
-.log-table col:nth-child(8) { width: 16%; }
-.log-table col:nth-child(9) { width: 15%; }
+.log-table colgroup:nth-of-type(1) col:nth-child(1) { width: 5%; }
+.log-table colgroup:nth-of-type(1) col:nth-child(2) { width: 9%; }
+.log-table colgroup:nth-of-type(1) col:nth-child(3) { width: 15%; }
+.log-table colgroup:nth-of-type(1) col:nth-child(4) { width: 16%; }
+.log-table colgroup:nth-of-type(2) col:nth-child(1) { width: 8%; }
+.log-table colgroup:nth-of-type(2) col:nth-child(2) { width: 8%; }
+.log-table colgroup:nth-of-type(2) col:nth-child(3) { width: 8%; }
+.log-table colgroup:nth-of-type(2) col:nth-child(4) { width: 16%; }
+.log-table colgroup:nth-of-type(2) col:nth-child(5) { width: 15%; }
 
 .log-table th {
   text-align: center;

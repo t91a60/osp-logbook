@@ -7,10 +7,23 @@ import secrets
 from datetime import UTC, datetime
 from typing import Any
 
-from flask import Flask, flash, g, jsonify, redirect, render_template, request, session, url_for
+from flask import (
+    Flask,
+    current_app,
+    flash,
+    g,
+    jsonify,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from werkzeug.exceptions import HTTPException
 
 from backend.domain.exceptions import ForbiddenError, NotFoundError, ValidationError
+from backend.helpers import format_size
 
 
 def configure_session_security(app: Flask) -> None:
@@ -215,7 +228,7 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(Exception)
     def handle_unexpected_error(error: Any) -> Any:
         if isinstance(error, HTTPException):
-            return error
+            return _render_http_error(error)
         app.logger.exception("Unhandled application error")
         if request.path.startswith("/api/"):
             return jsonify({"ok": False, "error": "Internal server error"}), 500
@@ -224,3 +237,52 @@ def register_error_handlers(app: Flask) -> None:
             title="Błąd serwera",
             message="Wystąpił nieoczekiwany błąd. Spróbuj ponownie.",
         ), 500
+
+
+# Polish copy for the HTTP errors a browser user can actually hit. API clients
+# keep Werkzeug's default responses (status codes are part of their contract).
+_HTTP_ERROR_COPY: dict[int, tuple[str, str]] = {
+    400: ("Nieprawidłowe żądanie", "Nie udało się przetworzyć formularza. Sprawdź dane."),
+    401: ("Wymagane logowanie", "Zaloguj się, aby kontynuować."),
+    403: ("Brak dostępu", "Nie masz uprawnień do tej strony."),
+    404: ("Nie znaleziono strony", "Ta strona nie istnieje albo została przeniesiona."),
+    405: ("Niedozwolona operacja", "Tej strony nie można otworzyć w ten sposób."),
+    413: ("Plik jest za duży", "Przesłany plik przekracza dozwolony rozmiar."),
+    429: ("Zbyt wiele prób", "Odczekaj chwilę i spróbuj ponownie."),
+    503: ("Usługa chwilowo niedostępna", "Spróbuj ponownie za chwilę."),
+}
+
+
+def _render_http_error(error: HTTPException) -> Any:
+    code = error.code or 500
+    if code == 413 and request.path.startswith("/api/"):
+        # A request over MAX_CONTENT_LENGTH never reaches the view; answer in the
+        # API's own JSON shape so the page can show the reason.
+        cap = current_app.config.get("MAX_CONTENT_LENGTH")
+        limit = f" (limit żądania: {format_size(int(cap))})" if cap else ""
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": f"Przesłane dane są za duże{limit}.",
+                    "code": "payload_too_large",
+                }
+            ),
+            413,
+        )
+    if code < 400 or request.path.startswith("/api/"):
+        return error
+    title, default_message = _HTTP_ERROR_COPY.get(code, ("Błąd", "Wystąpił błąd."))
+    message = default_message
+    description = error.description or ""
+    # Views pass Polish, user-facing descriptions to abort(); Werkzeug's
+    # stock English descriptions are replaced by the copy above.
+    if description and type(error).description != description:
+        message = description
+    response = make_response(
+        render_template("error.html", title=title, message=message, code=code), code
+    )
+    for name, value in error.get_headers():
+        if name.lower() != "content-type":
+            response.headers[name] = value
+    return response

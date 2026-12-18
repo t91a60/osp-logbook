@@ -122,7 +122,7 @@ def equipment_list() -> ResponseReturnValue:
         if vid:
             eq_query += " WHERE e.vehicle_id = %s"
             params.append(vid)
-        eq_query += " ORDER BY v.name, e.category, e.name"
+        eq_query += " ORDER BY v.name, v.id, e.category, e.name"
 
         cur.execute(eq_query, params)
         items = cur.fetchall()

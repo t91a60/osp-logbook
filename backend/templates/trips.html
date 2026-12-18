@@ -34,6 +34,7 @@
           <select
             name="vehicle_id"
             id="vehicle_id"
+            aria-describedby="lastKmHint"
             class="form-select"
             required
           >
@@ -42,7 +43,7 @@
             <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>{{ v.name }}{% if v.plate %} ({{ v.plate }}){% endif %}</option>
             {% endfor %}
           </select>
-          <div class="form-hint" id="lastKmHint"></div>
+          <div class="form-hint" id="lastKmHint" aria-live="polite"></div>
         </div>
 
         <!-- Date -->
@@ -109,8 +110,7 @@
             placeholder="Imię i nazwisko"
             autocomplete="name"
             list="driversList"
-            required
-          />
+            required enterkeyhint="next" />
           <datalist id="driversList"></datalist>
         </div>
 
@@ -129,8 +129,7 @@
             class="form-input"
             placeholder="np. 12 450"
             inputmode="numeric"
-            min="0"
-          />
+            min="0" enterkeyhint="next" />
         </div>
 
         <!-- Odo end -->
@@ -140,12 +139,12 @@
             type="number"
             name="odo_end"
             id="odo_end"
+            aria-describedby="kmHint"
             class="form-input"
             placeholder="np. 12 520"
             inputmode="numeric"
-            min="0"
-          />
-          <div class="form-hint" id="kmHint"></div>
+            min="0" enterkeyhint="next" />
+          <div class="form-hint" id="kmHint" aria-live="polite"></div>
         </div>
 
         <!-- Purpose combo -->
@@ -196,8 +195,7 @@
             name="purpose_custom"
             id="purposeCustom"
             class="form-input"
-            placeholder="Opisz cel wyjazdu..."
-          />
+            placeholder="Opisz cel wyjazdu..." enterkeyhint="next" />
         </div>
 
         <!-- Notes -->
@@ -207,8 +205,7 @@
             name="notes"
             id="trip_notes"
             class="form-textarea"
-            placeholder="Dodatkowe notatki..."
-          ></textarea>
+            placeholder="Dodatkowe notatki..." enterkeyhint="enter"></textarea>
         </div>
       </div>
 
@@ -256,18 +253,21 @@
       <a
         href="{{ url_for('trips', vehicle_id=selected_vehicle, okres='ten') }}"
         class="chip {% if okres == 'ten' %}active{% endif %}"
+        {% if okres == 'ten' %}aria-current="page"{% endif %}
         id="chip-ten"
         >Ten miesiąc</a
       >
       <a
         href="{{ url_for('trips', vehicle_id=selected_vehicle, okres='poprzedni') }}"
         class="chip {% if okres == 'poprzedni' %}active{% endif %}"
+        {% if okres == 'poprzedni' %}aria-current="page"{% endif %}
         id="chip-poprzedni"
         >Poprzedni miesiąc</a
       >
       <a
         href="{{ url_for('trips', vehicle_id=selected_vehicle) }}"
         class="chip {% if not okres and not od and not do_ %}active{% endif %}"
+        {% if not okres and not od and not do_ %}aria-current="page"{% endif %}
         id="chip-all"
         >Wszystkie</a
       >
@@ -315,7 +315,7 @@
       <input type="hidden" name="od" value="{{ od }}" />
       <input type="hidden" name="do" value="{{ do_ }}" />
       <!-- prettier-ignore -->
-      <select name="vehicle_id" class="form-select" id="vehicleFilterSelect">
+      <select name="vehicle_id" class="form-select" id="vehicleFilterSelect" aria-label="Filtruj według pojazdu">
         <option value="">Wszystkie pojazdy</option>
         {% for v in vehicles %}
         <option value="{{ v.id }}" {% if selected_vehicle == v.id|string %}selected{% endif %}>{{ v.name }}</option>
@@ -514,10 +514,10 @@
   function submitTrip() {
     // Validate purpose
     const ps = document.getElementById('purposeSelect');
-    if (ps && !ps.value) { showToast('Wybierz cel wyjazdu.', 'error'); return false; }
+    if (ps && !ps.value) { showToast('Wybierz cel wyjazdu.', 'error'); setFieldError(ps, 'Wybierz cel wyjazdu.'); return false; }
     if (ps && ps.value === '__inne__') {
       const pc = document.getElementById('purposeCustom');
-      if (!pc || !pc.value.trim()) { showToast('Opisz cel wyjazdu.', 'error'); return false; }
+      if (!pc || !pc.value.trim()) { showToast('Opisz cel wyjazdu.', 'error'); setFieldError(pc, 'Opisz cel wyjazdu.'); return false; }
     }
     if (!validateEquipmentUsage()) { return false; }
     if (window.ActiveTrip && typeof window.ActiveTrip.isCompleteMode === 'function'
@@ -600,7 +600,10 @@
       var selected = tripEquipmentOptions.find(function(eq) { return String(eq.id) === select.value; });
       minutesInput.hidden = !selected || !selected.track_runtime;
       minutesInput.required = !!selected && !!selected.track_runtime;
-      if (minutesInput.hidden) minutesInput.value = '';
+      if (minutesInput.hidden) {
+        minutesInput.value = '';
+        if (typeof clearFieldError === 'function') clearFieldError(minutesInput);
+      }
       if (selected && selected.quantity > 0) qtyInput.max = String(selected.quantity);
       else qtyInput.removeAttribute('max');
     }
@@ -635,25 +638,25 @@
 
       if (!eqVal) {
         showToast('Wybierz sprzęt dla każdej dodanej pozycji.', 'error');
-        eq && eq.focus();
+        setFieldError(eq, 'Wybierz sprzęt dla każdej dodanej pozycji.');
         return false;
       }
       var selected = tripEquipmentOptions.find(function(item) { return String(item.id) === eqVal; });
       if (!selected || !selected.track_runtime) continue;
       if (!minsVal) {
         showToast('Podaj czas użycia sprzętu (minuty).', 'error');
-        mins && mins.focus();
+        setFieldError(mins, 'Podaj czas użycia sprzętu (minuty).');
         return false;
       }
       if (!/^\d+$/.test(minsVal)) {
         showToast('Czas użycia sprzętu musi być liczbą całkowitą.', 'error');
-        mins && mins.focus();
+        setFieldError(mins, 'Czas użycia sprzętu musi być liczbą całkowitą.');
         return false;
       }
       var minsInt = Number(minsVal);
       if (minsInt <= 0) {
         showToast('Czas użycia sprzętu musi być liczbą większą od 0.', 'error');
-        mins && mins.focus();
+        setFieldError(mins, 'Czas użycia sprzętu musi być liczbą większą od 0.');
         return false;
       }
     }

@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Formularz pojazdu OSP - {{ vehicle.name }} - {{ period_label }}</title>
 <link rel="stylesheet" href="{{ asset_url('print_vehicle_log.css') }}">
 </head>
@@ -38,6 +38,8 @@
       <col>
       <col>
       <col>
+    </colgroup>
+    <colgroup>
       <col>
       <col>
       <col>
@@ -46,19 +48,19 @@
     </colgroup>
     <thead>
       <tr>
-        <th class="group-head" colspan="4">Lewa strona</th>
-        <th class="group-head" colspan="5">Prawa strona</th>
+        <th scope="colgroup" class="group-head" colspan="4">Lewa strona</th>
+        <th scope="colgroup" class="group-head" colspan="5">Prawa strona</th>
       </tr>
       <tr>
-        <th>Kolejny numer wpisu</th>
-        <th>Data wyjazdu</th>
-        <th>Imię i nazwisko kierowcy</th>
-        <th>Cel wyjazdu</th>
-        <th>Licznik start</th>
-        <th>Licznik koniec</th>
-        <th>Liczba przejechanych kilometrów</th>
-        <th>Opis trasy (skąd-dokąd)</th>
-        <th>Uwagi</th>
+        <th scope="col">Kolejny numer wpisu</th>
+        <th scope="col">Data wyjazdu</th>
+        <th scope="col">Imię i nazwisko kierowcy</th>
+        <th scope="col">Cel wyjazdu</th>
+        <th scope="col">Licznik start</th>
+        <th scope="col">Licznik koniec</th>
+        <th scope="col">Liczba przejechanych kilometrów</th>
+        <th scope="col">Opis trasy (skąd-dokąd)</th>
+        <th scope="col">Uwagi</th>
       </tr>
     </thead>
     <tbody>

@@ -63,13 +63,66 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
             conn.rollback()
             raise
 
+    def import_receipt(self, cur: Any, tag: str, user_id: int | None, days: int) -> str | None:
+        """Details of the newest committed import of this account with this key tag.
+
+        Matched on the account id (audit_log.user_id), never the reusable username;
+        entries without a user id (legacy or deleted accounts) do not match.
+        """
+        if user_id is None:
+            return None
+        cur.execute(
+            "SELECT details FROM audit_log"
+            " WHERE action = 'Import' AND object = 'Tankowanie' AND user_id = %s"
+            " AND created_at > now() - make_interval(days => %s)"
+            " AND details LIKE %s ORDER BY id DESC LIMIT 1",
+            (user_id, days, f"{tag}%"),
+        )
+        row = cur.fetchone()
+        return str(row["details"]) if row else None
+
+    def find_import_receipt(self, tag: str, user_id: int | None, days: int) -> str | None:
+        """Read-only receipt lookup used before validating a keyed import."""
+        conn = get_db()
+        try:
+            with get_cursor(conn) as cur:
+                return self.import_receipt(cur, tag, user_id, days)
+        finally:
+            # Release the read transaction; nothing was written.
+            conn.rollback()
+
+    def locked_import_receipt(
+        self, tag: str, user_id: int | None, key: str, days: int
+    ) -> str | None:
+        """Receipt lookup under the account+key advisory lock.
+
+        Used when a keyed batch has no valid rows: it waits for a concurrent
+        request with the same key to finish, so a receipt it committed is seen.
+        """
+        conn = get_db()
+        try:
+            with get_cursor(conn) as cur:
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                    (f"fuel-import:{user_id}:{key}",),
+                )
+                return self.import_receipt(cur, tag, user_id, days)
+        finally:
+            # Ends the transaction and releases the lock; nothing was written.
+            conn.rollback()
+
     def add_many(
         self,
         entries: list[dict[str, Any]],
         *,
         audit: Callable[[Any], None] | None = None,
+        guard: Callable[[Any], bool] | None = None,
     ) -> int:
         """Insert many fuel rows in one transaction; returns inserted count.
+
+        The guard callback runs first in that transaction; when it returns True
+        the batch is a replay of one that is already committed, nothing is
+        written and 0 is returned.
 
         ``audit`` runs inside the same transaction, so the rows and the audit
         entry commit or roll back together.
@@ -93,6 +146,9 @@ class FuelRepository(BaseRepository, FuelRepositoryProtocol):
         ]
         try:
             with get_cursor(conn) as cur:
+                if guard is not None and guard(cur):
+                    conn.rollback()  # releases the guard's transaction lock
+                    return 0
                 execute_values(
                     cur,
                     """

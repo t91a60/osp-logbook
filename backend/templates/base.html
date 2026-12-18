@@ -62,7 +62,8 @@
         'Import', 'search': 'Szukaj', 'vehicles': 'Pojazdy', 'edit_vehicle':
         'Edytuj pojazd', 'users': 'Użytkownicy', 'equipment.equipment_list':
         'Sprzęt', 'equipment.equipment_edit': 'Edytuj sprzęt', 'logs.logs_list':
-        'Logi systemowe', 'error': 'Błąd' } -%} {%- block nav_title -%}{{
+        'Logi systemowe', 'error': 'Błąd', 'two_fa': 'Weryfikacja 2FA',
+        'fuel_edit': 'Edytuj tankowanie', 'maintenance_edit': 'Edytuj serwis' } -%} {%- block nav_title -%}{{
         page_titles.get(request.endpoint or '', 'OSP Logbook') }}{%- endblock
         -%}
       </h1>
@@ -75,6 +76,7 @@
     <div
       class="toast-container"
       id="toastContainer"
+      popover="manual"
       role="status"
       aria-live="polite"
     ></div>
@@ -90,7 +92,22 @@
     {% endwith %}
 
     <!-- Main Content -->
-    <main class="container" id="main-content">
+    <main class="container" id="main-content" tabindex="-1">
+      {# Flash messages stay visible as inline alerts; the toast is an extra. #}
+      {% with flashes = get_flashed_messages(with_categories=true) %}
+      {% if flashes %}
+      <div class="flash-alerts">
+        {% for cat, msg in flashes %}
+        <div
+          class="alert {{ 'alert-success' if cat == 'success' else 'alert-warning' }}"
+          role="{{ 'status' if cat == 'success' else 'alert' }}"
+        >
+          {{ msg }}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endwith %}
       {% block content %}{% endblock %}
     </main>
 
@@ -100,6 +117,7 @@
       <a
         href="{{ url_for('dashboard') }}"
         class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}"
+        {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}
         aria-label="Start"
       >
         <svg
@@ -121,6 +139,7 @@
       <a
         href="{{ url_for('trips') }}"
         class="nav-link {% if request.endpoint == 'trips' %}active{% endif %}"
+        {% if request.endpoint == 'trips' %}aria-current="page"{% endif %}
         aria-label="Wyjazdy"
       >
         <svg
@@ -143,7 +162,8 @@
       </a>
       <a
         href="{{ url_for('fuel') }}"
-        class="nav-link {% if request.endpoint == 'fuel' %}active{% endif %}"
+        class="nav-link {% if request.endpoint in ('fuel','fuel_edit') %}active{% endif %}"
+        {% if request.endpoint in ('fuel','fuel_edit') %}aria-current="page"{% endif %}
         aria-label="Paliwo"
       >
         <svg
@@ -166,7 +186,8 @@
       </a>
       <a
         href="{{ url_for('maintenance') }}"
-        class="nav-link {% if request.endpoint == 'maintenance' %}active{% endif %}"
+        class="nav-link {% if request.endpoint in ('maintenance','maintenance_edit') %}active{% endif %}"
+        {% if request.endpoint in ('maintenance','maintenance_edit') %}aria-current="page"{% endif %}
         aria-label="Serwis"
       >
         <svg
@@ -191,7 +212,8 @@
       {% if session.get('is_admin') %}
       <a
         href="{{ url_for('more.more') }}"
-        class="nav-link {% if request.endpoint in ('more.more','vehicles','users','report','logs.logs_list','equipment.equipment_list','equipment.equipment_edit','edit_vehicle') %}active{% endif %}"
+        class="nav-link {% if request.endpoint in ('more.more','vehicles','users','report','report_print','logs.logs_list','equipment.equipment_list','equipment.equipment_edit','edit_vehicle','import_csv','two_fa') %}active{% endif %}"
+        {% if request.endpoint in ('more.more','vehicles','users','report','report_print','logs.logs_list','equipment.equipment_list','equipment.equipment_edit','edit_vehicle','import_csv','two_fa') %}aria-current="page"{% endif %}
         aria-label="Więcej"
       >
         <svg
@@ -216,7 +238,8 @@
       {% else %}
       <a
         href="{{ url_for('more.more') }}"
-        class="nav-link {% if request.endpoint in ('more.more','report','equipment.equipment_list','import_csv') %}active{% endif %}"
+        class="nav-link {% if request.endpoint in ('more.more','report','report_print','equipment.equipment_list','import_csv','two_fa') %}active{% endif %}"
+        {% if request.endpoint in ('more.more','report','report_print','equipment.equipment_list','import_csv','two_fa') %}aria-current="page"{% endif %}
         aria-label="Więcej"
       >
         <svg
