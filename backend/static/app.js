@@ -1244,9 +1244,7 @@ function _setupSheetDialog() {
 window.startQuickTrip = startQuickTrip;
 window.closeQuickSheet = closeQuickSheet;
 
-// confirmQuickTrip is provided by osp-quicktrip.js (loaded via extra_js block).
-// A stub is defined here so the onclick attribute never throws a ReferenceError
-// on pages where the dedicated script has not yet executed.
+// Forward to osp-quicktrip.js once it loads via extra_js.
 function confirmQuickTrip() {
   if (typeof window._ospQuickTripConfirm === "function") {
     window._ospQuickTripConfirm();
