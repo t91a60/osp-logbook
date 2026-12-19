@@ -10,20 +10,20 @@ Drive osp-logbook (t91a60/osp-logbook) to a finished, safe, public v1.0 release.
 
 ## Backlog Items
 
-| ID   | Area        | Title                                                                           | Severity | Type     | Status | PR  |
-| ---- | ----------- | ------------------------------------------------------------------------------- | -------- | -------- | ------ | --- |
-| F-01 | Database    | Vehicle hard-delete destroys soft-deleted history + equipment                   | Critical | bug      | todo   | —   |
-| F-02 | Security    | Login lockout counter per-worker; fails closed on Redis outage                  | High     | security | todo   | —   |
-| F-03 | Security    | Audit logging non-atomic, silently dropped                                      | High     | bug      | todo   | —   |
-| F-04 | Database    | Money/volume stored as REAL; report totals drift                                | High     | bug      | todo   | —   |
-| F-05 | Security    | Backup dump has plaintext password hashes/TOTP secrets; not encrypted/scheduled | High     | security | todo   | —   |
-| F-12 | Frontend    | Cold-start offline impossible                                                   | High     | UX       | todo   | —   |
-| F-16 | Quality/Ops | CI tests Python 3.12; Docker image runs 3.15                                    | High     | risk     | todo   | —   |
-| F-17 | Quality/Ops | CI uses pinned lock; Docker uses loose ranges                                   | High     | risk     | todo   | —   |
-| F-22 | Quality/Ops | No backup automation/scheduling/alerting                                        | Medium   | risk     | todo   | —   |
-| F-51 | Security    | Retention/erasure gaps; usernames retained after user deletion                  | Medium   | privacy  | todo   | —   |
-| F-55 | Security    | CSP missing form-action/object-src                                              | Low      | security | todo   | —   |
-| F-56 | Security    | /api/history login-only while /logs admin-only; LIKE leaks PII                  | High     | security | todo   | —   |
+| ID   | Area        | Title                                                                           | Severity | Type     | Status      | PR                      |
+| ---- | ----------- | ------------------------------------------------------------------------------- | -------- | -------- | ----------- | ----------------------- |
+| F-01 | Database    | Vehicle hard-delete destroys soft-deleted history + equipment                   | Critical | bug      | in progress | fix/vehicle-soft-delete |
+| F-02 | Security    | Login lockout counter per-worker; fails closed on Redis outage                  | High     | security | todo        | —                       |
+| F-03 | Security    | Audit logging non-atomic, silently dropped                                      | High     | bug      | todo        | —                       |
+| F-04 | Database    | Money/volume stored as REAL; report totals drift                                | High     | bug      | todo        | —                       |
+| F-05 | Security    | Backup dump has plaintext password hashes/TOTP secrets; not encrypted/scheduled | High     | security | todo        | —                       |
+| F-12 | Frontend    | Cold-start offline impossible                                                   | High     | UX       | todo        | —                       |
+| F-16 | Quality/Ops | CI tests Python 3.12; Docker image runs 3.15                                    | High     | risk     | todo        | —                       |
+| F-17 | Quality/Ops | CI uses pinned lock; Docker uses loose ranges                                   | High     | risk     | todo        | —                       |
+| F-22 | Quality/Ops | No backup automation/scheduling/alerting                                        | Medium   | risk     | todo        | —                       |
+| F-51 | Security    | Retention/erasure gaps; usernames retained after user deletion                  | Medium   | privacy  | todo        | —                       |
+| F-55 | Security    | CSP missing form-action/object-src                                              | Low      | security | todo        | —                       |
+| F-56 | Security    | /api/history login-only while /logs admin-only; LIKE leaks PII                  | High     | security | todo        | —                       |
 
 ## Open PRs
 
@@ -51,4 +51,5 @@ Drive osp-logbook (t91a60/osp-logbook) to a finished, safe, public v1.0 release.
 
 ## Dated Log
 
-- 2026-12-20: Created STATE.md and docs/RELEASE_CHECKLIST.md on orchestrator/state branch. First cycle: start with F-01 (vehicle hard-delete).
+- 2026-12-20: Created STATE.md and docs/RELEASE_CHECKLIST.md on orchestrator/state branch.
+- 2026-12-20: Started F-01 cycle on branch fix/vehicle-soft-delete. Plan: add `active`+`retired_at` columns to vehicles, change delete() to soft-delete (UPDATE active=FALSE), change get_all() to WHERE active=TRUE, update routes (toggle→deactivate, delete→soft-delete), update template button text. Write tests first.
