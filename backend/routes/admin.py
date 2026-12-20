@@ -89,22 +89,46 @@ def register_routes(app: Flask) -> None:
     @admin_required
     def toggle_vehicle_view(vid: int) -> ResponseReturnValue:
         vehicle_repo = UseCaseFactory.get_vehicle_repo()
-        try:
-            vehicle_repo.delete(vid)
-            invalidate_prefix("vehicles:")
-            invalidate_prefix("dashboard:")
-            AuditService.log(
-                "Usunięcie",
-                "Pojazd",
-                f"Usunięto pojazd ID: {vid}",
-                user_id=session.get("user_id"),
-                username=session.get("username"),
-            )
-            flash("Pojazd usunięty.", "success")
-        except NotFoundError:
+        vehicle = vehicle_repo.get_by_id(vid)
+        if not vehicle:
             flash("Pojazd nie istnieje.", "error")
-        except ForbiddenError as exc:
-            flash(str(exc), "error")
+            return redirect(url_for("vehicles"))
+
+        if vehicle.get("active", True):
+            # Retire the vehicle
+            try:
+                vehicle_repo.retire(vid)
+                invalidate_prefix("vehicles:")
+                invalidate_prefix("dashboard:")
+                AuditService.log(
+                    "Wycofanie",
+                    "Pojazd",
+                    f"Wycofano pojazd ID: {vid}",
+                    user_id=session.get("user_id"),
+                    username=session.get("username"),
+                )
+                flash("Pojazd wycofany.", "success")
+            except NotFoundError:
+                flash("Pojazd nie istnieje.", "error")
+            except ForbiddenError as exc:
+                flash(str(exc), "error")
+        else:
+            # Restore the vehicle
+            try:
+                vehicle_repo.restore(vid)
+                invalidate_prefix("vehicles:")
+                invalidate_prefix("dashboard:")
+                AuditService.log(
+                    "Przywrócenie",
+                    "Pojazd",
+                    f"Przywrócono pojazd ID: {vid}",
+                    user_id=session.get("user_id"),
+                    username=session.get("username"),
+                )
+                flash("Pojazd przywrócony.", "success")
+            except NotFoundError:
+                flash("Pojazd nie istnieje.", "error")
+
         return redirect(url_for("vehicles"))
 
     @app.route("/pojazdy/<int:vid>/usun", methods=["POST"], endpoint="delete_vehicle")
