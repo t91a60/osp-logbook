@@ -43,7 +43,10 @@ Drive osp-logbook (t91a60/osp-logbook) to a finished, safe, public v1.0 release.
 
 ## Decisions Made
 
-- (none yet)
+- F-01: Use migration version 21 (not 20, which was taken by 0013)
+- F-01: Add `get_retired()` method instead of calling `get_all(include_retired=True)` twice
+- F-01: Block retiring a vehicle with an ACTIVE trip — raises `ForbiddenError` with Polish message
+- F-01: Reverted all cosmetic formatting changes; kept only functional changes
 
 ## Decisions Awaiting Owner
 
@@ -56,4 +59,4 @@ Drive osp-logbook (t91a60/osp-logbook) to a finished, safe, public v1.0 release.
 - 2026-12-20: Created STATE.md and docs/RELEASE_CHECKLIST.md on orchestrator/state branch.
 - 2026-12-20: Started F-01 cycle on branch fix/vehicle-soft-delete. Plan: add active+retired_at columns, change delete() to soft-delete.
 - 2026-12-20: F-01 implemented and pushed to fix/vehicle-soft-delete. PR #64 (docs PR) is draft. F-01 PR #65 opened as draft.
-- 2026-12-20: F-01 fixes applied: migration version 21, include_retired param, same-active-trip block, restore button, removed cosmetic changes, tests updated, all 842 tests pass, ruff/pyright pass.
+- 2026-12-20: F-01 fixes applied: migration version 21, include_retired param, same-active-trip block, restore button, removed cosmetic changes, tests updated, all 842 tests pass, ruff/pyright pass. PR #65 opened as draft.
