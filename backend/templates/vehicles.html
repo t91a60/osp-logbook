@@ -1,5 +1,4 @@
-{% extends "base.html" %}
-{% block title %}Pojazdy – OSP Logbook{% endblock %}
+{% extends "base.html" %} {% block title %}Pojazdy – OSP Logbook{% endblock %}
 {% block content %}
 <div class="page">
   <a href="{{ url_for('more.more') }}" class="back-link">
@@ -26,15 +25,41 @@
       <div class="form-grid full">
         <div class="form-field">
           <label class="form-label" for="v-name">Nazwa pojazdu *</label>
-          <input id="v-name" type="text" name="name" class="form-input" placeholder="np. GCBA 5/32 Mercedes" required autocomplete="off" enterkeyhint="next" />
+          <input
+            id="v-name"
+            type="text"
+            name="name"
+            class="form-input"
+            placeholder="np. GCBA 5/32 Mercedes"
+            required
+            autocomplete="off"
+            enterkeyhint="next"
+          />
         </div>
         <div class="form-field">
           <label class="form-label" for="v-plate">Nr rejestracyjny</label>
-          <input id="v-plate" type="text" name="plate" class="form-input uppercase" placeholder="np. KCH 1234" autocomplete="off" enterkeyhint="next" />
+          <input
+            id="v-plate"
+            type="text"
+            name="plate"
+            class="form-input uppercase"
+            placeholder="np. KCH 1234"
+            autocomplete="off"
+            enterkeyhint="next"
+          />
         </div>
         <div class="form-field">
           <label class="form-label" for="v-type">Typ pojazdu</label>
-          <input id="v-type" type="text" name="type" class="form-input" placeholder="np. GBA, GCBA, SLRt" list="vehicle-type-options" autocomplete="off" enterkeyhint="done" />
+          <input
+            id="v-type"
+            type="text"
+            name="type"
+            class="form-input"
+            placeholder="np. GBA, GCBA, SLRt"
+            list="vehicle-type-options"
+            autocomplete="off"
+            enterkeyhint="done"
+          />
           {% include "_vehicle_type_options.html" %}
         </div>
       </div>
@@ -42,7 +67,7 @@
     </form>
   </div>
 
-  <h2 class="section-title">Pojazdy ({{ vehicles|length }})</h2>
+  <h2 class="section-title">Pojazdy aktywne ({{ vehicles|length }})</h2>
   {% if vehicles %}
   <div role="list" aria-label="Lista pojazdów">
     {% for v in vehicles %}
@@ -52,14 +77,33 @@
         {% if v.type %}<span class="badge">{{ v.type }}</span>{% endif %}
       </div>
       <div class="entry-meta">
-        <span class="entry-plate">{{ v.plate or 'Brak numeru rejestracyjnego' }}</span>
+        <span class="entry-plate"
+          >{{ v.plate or 'Brak numeru rejestracyjnego' }}</span
+        >
       </div>
       <div class="entry-actions">
-        <a href="{{ url_for('edit_vehicle', vid=v.id) }}" class="btn btn-secondary btn-sm" aria-label="Edytuj pojazd {{ v.name }}">Edytuj</a>
-        <a href="{{ url_for('equipment.equipment_list', vehicle_id=v.id) }}" class="btn btn-secondary btn-sm" aria-label="Sprzęt pojazdu {{ v.name }}">Sprzęt</a>
-        <form method="POST" action="{{ url_for('delete_vehicle', vid=v.id) }}" class="delete-form vehicle-delete-form">
+        <a
+          href="{{ url_for('edit_vehicle', vid=v.id) }}"
+          class="btn btn-secondary btn-sm"
+          aria-label="Edytuj pojazd {{ v.name }}"
+          >Edytuj</a
+        >
+        <a
+          href="{{ url_for('equipment.equipment_list', vehicle_id=v.id) }}"
+          class="btn btn-secondary btn-sm"
+          aria-label="Sprzęt pojazdu {{ v.name }}"
+          >Sprzęt</a
+        >
+        <form
+          method="POST"
+          action="{{ url_for('delete_vehicle', vid=v.id) }}"
+          class="delete-form vehicle-delete-form"
+        >
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
-          <button type="submit" class="btn btn-danger btn-sm" aria-label="Usuń pojazd {{ v.name }}">Usuń</button>
+          <button
+<button type="submit" class="btn btn-danger btn-sm" aria-label="Wycofaj pojazd {{ v.name }}">
+            Wycofaj
+          </button>
         </form>
       </div>
     </div>
@@ -67,19 +111,36 @@
   </div>
   {% else %}
   <div class="empty-state">
-    <div class="empty-state-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="2" /><path d="M16 8h4l3 3v5h-7V8z" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></svg></div>
+    <div class="empty-state-icon">
+      <svg
+        width="48"
+        height="48"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="1" y="3" width="15" height="13" rx="2" />
+        <path d="M16 8h4l3 3v5h-7V8z" />
+        <circle cx="5.5" cy="18.5" r="2.5" />
+        <circle cx="18.5" cy="18.5" r="2.5" />
+      </svg>
+    </div>
     <p>Brak pojazdów.</p>
     <p class="empty-state-text">Dodaj pierwszy pojazd w formularzu powyżej.</p>
   </div>
   {% endif %}
 </div>
-{% endblock %}
-{% block extra_js %}
+{% endblock %} {% block extra_js %}
 <script nonce="{{ csp_nonce() }}">
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".vehicle-delete-form").forEach(function (f) {
       f.addEventListener("submit", function (e) {
-        if (!confirm("Czy na pewno trwale usunąć ten pojazd? Tej operacji nie można cofnąć.")) e.preventDefault();
+        if (!confirm("Czy na pewno wycofać ten pojazd?")) e.preventDefault();
+          e.preventDefault();
       });
     });
   });

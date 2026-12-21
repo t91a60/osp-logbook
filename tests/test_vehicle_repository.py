@@ -3,7 +3,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from backend.domain.exceptions import ForbiddenError, NotFoundError
-from backend.infrastructure.repositories import vehicles
 from backend.infrastructure.repositories.vehicles import VehicleRepository
 
 
@@ -33,40 +32,32 @@ class TestVehicleRepositoryGetters:
 
     @patch("backend.infrastructure.repositories.vehicles.get_cursor")
     @patch("backend.infrastructure.repositories.vehicles.get_db")
-    def test_get_active_checks_schema_and_returns_vehicle(
-        self,
-        mock_get_db,
-        mock_get_cursor,
-        monkeypatch,
-    ):
-        monkeypatch.setattr(vehicles, "_vehicles_has_active_column", None)
+    def test_get_active_returns_active_vehicle_only(self, mock_get_db, mock_get_cursor):
         repo = VehicleRepository()
         mock_get_db.return_value = MagicMock()
         mock_cur = MagicMock()
-        mock_cur.fetchone.side_effect = [{"present": 1}, {"id": 2, "name": "SLR"}]
+        mock_cur.fetchone.return_value = {"id": 2, "name": "SLR", "active": True}
         mock_get_cursor.return_value = mock_cur
 
         row = repo.get_active("2")
 
-        assert row == {"id": 2, "name": "SLR"}
-        assert mock_cur.execute.call_count == 2
-        assert "COALESCE(active::text, '1')" in mock_cur.execute.call_args_list[1].args[0]
+        assert row == {"id": 2, "name": "SLR", "active": True}
+        sql = mock_cur.execute.call_args.args[0]
+        assert "active = TRUE" in sql
         mock_cur.close.assert_called_once()
 
     @patch("backend.infrastructure.repositories.vehicles.get_cursor")
     @patch("backend.infrastructure.repositories.vehicles.get_db")
-    def test_get_active_without_active_column(self, mock_get_db, mock_get_cursor, monkeypatch):
-        monkeypatch.setattr(vehicles, "_vehicles_has_active_column", None)
+    def test_get_active_returns_none_for_retired_vehicle(self, mock_get_db, mock_get_cursor):
         repo = VehicleRepository()
         mock_get_db.return_value = MagicMock()
         mock_cur = MagicMock()
-        mock_cur.fetchone.side_effect = [None, {"id": 2}]
+        mock_cur.fetchone.return_value = None
         mock_get_cursor.return_value = mock_cur
 
-        row = repo.get_active(2)
+        row = repo.get_active("2")
 
-        assert row == {"id": 2}
-        assert "WHERE id = %s LIMIT 1" in mock_cur.execute.call_args_list[1].args[0]
+        assert row is None
         mock_cur.close.assert_called_once()
 
     @patch("backend.infrastructure.repositories.vehicles.get_cursor")
@@ -166,50 +157,43 @@ class TestVehicleRepositoryMutations:
 
         mock_conn.rollback.assert_called_once()
 
-    @patch("backend.infrastructure.repositories.vehicles.VehicleRepository.has_linked_rows")
     @patch("backend.infrastructure.repositories.vehicles.get_cursor")
     @patch("backend.infrastructure.repositories.vehicles.get_db")
-    def test_delete_raises_not_found(self, mock_get_db, mock_get_cursor, mock_has_linked):
+    def test_delete_raises_not_found(self, mock_get_db, mock_get_cursor):
         repo = VehicleRepository()
         mock_get_db.return_value = MagicMock()
         mock_cur = MagicMock()
         mock_cur.fetchone.return_value = None
         mock_get_cursor.return_value = mock_cur
-        mock_has_linked.return_value = False
 
         with pytest.raises(NotFoundError):
             repo.delete(1)
 
-    @patch("backend.infrastructure.repositories.vehicles.VehicleRepository.has_linked_rows")
     @patch("backend.infrastructure.repositories.vehicles.get_cursor")
     @patch("backend.infrastructure.repositories.vehicles.get_db")
-    def test_delete_raises_forbidden_when_linked(
+    def test_delete_raises_forbidden_when_active_trip(
         self,
         mock_get_db,
         mock_get_cursor,
-        mock_has_linked,
     ):
         repo = VehicleRepository()
         mock_get_db.return_value = MagicMock()
         mock_cur = MagicMock()
-        mock_cur.fetchone.return_value = {"id": 1}
+        mock_cur.fetchone.side_effect = [{"id": 1}, {"count": 1}]
         mock_get_cursor.return_value = mock_cur
-        mock_has_linked.return_value = True
 
         with pytest.raises(ForbiddenError):
             repo.delete(1)
 
-    @patch("backend.infrastructure.repositories.vehicles.VehicleRepository.has_linked_rows")
     @patch("backend.infrastructure.repositories.vehicles.get_cursor")
     @patch("backend.infrastructure.repositories.vehicles.get_db")
-    def test_delete_success(self, mock_get_db, mock_get_cursor, mock_has_linked):
+    def test_delete_success(self, mock_get_db, mock_get_cursor):
         repo = VehicleRepository()
         mock_conn = MagicMock()
         mock_get_db.return_value = mock_conn
         mock_cur = MagicMock()
-        mock_cur.fetchone.return_value = {"id": 1}
+        mock_cur.fetchone.side_effect = [{"id": 1}, {"count": 0}]
         mock_get_cursor.return_value = mock_cur
-        mock_has_linked.return_value = False
 
         repo.delete(1)
 
