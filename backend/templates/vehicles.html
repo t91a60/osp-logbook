@@ -101,10 +101,7 @@
         >
           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
           <button
-            type="submit"
-            class="btn btn-danger btn-sm"
-            aria-label="Wycofaj pojazd {{ v.name }}"
-          >
+<button type="submit" class="btn btn-danger btn-sm" aria-label="Wycofaj pojazd {{ v.name }}">
             Wycofaj
           </button>
         </form>
@@ -132,52 +129,8 @@
         <circle cx="18.5" cy="18.5" r="2.5" />
       </svg>
     </div>
-    <p>Brak aktywnych pojazdów.</p>
+    <p>Brak pojazdów.</p>
     <p class="empty-state-text">Dodaj pierwszy pojazd w formularzu powyżej.</p>
-  </div>
-  {% endif %}
-
-  <h2 class="section-title">
-    Pojazdy wycofane ({{ retired_vehicles|length }})
-  </h2>
-  {% if retired_vehicles %}
-  <div role="list" aria-label="Lista wycofanych pojazdów">
-    {% for v in retired_vehicles %}
-    <div class="entry" role="listitem">
-      <div class="entry-header">
-        <span class="entry-vehicle">{{ v.name }}</span>
-        {% if v.type %}<span class="badge">{{ v.type }}</span>{% endif %}
-      </div>
-      <div class="entry-meta">
-        <span class="entry-plate"
-          >{{ v.plate or 'Brak numeru rejestracyjnego' }}</span
-        >
-        {% if v.retired_at %}
-        <span class="entry-meta">Wycofany: {{ v.retired_at }}</span>
-        {% endif %}
-      </div>
-      <div class="entry-actions">
-        <form
-          method="POST"
-          action="{{ url_for('toggle_vehicle', vid=v.id) }}"
-          class="restore-form vehicle-restore-form"
-        >
-          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
-          <button
-            type="submit"
-            class="btn btn-secondary btn-sm"
-            aria-label="Przywróć pojazd {{ v.name }}"
-          >
-            Przywróć
-          </button>
-        </form>
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-  {% else %}
-  <div class="empty-state">
-    <p>Brak wycofanych pojazdów.</p>
   </div>
   {% endif %}
 </div>
@@ -187,11 +140,7 @@
     document.querySelectorAll(".vehicle-delete-form").forEach(function (f) {
       f.addEventListener("submit", function (e) {
         if (!confirm("Czy na pewno wycofać ten pojazd?")) e.preventDefault();
-      });
-    });
-    document.querySelectorAll(".vehicle-restore-form").forEach(function (f) {
-      f.addEventListener("submit", function (e) {
-        if (!confirm("Czy na pewno przywrócić ten pojazd?")) e.preventDefault();
+          e.preventDefault();
       });
     });
   });
