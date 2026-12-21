@@ -5,5 +5,5 @@ pip-audit>=2.10.1
 testcontainers[redis,postgres]>=4.15.0
 pytest-postgresql>=11.0.0
 # Pinned so lint/type results are reproducible; CI installs these versions.
-ruff==0.17.2
+ruff==0.17.8
 pyright==1.1.414
